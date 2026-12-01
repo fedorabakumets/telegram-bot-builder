@@ -40,6 +40,10 @@ export interface UseConnectionDragParams {
   zoom: number;
   /** Смещение камеры. */
   pan: { /** Горизонтальное смещение. */ x: number; /** Вертикальное смещение. */ y: number };
+  /** Живой масштаб до отложенного React-коммита камеры. */
+  zoomRef?: { /** Текущее значение масштаба. */ current: number };
+  /** Живое смещение до отложенного React-коммита камеры. */
+  panRef?: { /** Текущее значение смещения. */ current: { /** Координата X. */ x: number; /** Координата Y. */ y: number } };
   /** Контейнер холста. */
   canvasRef: RefObject<HTMLDivElement>;
   /** Фактические размеры узлов. */

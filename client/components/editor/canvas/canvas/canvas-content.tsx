@@ -23,6 +23,7 @@ import { canvasOverviewGeometry } from './canvas-overview-geometry';
 import type { CanvasOverviewStore } from './canvas-overview-store';
 import type { CanvasSpatialStore } from './canvas-spatial-store';
 import { useCanvasSpatialDetails } from './use-canvas-spatial-details';
+import { useButtonPortOffsets } from './use-button-port-offsets';
 
 /**
  * Свойства компонента содержимого холста
@@ -157,7 +158,9 @@ export function CanvasContent({
   onPortalNavigate,
 }: CanvasContentProps) {
   const overview = useCanvasOverview(overviewStore, zoom, initialOverview);
-  const detailedNodeIds = useCanvasSpatialDetails(spatialStore, nodes, nodeSizes, pan, zoom);
+  /** Одинаковые ID другого листа и глобально свёрнутые карточки не наследуют тяжёлый прогрев. */
+  const detailedNodeIds = useCanvasSpatialDetails(spatialStore, nodes, nodeSizes, pan, zoom,
+    { scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, overview });
   /** Неизвестные обзорные размеры не записываются в кэш настоящих измерений. */
   const renderNodeSizes = useMemo(() => canvasOverviewGeometry(nodes, nodeSizes), [nodes, nodeSizes]);
   /** Промежуточные координаты остаются внутри холста до завершения жеста. */
@@ -245,26 +248,9 @@ export function CanvasContent({
     return connected;
   }, [highlightNodeId, nodes]);
 
-  /**
-   * Карта позиций портов кнопок относительно верха/левого края узла.
-   * buttonId → { x, y } в canvas-координатах (layout, без transform)
-   */
-  const [buttonPortYOffsets, setButtonPortYOffsets] = useState<Map<string, { x: number; y: number }>>(new Map());
-
-  /**
-   * Обработчик монтирования порта кнопки.
-   * offset уже в canvas-координатах (вычислен через offsetLeft/offsetTop, без transform).
-   */
-  const handleButtonPortMount = useCallback((buttonId: string, offset: { x: number; y: number }) => {
-    setButtonPortYOffsets(prev => {
-      /** Повторный монтаж той же клавиатуры не инвалидирует геометрию всех связей. */
-      const current = prev.get(buttonId);
-      if (current && current.x === offset.x && current.y === offset.y) return prev;
-      const next = new Map(prev);
-      next.set(buttonId, offset);
-      return next;
-    });
-  }, []);
+  /** Точная геометрия принадлежит паре узел/порт и текущему проекту/листу. */
+  const { offsets: buttonPortYOffsets, mount: handleButtonPortMount } = useButtonPortOffsets(
+    nodes, `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`);
 
   return (
     <div

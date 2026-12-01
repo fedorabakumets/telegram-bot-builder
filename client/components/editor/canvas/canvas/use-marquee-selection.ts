@@ -3,7 +3,7 @@
  * @module canvas/use-marquee-selection
  */
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useLayoutEffect } from 'react';
 import { MarqueeRect, MarqueeNode, getNodesInMarquee } from './utils/marquee-intersection';
 
 /** Активный инструмент холста: курсор или рамочное выделение */
@@ -26,7 +26,7 @@ export interface FinishMarqueeParams {
  *
  * @returns Состояние инструмента, выделения, рамки и функции управления ими
  */
-export function useMarqueeSelection() {
+export function useMarqueeSelection(scopeKey = 'default') {
   /** Текущий активный инструмент */
   const [tool, setTool] = useState<CanvasTool>('pointer');
   /** Множество выделенных узлов */
@@ -35,6 +35,13 @@ export function useMarqueeSelection() {
   const [marqueeRect, setMarqueeRect] = useState<MarqueeRect | null>(null);
   /** Ref-зеркало рамки для доступа к актуальному значению в finishMarquee */
   const marqueeRectRef = useRef<MarqueeRect | null>(null);
+  /** Выделение и незавершённая рамка принадлежат конкретному проекту и листу. */
+  useLayoutEffect(() => {
+    setSelectedNodeIds(new Set());
+    setMarqueeRect(null);
+    marqueeRectRef.current = null;
+    setTool('pointer');
+  }, [scopeKey]);
 
   /** Переключает инструмент pointer ↔ marquee */
   const toggleTool = useCallback(() => {

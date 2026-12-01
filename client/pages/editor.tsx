@@ -30,6 +30,7 @@ import { useProjectLoader } from './editor/hooks/use-project-loader';
 import { useTabNavigation } from './editor/hooks/use-tab-navigation';
 import { useLayoutManager as useFlexibleLayoutManager } from './editor/hooks/use-layout-management';
 import { useNodeHandlers } from './editor/hooks/use-node-handlers';
+import { useEditorNodeDeletion } from './editor/hooks/use-editor-node-deletion';
 import { useButtonHandlers } from './editor/hooks/use-button-handlers';
 import {
   useSheetHandlers,
@@ -1449,20 +1450,10 @@ export default function Editor() {
     apply();
   }, [activeProject?.id, setBotData, setBotDataWithSheets, saveProject, toast, queryClient]);
 
-  // Обёртки для deleteNode и duplicateNode с логированием в историю
-  const handleNodeDelete = useCallback((nodeId: string) => {
-    const node = nodes.find(n => n.id === nodeId);
-    handleActionLog('delete', `Удален узел "${node?.type || 'Unknown'}"`);
-    // Сохраняем в историю ДО изменений
-    saveToHistory();
-    const updatedNodes = nodes
-      .map(n => getKeyboardNodeId(n.data) === nodeId
-        ? { ...n, data: clearKeyboardNodeId(n.data) }
-        : n)
-      .filter(n => n.id !== nodeId);
-    updateNodes(updatedNodes);
-    if (selectedNodeId === nodeId) setSelectedNodeId(null);
-  }, [nodes, handleActionLog, saveToHistory, updateNodes, selectedNodeId, setSelectedNodeId]);
+  /** Одна команда группы сохраняет общий снимок и очищает привязки удалённых клавиатур. */
+  const { deleteNode: handleNodeDelete, deleteNodes: handleNodesDelete } = useEditorNodeDeletion({
+    saveToHistory, updateNodes, log: handleActionLog, selectedId: selectedNodeId, select: setSelectedNodeId,
+  });
 
   /**
    * Удаляет соединение между узлами с сохранением в историю.
@@ -1557,7 +1548,7 @@ export default function Editor() {
    * Обёртка над duplicateNode с логированием в историю.
    * Принимает опциональную целевую позицию и передаёт её в duplicateNode,
    * чтобы дубль появлялся именно там, где пользователь кликнул правой кнопкой
-   * или где находится курсор при нажатии Ctrl+C / Ctrl+D.
+   * или где находится курсор при нажатии Ctrl+D.
    *
    * @param nodeId - ID узла для дублирования
    * @param targetPosition - Целевая позиция в координатах канваса (опционально)
@@ -1971,6 +1962,7 @@ export default function Editor() {
                 onNodeSelect={handleNodeSelect}
                 onNodeAdd={addNode}
                 onNodeDelete={handleNodeDelete}
+                onNodesDelete={handleNodesDelete}
                 onNodeDuplicate={handleNodeDuplicate}
                 onNodeMove={handleNodeMove}
                 onNodeMoveStart={handleNodeMoveStart}
@@ -2438,6 +2430,7 @@ export default function Editor() {
                   onNodeSelect={handleNodeSelect}
                   onNodeAdd={addNode}
                   onNodeDelete={handleNodeDelete}
+                  onNodesDelete={handleNodesDelete}
                   onNodeDuplicate={handleNodeDuplicate}
                   onNodeMove={handleNodeMove}
                   onNodeMoveStart={handleNodeMoveStart}

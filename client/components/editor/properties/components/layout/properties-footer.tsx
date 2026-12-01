@@ -70,7 +70,8 @@ export function PropertiesFooter({
 
   return (
     <div className="sticky bottom-0 px-2 py-1.5 border-t border-border/50 bg-gradient-to-r from-background via-background to-muted/5 dark:from-background dark:via-background dark:to-muted/2 backdrop-blur-sm">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-1">
+      {/** Кнопки сохраняют целые подписи и становятся вертикальными в узкой панели. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-1">
         <button
           type="button"
           className="flex-1 inline-flex items-center justify-center gap-1.5 px-1 py-1 text-xs font-medium rounded-md border border-input bg-background hover:bg-muted/80 dark:hover:bg-muted/60 transition-all duration-200 h-8 sm:h-9"

@@ -25,6 +25,7 @@ import { ConnectionEdge } from './ConnectionEdge';
 import { hasActiveInput } from '@shared/active-input';
 
 import { Node } from '@/types/bot';
+import { buttonPortKey } from './button-port-key';
 import {
   KEYBOARD_LINK_PORT_TYPE,
   getKeyboardNodeId,
@@ -154,7 +155,7 @@ interface ConnectionsLayerProps {
   nodeSizes: Map<string, NodeSize>;
   /** Колбэк удаления соединения */
   onConnectionDelete?: (fromId: string, toId: string, type: ConnectionType) => void;
-  /** Y-смещения портов кнопок от верха узла (buttonId → { x, y } в canvas-координатах) */
+  /** Точные layout-смещения портов: buttonPortKey(nodeId, buttonId) → { x, y }. */
   buttonPortYOffsets?: Map<string, { x: number; y: number }>;
   /** ID узла, который сейчас перетаскивается — для подсветки связанных линий */
   draggingNodeId?: string | null;
@@ -637,9 +638,9 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
         const toW = toSize?.width ?? DEFAULT_WIDTH;
         const toH = toSize?.height ?? DEFAULT_HEIGHT;
 
-        // Для button-goto используем точную позицию порта кнопки
+        /** Одинаковые ID кнопок разных узлов имеют независимые layout-координаты. */
         const fromPortOffset = (type === 'button-goto' && buttonId)
-          ? buttonPortYOffsets?.get(buttonId)
+          ? buttonPortYOffsets?.get(buttonPortKey(fromId, buttonId))
           : undefined;
 
         const d = buildSmartPath(fromNode, toNode, fromW, fromH, toW, toH, fromPortOffset);

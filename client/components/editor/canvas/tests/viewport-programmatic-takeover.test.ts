@@ -43,3 +43,22 @@ it('после программного фокуса игнорирует поз
   touch(view.root, 'touchmove', [finger(2, 110, 110)]);
   expect(view.result.current.panRef.current).toEqual({ x: 133, y: 466 });
 });
+
+it.each(['setZoomLevel', 'resetZoom'] as const)('команда %s отменяет опору прежнего touch-pan до следующего касания', action => {
+  const view = mobileViewport();
+  act(() => { view.result.current.setZoom(33); view.result.current.setPan({ x: 132, y: -256 }); });
+  touch(view.root, 'touchstart', [finger(1, 120, 90)]);
+  touch(view.root, 'touchmove', [finger(1, 150, 130)]);
+  act(() => {
+    if (action === 'setZoomLevel') view.result.current.setZoomLevel(150);
+    else view.result.current.resetZoom();
+  });
+  const target = { ...view.result.current.panRef.current };
+  const targetZoom = view.result.current.zoomRef.current;
+  touch(view.root, 'touchmove', [finger(1, 500, 500)]);
+  expect(view.result.current.zoomRef.current).toBe(targetZoom);
+  expect(view.result.current.panRef.current).toEqual(target);
+  finishMobileFrames();
+  expect(view.result.current.zoom).toBe(targetZoom);
+  expect(view.result.current.pan).toEqual(target);
+});

@@ -18,6 +18,7 @@ vi.mock('../canvas-node/connections-layer', async () => {
 });
 import { keyboardPortLodFixture } from './keyboard-port-lod-fixture';
 import { OverviewSizeObserver } from './node-overview-fixture';
+import { buttonPortKey } from '../canvas-node/button-port-key';
 
 beforeEach(() => {
   graphRenders.mockClear(); OverviewSizeObserver.instances = [];
@@ -29,7 +30,7 @@ it('не создаёт новый снимок портов и не ренде�
   const view = keyboardPortLodFixture();
   const initialRenders = graphRenders.mock.calls.length;
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
-  expect(offsets.get('next')).toEqual({ x: 276.25, y: 148.5 });
+  expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 276.25, y: 148.5 });
   const originalPath = view.originalPath();
   for (let index = 0; index < 3; index++) {
     view.camera(-10000);
@@ -57,7 +58,7 @@ it('при действительно изменившемся layout обнов
   expect(graphRenders.mock.calls.length).toBe(before + 1);
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
   expect(offsets).not.toBe(oldOffsets);
-  expect(offsets.get('next')).toEqual({ x: 316.5, y: 213.25 });
+  expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 316.5, y: 213.25 });
   const coordinates = view.originalPath().match(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)!.map(Number);
   expect(coordinates.slice(0, 2)).toEqual([436.5, 333.25]);
   expect(JSON.stringify(view.nodes)).toBe(view.original);

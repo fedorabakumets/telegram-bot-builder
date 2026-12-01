@@ -1,6 +1,6 @@
 /** @fileoverview Изолированный пространственный снимок камеры без React-обновлений каждого кадра. */
 import { canvasRetainedDetailIds } from './canvas-spatial-retention';
-import type { CanvasSpatialCamera, CanvasSpatialNode, CanvasSpatialSize, CanvasSpatialStore } from './canvas-spatial-types';
+import type { CanvasSpatialCamera, CanvasSpatialContext, CanvasSpatialNode, CanvasSpatialSize, CanvasSpatialStore } from './canvas-spatial-types';
 export type { CanvasSpatialStore } from './canvas-spatial-types';
 
 /**
@@ -17,11 +17,12 @@ export function createCanvasSpatialStore(initialViewport?: { /** Ширина о
   let nodes: readonly CanvasSpatialNode[] = [];
   let sizes: ReadonlyMap<string, CanvasSpatialSize> = new Map();
   let snapshot: ReadonlySet<string> | null = null;
+  let context: CanvasSpatialContext = { scopeKey: '', overview: false };
   let live = false;
   const listeners = new Set<() => void>();
   /** Не уведомляет React, если все прежние карточки всё ещё в том же пространственном уровне. */
   const update = () => {
-    const next = canvasRetainedDetailIds(nodes, sizes, camera, snapshot);
+    const next = canvasRetainedDetailIds(nodes, sizes, camera, context.overview ? null : snapshot);
     if (snapshot && snapshot.size === next.size && [...next].every(id => snapshot!.has(id))) return;
     snapshot = next;
     listeners.forEach(listener => listener());
@@ -43,7 +44,11 @@ export function createCanvasSpatialStore(initialViewport?: { /** Ширина о
     getSnapshot: () => snapshot,
     getCamera: () => camera,
     isLive: () => live,
-    setGeometry: (nextNodes, nextSizes) => {
+    isContextCurrent: next => context.scopeKey === next.scopeKey && context.overview === next.overview,
+    setGeometry: (nextNodes, nextSizes, nextContext = context) => {
+      /** Новый лист и смена обзора не наследуют прогрев фактически закрытых карточек. */
+      if (context.scopeKey !== nextContext.scopeKey || context.overview !== nextContext.overview) snapshot = null;
+      context = nextContext;
       nodes = nextNodes; sizes = nextSizes; update();
     },
     isGeometryCurrent: (currentNodes, currentSizes) => nodes === currentNodes && sizes === currentSizes,

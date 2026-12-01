@@ -30,3 +30,14 @@
 [data-properties-panel] button.whitespace-nowrap > i {
   margin-inline: 0;
 }
+
+/** Действия текста не сжимают подписи до отдельных букв в узкой панели. */
+[data-properties-panel] [data-button-text-actions] button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+/** Вставка переменной сохраняет доступную подсказку и компактную иконку по ширине самой формы. */
+@container (max-width: 16rem) {
+  [data-button-text-actions] button[aria-haspopup] > span { display: none; }
+}
