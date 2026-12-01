@@ -97,7 +97,7 @@ import type { CanvasSyncMessage } from '@shared/canvas-sync/canvas-sync-message'
 import { isSavedProjectReceipt, preferNewerProject, rollbackProjectList } from './editor/utils/project-cache-revision';
 import { apiRequest } from '@/queryClient';
 import { SheetsManager } from '@/utils/sheets/sheets-manager';
-import { clearKeyboardNodeId, getKeyboardNodeId } from '@/components/editor/canvas/canvas-node/keyboard-connection';
+import { clearKeyboardNodeId } from '@/components/editor/canvas/canvas-node/keyboard-connection';
 import { BotData, BotDataWithSheets, BotProject, UserBotData } from '@shared/schema';
 import type { ComponentDefinition, Node } from '@shared/schema';
 import { nanoid } from 'nanoid';
