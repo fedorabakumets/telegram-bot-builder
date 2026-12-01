@@ -464,6 +464,8 @@ export function Canvas({
   // Авто-FIT вида камеры (автоуместить): логика вынесена в отдельный хук,
   // см. use-canvas-auto-fit.ts — ожидание размеров узлов, debounce, single-fit.
   const { initialViewportReady } = useCanvasAutoFit({
+    /** Одинаковые ID нод в копиях листов не переиспользуют готовность чужой стартовой камеры. */
+    scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`,
     autoFitOnLoad,
     suppressAutoFit,
     fitTrigger,

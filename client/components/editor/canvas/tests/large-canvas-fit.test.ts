@@ -49,3 +49,28 @@ it('загрузка empty→large и смена большого листа н�
   expect(states.filter(state => state.id === 'second-0').map(state => state.ready)).toEqual([false, true]);
   expect(fit).toHaveBeenCalledTimes(2);
 });
+
+it.each(['fitTrigger', 'scopeKey'] as const)('повторяющиеся ID большого листа изолированы по %s', dimension => {
+  const fit = vi.fn();
+  const states: boolean[] = [];
+  const source = largeNodes('same-ids');
+  const options = { nodes: source, nodeSizes: new Map<string, { width: number; height: number }>(),
+    autoFitOnLoad: true, suppressAutoFit: false, fitTrigger: 1, scopeKey: 'project-12/sheet-a', fitToContentRef: { current: fit },
+  };
+  const { rerender } = renderHook(props => {
+    const state = useCanvasAutoFit(props);
+    states.push(state.initialViewportReady);
+    return state;
+  }, { initialProps: options });
+  expect(fit).toHaveBeenCalledExactlyOnceWith({ animate: false });
+  states.length = 0;
+  const next = dimension === 'fitTrigger' ? { ...options, fitTrigger: 2 }
+    : { ...options, scopeKey: 'project-13/sheet-b' };
+  rerender(next);
+  expect(states).toEqual([false, true]);
+  expect(fit).toHaveBeenCalledTimes(2);
+  expect(fit).toHaveBeenLastCalledWith({ animate: false });
+  rerender({ ...next, nodeSizes: new Map(source.map(node => [node.id, { width: 240, height: 160 }])) });
+  act(() => vi.advanceTimersByTime(1200));
+  expect(fit).toHaveBeenCalledTimes(2);
+});
