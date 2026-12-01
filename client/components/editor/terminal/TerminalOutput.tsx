@@ -2,12 +2,11 @@
  * @fileoverview Таблица строк логов: время | уровень | данные
  * @module TerminalOutput
  */
-
 import { useEffect, useRef } from 'react';
-import { TerminalLogRow } from './TerminalLogRow';
+import { VirtualTerminalLogRow } from './VirtualTerminalLogRow';
 import { LOG_ROW_GRID } from './terminal-output-format';
 import { useTerminalOutputScroll } from './use-terminal-output-scroll';
-
+import { useTerminalVirtualRows } from './use-terminal-virtual-rows';
 /** Строка вывода терминала */
 interface TerminalLine {
   /** Уникальный идентификатор строки */
@@ -19,7 +18,6 @@ interface TerminalLine {
   /** Время добавления строки */
   timestamp?: Date;
 }
-
 /** Пропсы компонента вывода терминала */
 interface TerminalOutputProps {
   /** Считать новые строки в режиме текущего потока */
@@ -53,7 +51,6 @@ interface TerminalOutputProps {
   /** ID выбранной строки для подсветки */
   selectedLineId?: string;
 }
-
 /**
  * Таблица логов с автоскроллом и подсветкой поиска
  * @param props - Свойства компонента
@@ -76,15 +73,21 @@ export function TerminalOutput({
   onLineClick,
   selectedLineId,
 }: TerminalOutputProps) {
-  const { paused, newLines, scrollToBottom, handleScroll } = useTerminalOutputScroll(containerRef, lines, live, streamKey);
-  const lineRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-
+  const { paused, newLines, scrollToBottom, handleScroll, pauseFollowing } = useTerminalOutputScroll(containerRef, lines, live, streamKey);
+  const virtual = useTerminalVirtualRows(containerRef, lines, !paused, `${scale}:${showDate}:${searchQuery}`);
+  /** Добавление логов не повторяет уже выполненный переход поиска. */
+  const latestLines = useRef(lines); latestLines.current = lines;
+  const indices = Array.from({ length: virtual.end - virtual.start }, (_, offset) => virtual.start + offset);
+  /** Строка открытых деталей остаётся доступной штатной DOM-команде «показать в журнале». */
+  const selectedIndex = selectedLineId ? lines.findIndex(line => line.id === selectedLineId) : -1;
+  if (selectedIndex >= 0 && !indices.includes(selectedIndex)) indices.push(selectedIndex);
   useEffect(() => {
     if (!shouldScrollToMatch || !currentMatchLineId) return;
-    const el = lineRefs.current.get(currentMatchLineId);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [currentMatchLineId, shouldScrollToMatch]);
-
+    const index = latestLines.current.findIndex(line => line.id === currentMatchLineId);
+    if (index < 0) return;
+    pauseFollowing();
+    virtual.scrollToIndex(index);
+  }, [currentMatchLineId, shouldScrollToMatch, pauseFollowing, virtual.scrollToIndex]);
   return (
     <div className="relative h-full w-full flex flex-col">
       <div
@@ -100,7 +103,7 @@ export function TerminalOutput({
       </div>
       <div
         ref={containerRef}
-        onScroll={handleScroll}
+        onScroll={() => { handleScroll(); virtual.onScroll(); }}
         className="overflow-y-auto flex-1 min-h-0 w-full"
         style={{ fontSize: `${scale}em` }}
       >
@@ -109,24 +112,25 @@ export function TerminalOutput({
             {emptyMessage ?? 'Нет вывода...'}
           </div>
         ) : (
-          lines.map((line, i) => (
-            <TerminalLogRow
+          <div style={{ height: virtual.totalSize, position: 'relative', overflowAnchor: 'none' }}>
+          {indices.map(index => { const line = lines[index]; return (
+            <div key={line.id} style={{ position: 'absolute', top: virtual.offsets[index], left: 0, right: 0 }}>
+            <VirtualTerminalLogRow
               showDate={showDate}
               key={line.id}
               line={line}
-              even={i % 2 === 1}
+              even={index % 2 === 1}
               selected={selectedLineId === line.id}
               isCurrentMatch={line.id === currentMatchLineId}
               searchQuery={searchQuery}
               textClass={terminalTextClass}
               stderrClass={stderrTextClass}
-              onClick={() => onLineClick?.(line.id)}
-              rowRef={(el) => {
-                if (el) lineRefs.current.set(line.id, el);
-                else lineRefs.current.delete(line.id);
-              }}
+              onLineClick={onLineClick}
+              registerRow={virtual.registerRow}
             />
-          ))
+            </div>
+          ); })}
+          </div>
         )}
       </div>
       {paused && lines.length > 0 && (

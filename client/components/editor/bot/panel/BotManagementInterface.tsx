@@ -7,11 +7,11 @@
  * @module BotManagementInterface
  */
 
-import { useContext, useState } from 'react';
+import { memo, useCallback, useContext, useMemo, useState } from 'react';
 import { BotDemoAccountContext } from '../accounts/bot-demo-account-setting';
 import { BotAccountsWorkspace } from '../accounts/BotAccountsWorkspace';
 import { ProjectHeader } from '../project/ProjectHeader';
-import { countStartableOfflineBots } from '../project/count-startable-offline-bots';
+import { botStatusIndex, countIndexedOfflineBots } from '../project/bot-status-index';
 import { EmptyBotsState } from './EmptyBotsState';
 import { ProjectBotsList } from '../project/ProjectBotsList';
 import { useBotControl } from '../bot-control-context';
@@ -36,7 +36,7 @@ interface BotManagementInterfaceProps {
  * @param props - Свойства компонента
  * @returns JSX элемент
  */
-export function BotManagementInterface({
+function BotManagementInterfaceComponent({
   projects,
   allTokens,
   currentProjectId,
@@ -53,16 +53,32 @@ export function BotManagementInterface({
   const [collapsedState, setCollapsedState] = useState<Record<number, boolean>>({});
   const accounts = useContext(BotDemoAccountContext);
 
-  const sortedEntries = projects
+  /** При просмотре проекта не подставляет чужие токены; без выбранного ID сохраняет общий обзор. */
+  const scopedEntries = useMemo(() => projects
     .map((project, index) => ({ project, tokens: allTokens[index] || [], botInfo: allBotInfos[index] }))
-    .sort((a, b) => {
-      if (a.project.id === currentProjectId) return -1;
-      if (b.project.id === currentProjectId) return 1;
-      return 0;
-    });
+    .filter(entry => currentProjectId == null || entry.project.id === currentProjectId),
+  [projects, allTokens, allBotInfos, currentProjectId]);
 
-  const activeEntry =
-    sortedEntries.find((e) => e.project.id === currentProjectId) ?? sortedEntries[0];
+  const statusesByToken = botStatusIndex(allBotStatuses);
+  /** Групповые счётчики используют общий индекс, а не поиск всех статусов для каждого токена. */
+  const offlineCounts = useMemo(() => new Map(scopedEntries.map(entry =>
+    [entry.project.id, countIndexedOfflineBots(entry.tokens, statusesByToken)])), [scopedEntries, statusesByToken]);
+  /** Повторный collapse того же значения сохраняет снимок состояния и черновики карточек. */
+  const handleCollapseChange = useCallback((tokenId: number, collapsed: boolean) => {
+    setCollapsedState(prev => prev[tokenId] === collapsed ? prev : { ...prev, [tokenId]: collapsed });
+  }, []);
+  /** Массовое действие обновляет только флаги, не пересоздавая обработчик для каждого проекта. */
+  const setTokensCollapsed = useCallback((tokens: BotToken[], collapsed: boolean) => {
+    setCollapsedState(prev => {
+      if (tokens.every(token => prev[token.id] === collapsed)) return prev;
+      const next = { ...prev };
+      tokens.forEach(token => { next[token.id] = collapsed; });
+      return next;
+    });
+  }, []);
+
+  /** Неизвестный projectId оставляет пустую область вместо холста первого чужого проекта. */
+  const activeEntry = scopedEntries[0];
 
   if (viewMode === 'canvas' && activeEntry) {
     return (
@@ -80,29 +96,9 @@ export function BotManagementInterface({
     );
   }
 
-  function handleCollapseChange(tokenId: number, collapsed: boolean) {
-    setCollapsedState((prev) => ({ ...prev, [tokenId]: collapsed }));
-  }
-
-  function handleCollapseAll(tokens: BotToken[]) {
-    setCollapsedState((prev) => {
-      const next = { ...prev };
-      tokens.forEach((t) => { next[t.id] = true; });
-      return next;
-    });
-  }
-
-  function handleExpandAll(tokens: BotToken[]) {
-    setCollapsedState((prev) => {
-      const next = { ...prev };
-      tokens.forEach((t) => { next[t.id] = false; });
-      return next;
-    });
-  }
-
   return (
     <div className="space-y-6 sm:space-y-8">
-      {sortedEntries.map(({ project, tokens: projectTokens, botInfo: projectBotInfo }) => {
+      {scopedEntries.map(({ project, tokens: projectTokens, botInfo: projectBotInfo }) => {
         const isCurrent = project.id === currentProjectId;
         const defaultCollapsedFallback = projectTokens.length > 3;
         const allCollapsed = projectTokens.length > 0 && projectTokens.every((t) => {
@@ -110,7 +106,7 @@ export function BotManagementInterface({
           return val === undefined ? defaultCollapsedFallback : val;
         });
 
-        const offlineCount = countStartableOfflineBots(projectTokens, allBotStatuses);
+        const offlineCount = offlineCounts.get(project.id) ?? 0;
         const startingThis =
           startOfflineAllMutation.isPending
           && startOfflineAllMutation.variables === project.id;
@@ -123,8 +119,8 @@ export function BotManagementInterface({
                 projectName={project.name}
                 botsCount={projectTokens.length}
                 allCollapsed={allCollapsed}
-                onCollapseAll={() => handleCollapseAll(projectTokens)}
-                onExpandAll={() => handleExpandAll(projectTokens)}
+                onCollapseAll={() => setTokensCollapsed(projectTokens, true)}
+                onExpandAll={() => setTokensCollapsed(projectTokens, false)}
                 onRestartAll={() => restartAllBotsMutation.mutate(project.id)}
                 isRestartingAll={restartAllBotsMutation.isPending}
                 offlineCount={offlineCount}
@@ -139,8 +135,8 @@ export function BotManagementInterface({
                 projectName={project.name}
                 botsCount={projectTokens.length}
                 allCollapsed={allCollapsed}
-                onCollapseAll={() => handleCollapseAll(projectTokens)}
-                onExpandAll={() => handleExpandAll(projectTokens)}
+                onCollapseAll={() => setTokensCollapsed(projectTokens, true)}
+                onExpandAll={() => setTokensCollapsed(projectTokens, false)}
                 showBulkActions={false}
                 hideTitle
               />
@@ -167,3 +163,6 @@ export function BotManagementInterface({
     </div>
   );
 }
+
+/** Не повторяет список из-за прежних входных данных родительской панели. */
+export const BotManagementInterface = memo(BotManagementInterfaceComponent);

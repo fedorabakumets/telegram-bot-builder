@@ -17,8 +17,8 @@ import type { BotToken, BotProject } from '@shared/schema';
 interface BotControlContextValue {
   /** Статусы всех ботов */
   allBotStatuses: BotStatusResponse[];
-  /** Информация о ботах из Telegram API */
-  allBotInfos: BotInfo[];
+  /** Профили Telegram в порядке проектов; незагруженные слоты не сдвигают индексы. */
+  allBotInfos: (BotInfo | undefined)[];
 
   /** Редактируемое поле */
   editingField: EditingField | null;

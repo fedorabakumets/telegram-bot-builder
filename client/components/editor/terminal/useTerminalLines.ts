@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { useBotLogs } from "@/components/editor/bot/contexts/bot-logs-context";
+import { useBotLogLines } from "@/components/editor/bot/contexts/bot-logs-context";
 import { TerminalLine } from "./terminalTypes";
 
 /** Стабильная пустая выборка для ещё не выбранной вкладки терминала. */
@@ -36,11 +36,12 @@ interface UseTerminalLinesResult {
  * @returns Объект со строками, ссылкой на контейнер и no-op setLines
  */
 export function useTerminalLines(logKey: string | null, autoScroll = true): UseTerminalLinesResult {
-  const { getLogs } = useBotLogs();
   const outputContainerRef = useRef<HTMLDivElement>(null);
 
   // Читаем строки напрямую из контекста — без промежуточного useState
-  const lines = logKey ? getLogs(logKey) : EMPTY_LINES;
+  /** Чужой бот не подписывает терминал на общий поток обновлений. */
+  const selectedLines = useBotLogLines(logKey);
+  const lines = logKey ? selectedLines : EMPTY_LINES;
 
   // Автопрокрутка к последней строке при изменении логов
   useEffect(() => {

@@ -4,9 +4,9 @@
  */
 
 import Ansi from 'ansi-to-react';
+import { memo, useMemo } from 'react';
+import { formatTerminalRowTime } from './terminal-row-time';
 import {
-  formatLogTime,
-  formatLogTimeTitle,
   stripLeadingTimestamp,
   highlightLogMatches,
   LOG_ROW_GRID,
@@ -25,7 +25,7 @@ export interface TerminalLogRowLine {
 }
 
 /** Пропсы строки */
-interface TerminalLogRowProps {
+export interface TerminalLogRowProps {
   /** Дополнять время датой для многодневного диапазона */
   showDate?: boolean;
   /** Данные строки */
@@ -53,7 +53,7 @@ interface TerminalLogRowProps {
  * @param props - Свойства
  * @returns JSX элемент
  */
-export function TerminalLogRow({
+export const TerminalLogRow = memo(function TerminalLogRow({
   showDate,
   line,
   even,
@@ -67,6 +67,10 @@ export function TerminalLogRow({
 }: TerminalLogRowProps) {
   const isErr = line.type === 'stderr';
   const body = stripLeadingTimestamp(line.content);
+  /** Выделение строки не запускает повторный ANSI-разбор неизменного текста. */
+  const ansiBody = useMemo(() => <Ansi>{body}</Ansi>, [body]);
+  const renderedBody = useMemo(() => searchQuery ? highlightLogMatches(body, searchQuery, isCurrentMatch) : ansiBody, [body, searchQuery, isCurrentMatch, ansiBody]);
+  const formattedTime = useMemo(() => formatTerminalRowTime(line.timestamp, showDate), [line.timestamp, showDate]);
 
   return (
     <div
@@ -91,13 +95,13 @@ export function TerminalLogRow({
     >
       <time
         className="pt-0.5 font-mono text-[11px] leading-4 tabular-nums text-muted-foreground/70 whitespace-nowrap"
-        dateTime={line.timestamp?.toISOString()}
-        title={formatLogTimeTitle(line.timestamp)}
+        dateTime={formattedTime.iso}
+        title={formattedTime.title}
       >
         {showDate && line.timestamp && <span className="block text-[10px]">
-          {line.timestamp.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' })}
+          {formattedTime.day}
         </span>}
-        {formatLogTime(line.timestamp)}
+        {formattedTime.time}
       </time>
       <span className="pt-0.5 flex justify-start">
         <span
@@ -118,10 +122,8 @@ export function TerminalLogRow({
           isErr ? stderrClass : textClass,
         ].join(' ')}
       >
-        {searchQuery
-          ? highlightLogMatches(body, searchQuery, isCurrentMatch)
-          : <Ansi>{body}</Ansi>}
+        {renderedBody}
       </div>
     </div>
   );
-}
+});

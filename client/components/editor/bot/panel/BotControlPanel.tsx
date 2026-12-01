@@ -106,7 +106,7 @@ export function BotControlPanel({
   };
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div className="flex min-h-0 min-w-0 flex-col h-full bg-background">
       <BotControlPanelHeader
         onConnectBot={openConnectBot}
         allProjects={allProjects}
@@ -127,11 +127,12 @@ export function BotControlPanel({
           <BotAccountsWorkspace model={accounts} />
         </div>
       )}
+      {/** Ограничиваем flex-прокрутку доступным размером панели рядом с терминалом. */}
       {workspaceMode === 'bots' && <div
         className={
           isCanvas
             ? 'flex-1 min-h-0 overflow-hidden p-0 sm:p-0'
-            : 'flex-1 overflow-auto p-4 sm:p-6 space-y-4 sm:space-y-6'
+            : 'flex-1 min-h-0 min-w-0 overflow-auto p-4 sm:p-6 space-y-4 sm:space-y-6'
         }
       >
         {isGuestUser && !isCanvas && (
