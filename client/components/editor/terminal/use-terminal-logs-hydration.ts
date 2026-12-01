@@ -4,12 +4,13 @@
  * @module terminal/use-terminal-logs-hydration
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/queryClient';
 import type { BotLog } from '@shared/schema';
 import { useBotLogActions } from '@/components/editor/bot/contexts/bot-logs-context';
 import { botLogToTerminalLine } from './bot-log-utils';
+import { sameTerminalLogSnapshot } from './same-terminal-log-snapshot';
 
 /** Параметры хука */
 interface UseTerminalLogsHydrationParams {
@@ -26,6 +27,9 @@ interface UseTerminalLogsHydrationParams {
 export function useTerminalLogsHydration({ projectId, tokenId }: UseTerminalLogsHydrationParams): void {
   const { replaceLaunchLogs } = useBotLogActions();
   const logKey = projectId && tokenId ? `${projectId}-${tokenId}` : null;
+  /** Сравнение ограничено текущим терминалом и не переносит снимок между проектами или токенами. */
+  const applied = useRef<{ /** Терминал применённого снимка. */ key: string; /** Исходные строки, включая запуск. */ entries: BotLog[];
+    /** Преобразование повторного снимка используется без повторного создания дат и строк. */ lines: ReturnType<typeof botLogToTerminalLine>[] }>();
 
   const { data } = useQuery({
     queryKey: ['/api/projects', projectId, 'tokens', tokenId, 'logs', 'current-launch'],
@@ -40,7 +44,11 @@ export function useTerminalLogsHydration({ projectId, tokenId }: UseTerminalLogs
   });
 
   useEffect(() => {
-    if (!logKey || !data) return;
-    replaceLaunchLogs(logKey, data.entries.map(botLogToTerminalLine), data.requestedAt);
+    if (!logKey || !data) { applied.current = undefined; return; }
+    const lines = applied.current?.key === logKey && sameTerminalLogSnapshot(applied.current.entries, data.entries)
+      ? applied.current.lines : data.entries.map(botLogToTerminalLine);
+    /** Равный HTTP-снимок всё равно сверяется с новыми WS-строками и сбросами в самом хранилище. */
+    replaceLaunchLogs(logKey, lines, data.requestedAt);
+    applied.current = { key: logKey, entries: data.entries, lines };
   }, [logKey, data, replaceLaunchLogs]);
 }

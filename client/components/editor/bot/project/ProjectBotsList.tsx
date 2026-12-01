@@ -13,6 +13,8 @@ import { BotCardAnchor, isBotCardTarget } from './BotCardAnchor';
 import { useBotControl } from '../bot-control-context';
 import type { BotProject, BotToken } from '@shared/schema';
 import type { BotInfo } from '../bot-types';
+import { memo, useCallback, type ComponentProps } from 'react';
+import { botStatusIndex } from './bot-status-index';
 
 /** Свойства списка ботов проекта */
 interface ProjectBotsListProps {
@@ -33,10 +35,11 @@ interface ProjectBotsListProps {
  * @param props - Свойства компонента
  * @returns JSX элемент
  */
-export function ProjectBotsList({
+function ProjectBotsListComponent({
   project, projectTokens, projectBotInfo, collapsedState, onCollapseChange,
 }: ProjectBotsListProps) {
   const { allBotStatuses } = useBotControl();
+  const statusesByToken = botStatusIndex(allBotStatuses);
 
   /** По умолчанию сворачиваем если ботов больше 3 */
   const defaultCollapsedFallback = projectTokens.length > 3;
@@ -44,9 +47,7 @@ export function ProjectBotsList({
   return (
     <div className="grid gap-4">
       {projectTokens.map((token) => {
-        const tokenStatus = allBotStatuses.find(
-          s => s.tokenId === token.id || s.instance?.tokenId === token.id,
-        );
+        const tokenStatus = statusesByToken.get(token.id);
         const isThisTokenRunning = tokenStatus?.status === 'running';
 
         /** Определяем defaultCollapsed: из внешнего состояния или по умолчанию */
@@ -55,16 +56,38 @@ export function ProjectBotsList({
           : defaultCollapsedFallback;
 
         return (
-          <BotCardAnchor key={token.id} projectId={project.id} tokenId={token.id}><BotCard
+          <BotListRow key={token.id}
             token={token}
             project={project}
             projectBotInfo={projectBotInfo}
             isThisTokenRunning={isThisTokenRunning}
             defaultCollapsed={isBotCardTarget(project.id, token.id) ? false : defaultCollapsed}
-            onCollapseChange={(collapsed) => onCollapseChange?.(token.id, collapsed)}
-          /></BotCardAnchor>
+            onCollapseChange={onCollapseChange}
+          />
         );
       })}
     </div>
   );
 }
+
+/** Свойства строки сохраняют идентичность карточки и общий обработчик сворачивания. */
+interface BotListRowProps extends Omit<ComponentProps<typeof BotCard>, 'onCollapseChange'> {
+  /** Обновляет только флаг конкретного токена. */
+  onCollapseChange?: (tokenId: number, collapsed: boolean) => void;
+}
+/**
+ * Привязывает ID один раз, чтобы изменение соседней карточки не создавало новый callback всем ботам.
+ * @param props - Неизменные данные одного бота и состояние его сворачивания.
+ * @returns Карточка с прежним якорем навигации и сохранённым React-состоянием.
+ */
+function BotListRowComponent({ onCollapseChange, ...props }: BotListRowProps) {
+  const tokenId = props.token.id;
+  const handleCollapse = useCallback((collapsed: boolean) => onCollapseChange?.(tokenId, collapsed), [tokenId, onCollapseChange]);
+  return <BotCardAnchor projectId={props.project.id} tokenId={tokenId}>
+    <BotCard {...props} onCollapseChange={handleCollapse} />
+  </BotCardAnchor>;
+}
+/** Новое состояние соседнего бота не рендерит прежнюю строку повторно. */
+const BotListRow = memo(BotListRowComponent);
+/** Изменение родительской формы не повторяет отображение неизменного списка проекта. */
+export const ProjectBotsList = memo(ProjectBotsListComponent);

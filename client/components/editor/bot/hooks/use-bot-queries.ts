@@ -23,7 +23,9 @@ import type { BotInfo } from '../bot-types';
 import { useProjectsQuery } from '@/components/editor/sidebar/hooks/use-projects-query';
 import { botInfoQueryPolicy } from './bot-info-query-policy';
 import { projectBotStatusesQueryKey } from '../project-bot-statuses-query';
-import { combineStatusSnapshots, combineTokenSnapshots } from './bot-query-snapshots';
+import { combineStatusSnapshots } from './bot-query-snapshots';
+import { combineBotInfoSnapshots, combineBotTokenLoadState, botStatusRefetchInterval } from './bot-query-load-state';
+import { scheduleBotQuery, scheduleBotInfoQuery } from './bot-query-scheduler';
 
 /**
  * Результат хука запросов ботов
@@ -54,6 +56,8 @@ export interface UseBotQueriesOptions {
    * false — только проекты, токены и статусы (терминалы, авторегистрация).
    */
   includeBotInfo?: boolean;
+  /** Загружать Telegram-профиль только текущего проекта, сохраняя глобальные токены и статусы терминалов. */
+  botInfoProjectId?: number;
 }
 
 /**
@@ -66,16 +70,18 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
   /** Активные проекты имеют тот же серверный контракт, что GET без archived, и делят полный кэш редактора. */
   const { projects, isLoading: projectsLoading } = useProjectsQuery(false);
 
-  const allTokens = useQueries({
+  const tokenSnapshot = useQueries({
     queries: projects.map(project => ({
       queryKey: [`/api/projects/${project.id}/tokens`],
-      queryFn: ({ signal }) => apiRequest('GET', `/api/projects/${project.id}/tokens`, undefined, { signal }),
+      queryFn: ({ signal }) => scheduleBotQuery(() => apiRequest('GET', `/api/projects/${project.id}/tokens`, undefined, { signal }), signal),
       enabled: projects.length > 0,
       /** Открытие ещё одного терминала использует уже загруженный снимок токенов. */
       staleTime: 30000,
     })),
-    combine: combineTokenSnapshots,
+    combine: combineBotTokenLoadState,
   });
+  /** Загрузка и ошибка токенов отличаются от подтверждённого пустого проекта. */
+  const allTokens = tokenSnapshot.tokens;
 
   /** Снимок сохраняет порядок проектов, включая проекты без токенов. */
   const allTokensFlat = useMemo(
@@ -87,16 +93,16 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
   );
 
   const statusResults = useQueries({
-    queries: projects.map((project) => ({
+    queries: projects.map((project, index) => ({
       queryKey: projectBotStatusesQueryKey(project.id),
       queryFn: ({ signal }) =>
-        apiRequest('GET', `/api/projects/${project.id}/bot/statuses`, undefined, { signal }) as Promise<{
+        scheduleBotQuery(() => apiRequest('GET', `/api/projects/${project.id}/bot/statuses`, undefined, { signal }), signal) as Promise<{
           statuses: BotStatusResponse[];
         }>,
-      enabled: projects.length > 0,
+      enabled: tokenSnapshot.statusEnabled[index],
       /** Несколько панелей делят один свежий снимок, не перезапуская загрузку при монтировании. */
       staleTime: 10000,
-      refetchInterval: 15000,
+      refetchInterval: botStatusRefetchInterval,
       refetchIntervalInBackground: false,
     })),
     combine: combineStatusSnapshots,
@@ -104,13 +110,14 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
 
   const allBotStatuses = statusResults.statuses;
 
-  const botInfoResults = useQueries({
+  const allBotInfos = useQueries({
     queries: projects.map((project, idx) => {
       /** Точный tokenId связывает разрешение запроса с токеном, который проверит сервер. */
-      const policy = botInfoQueryPolicy(allTokens[idx], allBotStatuses, includeBotInfo);
+      const policy = botInfoQueryPolicy(allTokens[idx], allBotStatuses,
+        includeBotInfo && (options?.botInfoProjectId === undefined || options.botInfoProjectId === project.id));
       return {
         queryKey: [`/api/projects/${project.id}/bot/info`, policy.tokenId],
-        queryFn: ({ signal }) => apiRequest('GET', `/api/projects/${project.id}/bot/info?tokenId=${policy.tokenId}`, undefined, { signal }),
+        queryFn: ({ signal }) => scheduleBotInfoQuery(() => apiRequest('GET', `/api/projects/${project.id}/bot/info?tokenId=${policy.tokenId}`, undefined, { signal }), signal),
         enabled: policy.enabled,
         refetchInterval: policy.refetchInterval,
         retry: false,
@@ -120,15 +127,15 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
         placeholderData: (prev: BotInfo | undefined) => prev,
       };
     }),
+    combine: combineBotInfoSnapshots,
   });
-
-  // Не фильтруем undefined — сохраняем индексы в соответствии с projects
-  const allBotInfos = botInfoResults.map(q => q.data ?? undefined) as (BotInfo | undefined)[];
 
   /** Возврат на вкладку не отменяет загрузку, которую уже начал другой наблюдатель. */
   const refetchStatuses = useCallback(() => {
-    statusResults.refetch.forEach(refetch => { void refetch({ cancelRefetch: false }); });
-  }, [statusResults.refetch]);
+    statusResults.refetch.forEach((refetch, index) => {
+      if (tokenSnapshot.statusEnabled[index]) void refetch({ cancelRefetch: false });
+    });
+  }, [statusResults.refetch, tokenSnapshot.statusEnabled]);
 
   return {
     projects,

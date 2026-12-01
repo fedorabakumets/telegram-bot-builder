@@ -10,7 +10,7 @@
  * @module BotControl
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { BotToken, BotProject } from '@shared/schema';
 import { type BotInfo } from './bot-types';
@@ -23,6 +23,8 @@ import { useBotQueries } from './hooks/use-bot-queries';
 import { useBotMutations } from './hooks/use-bot-mutations';
 import { useBotProjectEvents } from './hooks/use-bot-project-events';
 import { BotElapsedProvider } from './contexts/bot-elapsed-context';
+import { useShallowStableValue } from './hooks/use-shallow-stable-value';
+import { botStatusIndex } from './project/bot-status-index';
 
 /**
  * Свойства компонента управления ботом
@@ -81,21 +83,21 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
     allBotStatuses,
     allBotInfos,
     refetchStatuses,
-  } = useBotQueries();
+  } = useBotQueries({ botInfoProjectId: projectId });
 
   // Подписываемся на real-time события проектов через WebSocket
   useBotProjectEvents(projects, { onTokenCreated, onBotStarted: onBotStartedWs });
 
   const {
-    startBotMutation,
-    stopBotMutation,
-    deleteBotMutation,
+    startBotMutation: rawStartBotMutation,
+    stopBotMutation: rawStopBotMutation,
+    deleteBotMutation: rawDeleteBotMutation,
     createBotMutation,
     parseBotInfoMutation,
     updateBotInfoMutation,
     attachExistingTokenMutation,
-    restartAllBotsMutation,
-    startOfflineAllMutation,
+    restartAllBotsMutation: rawRestartAllBotsMutation,
+    startOfflineAllMutation: rawStartOfflineAllMutation,
     isParsingBot,
   } = useBotMutations({
     allTokensFlat,
@@ -121,6 +123,15 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
     },
   });
 
+  /** TanStack создаёт оболочки результатов заново; неизменные поля не должны будить все карточки. */
+  const startBotMutation = useShallowStableValue(rawStartBotMutation);
+  const stopBotMutation = useShallowStableValue(rawStopBotMutation);
+  const deleteBotMutation = useShallowStableValue(rawDeleteBotMutation);
+  const restartAllBotsMutation = useShallowStableValue(rawRestartAllBotsMutation);
+  const startOfflineAllMutation = useShallowStableValue(rawStartOfflineAllMutation);
+  const infosSnapshot = useShallowStableValue(allBotInfos);
+  const statusesByToken = botStatusIndex(allBotStatuses);
+
   // Обновление статусов при возвращении на вкладку
   useEffect(() => {
     const handleVisibility = () => {
@@ -130,26 +141,30 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [refetchStatuses]);
 
-  const handleStartEdit = (tokenId: number, field: string, currentValue: string) => {
+  /** Начинает редактирование без изменения ссылки обработчика при обновлении терминала. */
+  const handleStartEdit = useCallback((tokenId: number, field: string, currentValue: string) => {
     setEditingField({ tokenId, field });
     setEditValue(currentValue || '');
-  };
+  }, []);
 
-  const handleSaveEdit = () => {
+  /** Сохраняет актуальный черновик; предыдущие значения не замыкаются в стабильном callback. */
+  const handleSaveEdit = useCallback(() => {
     if (!editingField) return;
     const trimmed = editValue.trim();
     if (trimmed) {
       updateBotInfoMutation.mutate({ tokenId: editingField.tokenId, field: editingField.field, value: trimmed });
     }
     setEditingField(null);
-  };
+  }, [editingField, editValue, updateBotInfoMutation.mutate]);
 
-  const handleCancelEdit = () => {
+  /** Закрывает редактирование, сохраняя стабильность команд контекста. */
+  const handleCancelEdit = useCallback(() => {
     setEditingField(null);
     setEditValue('');
-  };
+  }, []);
 
-  const handleAddBot = (selectedTokenId?: number | null) => {
+  /** Добавляет токен из актуальной формы выбранного проекта. */
+  const handleAddBot = useCallback((selectedTokenId?: number | null) => {
     if (!projectForNewBot) return;
     if (selectedTokenId) {
       attachExistingTokenMutation.mutate({ tokenId: selectedTokenId, targetProjectId: projectForNewBot });
@@ -157,26 +172,24 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
       if (!newBotToken.trim()) return;
       parseBotInfoMutation.mutate({ token: newBotToken.trim(), projectId: projectForNewBot });
     }
-  };
+  }, [projectForNewBot, newBotToken, attachExistingTokenMutation.mutate, parseBotInfoMutation.mutate]);
 
-  const getStatusBadge = (token: Pick<BotToken, 'id' | 'isDefault' | 'isActive' | 'authorizationError'>) => {
-    // Ищем по tokenId (добавлен при маппинге) или через instance
-    const status = allBotStatuses.find(
-      s => s.tokenId === token.id || s.instance?.tokenId === token.id,
-    );
+  /** Все карточки используют один индекс вместо линейного поиска при каждом рендере бейджа. */
+  const getStatusBadge = useCallback((token: Pick<BotToken, 'id' | 'isDefault' | 'isActive' | 'authorizationError'>) => {
+    const status = statusesByToken.get(token.id);
     /** Список и холст показывают статусы по одним правилам. */
     return <BotRunStatusBadge status={resolveBotCanvasStatus({
       frozen: status?.frozen, authorizationError: token.authorizationError, isActive: token.isActive,
       isRunning: status?.status === 'running', unknown: !status || status.status === 'unknown',
       hasFailure: status?.status === 'error',
     })} />;
-  };
+  }, [statusesByToken]);
 
-  return (
-    <BotElapsedProvider statuses={allBotStatuses} localStartTimesRef={localStartTimesRef}>
-    <BotControlProvider value={{
+  /** Открытие профиля и обновление родителя не распространяют прежние данные всем потребителям. */
+  const controlValue = useShallowStableValue({
       allBotStatuses,
-      allBotInfos: allBotInfos.filter((x): x is BotInfo => x !== undefined),
+      /** Пустые слоты сохраняют соответствие projects[index], даже когда getMe загружен только для выбранного проекта. */
+      allBotInfos: infosSnapshot,
       editingField,
       editValue,
       setEditValue,
@@ -197,7 +210,10 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
       setShowAddBot,
       setProjectForNewBot,
       allTokensFlat,
-    }}>
+  });
+  return (
+    <BotElapsedProvider statuses={allBotStatuses} localStartTimesRef={localStartTimesRef}>
+    <BotControlProvider value={controlValue}>
       <BotControlPanel
         projectsLoading={projectsLoading}
         projects={projects}

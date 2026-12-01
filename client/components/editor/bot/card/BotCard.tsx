@@ -24,7 +24,6 @@ import { BotEnvPanel } from './BotEnvPanel';
 import { BotEnvStagingBar } from './BotEnvStagingBar';
 import { useEnvPendingChanges } from './use-env-pending-changes';
 import { useBotControl } from '../bot-control-context';
-import { useBotElapsedSeconds } from '../contexts/bot-elapsed-context';
 import { useTelegramAuth } from '@/components/editor/header/hooks/use-telegram-auth';
 import { DeleteBotConfirmDialog } from '../DeleteBotConfirmDialog';
 import type { BotProject, BotToken } from '@shared/schema';
@@ -62,13 +61,13 @@ export function BotCard({
     allBotStatuses, setSelectedProject, setSelectedBotInfo, setSelectedTokenId,
     setIsProfileSheetOpen, queryClient,
   } = useBotControl();
-  /** Только карточки с таймером подписаны на секундный счётчик. */
-  const currentElapsedSeconds = useBotElapsedSeconds();
 
   const { user, isTelegramUser } = useTelegramAuth();
 
   /** Свёрнута ли карточка */
   const [isCollapsed, setIsCollapsed] = useState<boolean>(defaultCollapsed);
+  /** До первого раскрытия настройки не создают запросы и подписки, затем сохраняют черновики формы. */
+  const [hasEverExpanded, setHasEverExpanded] = useState(!defaultCollapsed);
 
   /** Режим отображения: настройки или переменные */
   const [viewMode, setViewMode] = useState<BotCardViewMode>('settings');
@@ -82,6 +81,7 @@ export function BotCard({
   // Синхронизируем с внешним состоянием при его изменении (кнопка "Свернуть все")
   useEffect(() => {
     setIsCollapsed(defaultCollapsed);
+    if (!defaultCollapsed) setHasEverExpanded(true);
   }, [defaultCollapsed]);
 
   /** Имеет ли текущий пользователь права управления проектом */
@@ -93,6 +93,7 @@ export function BotCard({
   function handleToggleCollapse() {
     const next = !isCollapsed;
     setIsCollapsed(next);
+    if (!next) setHasEverExpanded(true);
     onCollapseChange?.(next);
   }
 
@@ -120,11 +121,10 @@ export function BotCard({
             tokenId={token.id} projectId={project.id}
             isCollapsed={isCollapsed} onToggleCollapse={handleToggleCollapse}
             showTimer={isThisTokenRunning}
-            currentElapsedSeconds={currentElapsedSeconds}
             projectLaunchMode={project.defaultLaunchMode}
           />
 
-          <div className={`transition-all duration-200 overflow-hidden ${isCollapsed ? 'hidden' : ''}`}>
+          {hasEverExpanded && <div className={`transition-all duration-200 overflow-hidden ${isCollapsed ? 'hidden' : ''}`}>
             <Separator className="opacity-40 mb-3" />
             <BotCardInfo
               token={token} project={project}
@@ -134,11 +134,10 @@ export function BotCard({
               queryClient={queryClient}
             />
             <BotCardViewToggle mode={viewMode} onModeChange={setViewMode} />
-            {isThisTokenRunning && (
+            {isThisTokenRunning && !isCollapsed && (
               <div className="mt-2 sm:mt-3">
                 <BotExecutionTimer
                   tokenId={token.id}
-                  currentElapsedSeconds={currentElapsedSeconds}
                   allBotStatuses={allBotStatuses}
                 />
               </div>
@@ -183,7 +182,7 @@ export function BotCard({
                 pending={pending}
               />
             )}
-          </div>
+          </div>}
         </CardContent>
       </Card>
       <DeleteBotConfirmDialog

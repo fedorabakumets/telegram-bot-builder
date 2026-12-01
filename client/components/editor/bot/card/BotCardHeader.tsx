@@ -20,7 +20,7 @@ import { Pencil, ChevronUp, ChevronDown } from 'lucide-react';
 import { BotAvatar } from './BotAvatar';
 import { BotLaunchModeLabel } from './BotLaunchModeLabel';
 import { BotActions } from '../card/BotActions';
-import { formatExecutionTime } from '../contexts/bot-control-utils';
+import { BotCollapsedTimer } from './BotCollapsedTimer';
 import { IdBadge } from '@/components/editor/database/user-database/components/header/project-name-label';
 import type { BotToken } from '@shared/schema';
 
@@ -78,8 +78,6 @@ interface BotCardHeaderProps {
   onToggleCollapse: () => void;
   /** Показывать ли таймер в свёрнутом виде */
   showTimer?: boolean;
-  /** Текущее время выполнения по tokenId (секунды) */
-  currentElapsedSeconds?: Record<number, number>;
 }
 
 /**
@@ -93,11 +91,10 @@ export function BotCardHeader({
   isBotRunning, startBotMutation, stopBotMutation,
   onRequestDelete, deletePending,
   onEditProfile, isProfileLoading, tokenId, projectId,
-  isCollapsed, onToggleCollapse, showTimer, currentElapsedSeconds, projectLaunchMode,
+  isCollapsed, onToggleCollapse, showTimer, projectLaunchMode,
 }: BotCardHeaderProps) {
   const isEditingName = editingField?.tokenId === token.id && editingField?.field === 'name';
   const displayName = token.botFirstName || token.name || '';
-  const elapsed = currentElapsedSeconds?.[tokenId] ?? 0;
 
   /** Кнопка-шеврон для сворачивания */
   const CollapseButton = (
@@ -186,9 +183,7 @@ export function BotCardHeader({
         <div className="flex items-center gap-2 mb-2 flex-wrap">
           {getStatusBadge(token)}
           <BotLaunchModeLabel choice={token.inheritLaunchMode ? 'inherit' : token.launchMode} projectMode={projectLaunchMode} />
-          {showTimer && isCollapsed && elapsed > 0 && (
-            <span className="text-xs text-muted-foreground">⏱ {formatExecutionTime(elapsed)}</span>
-          )}
+          {showTimer && isCollapsed && <BotCollapsedTimer tokenId={tokenId} />}
         </div>
       </div>
 

@@ -24,6 +24,8 @@ export function useTerminalOutputScroll(
   const previous = useRef({ lines, live, streamKey });
   const [paused, setPaused] = useState(false);
   const [newLines, setNewLines] = useState(0);
+  /** Поиск и переход к произвольной строке передают прокрутку пользователю до возврата к концу. */
+  const pauseFollowing = useCallback(() => { following.current = false; setPaused(true); }, []);
 
   /** Возобновляет слежение и сразу показывает конец потока. */
   const scrollToBottom = useCallback(() => {
@@ -38,7 +40,8 @@ export function useTerminalOutputScroll(
   /** Запоминает положение до следующего добавления строк. */
   const handleScroll = useCallback(() => {
     const element = containerRef.current;
-    if (!element) return;
+    /** Скрытие панели обнуляет браузерные размеры и не является командой возобновления потока. */
+    if (!element || element.clientHeight <= 0) return;
     following.current = isAtBottom(element);
     setPaused(!following.current);
     if (following.current) setNewLines(0);
@@ -67,5 +70,5 @@ export function useTerminalOutputScroll(
     if (added > 0) setNewLines(count => count + added);
   }, [lines, live, scrollToBottom, streamKey]);
 
-  return { paused, newLines, scrollToBottom, handleScroll };
+  return { paused, newLines, scrollToBottom, handleScroll, pauseFollowing };
 }

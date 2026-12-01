@@ -9,6 +9,7 @@
 import { Clock } from 'lucide-react';
 import { formatExecutionTime } from '../contexts/bot-control-utils';
 import type { BotStatusResponse } from '../bot-types';
+import { useBotElapsedSeconds } from '../contexts/bot-elapsed-context';
 
 /**
  * Свойства таймера выполнения бота
@@ -16,20 +17,21 @@ import type { BotStatusResponse } from '../bot-types';
 interface BotExecutionTimerProps {
   /** ID токена бота */
   tokenId: number;
-  /** Текущее время работы ботов в секундах (ключ — tokenId) */
-  currentElapsedSeconds: Record<number, number>;
   /** Статусы всех ботов */
   allBotStatuses: BotStatusResponse[];
 }
 
 /**
- * Таймер выполнения бота
+ * Обновляет время работы внутри отдельного компонента без ререндера настроек.
+ * @param props - Идентификатор токена и подтверждённые статусы процессов.
+ * @returns Полный блок времени работающего бота.
  */
 export function BotExecutionTimer({
   tokenId,
-  currentElapsedSeconds,
   allBotStatuses,
 }: BotExecutionTimerProps) {
+  /** Секундное обновление ограничено отображаемым таймером и не затрагивает тело карточки. */
+  const currentElapsedSeconds = useBotElapsedSeconds();
   const botStatus = allBotStatuses.find(
     s => s.tokenId === tokenId || s.instance?.tokenId === tokenId,
   );
