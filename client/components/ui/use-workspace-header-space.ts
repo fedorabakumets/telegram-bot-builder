@@ -1,6 +1,7 @@
 /** @fileoverview Подписи действий рабочих вкладок зависят от места рядом с выбранными названиями. */
 import { useLayoutEffect, useRef } from 'react';
 import type { WorkspaceHeaderPreferences } from './workspace-header-preferences';
+import { observeWorkspaceHeader } from './observe-workspace-header';
 
 /**
  * Измеряет естественную ширину элемента вне потока, не изменяя видимые элементы.
@@ -13,6 +14,7 @@ import type { WorkspaceHeaderPreferences } from './workspace-header-preferences'
 function naturalWidth(element: HTMLElement, actions = false, documentationOnly = false, extraLabels?: Set<string>): number {
   const copy = element.cloneNode(true) as HTMLElement;
   copy.setAttribute('aria-hidden', 'true');
+  copy.setAttribute('data-workspace-measurement', '');
   copy.inert = true;
   copy.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;width:max-content;max-width:none;pointer-events:none';
   if (extraLabels) {
@@ -59,7 +61,6 @@ export function useWorkspaceHeaderSpace(scopeSelector = "[role='group']", action
     /** Измеряем только строку с иконкой и названием, без скрытого описания раздела. */
     const title = header?.querySelector<HTMLElement>('.workspace-tab-heading > div:first-child > div:first-child');
     if (!header || !actions || !title) return;
-    let frame = 0;
     /** Обновляет режим без зависимости от уже скрытых подписей и сжатых селекторов. */
     const measure = () => {
       const gap = parseFloat(getComputedStyle(header).columnGap) || 12;
@@ -133,17 +134,8 @@ export function useWorkspaceHeaderSpace(scopeSelector = "[role='group']", action
         }
       }
     };
-    /** Объединяет изменения размеров и текста в одно измерение за кадр. */
-    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
-    const resize = new ResizeObserver(schedule);
-    resize.observe(header);
-    const mutation = new MutationObserver(schedule);
-    if (scope) mutation.observe(scope, { subtree: true, childList: true, characterData: true });
-    /** Подпись обновления меняет ширину при загрузке, не дожидаясь изменения панели. */
-    mutation.observe(actions, { subtree: true, childList: true, characterData: true });
-    measure();
-    void document.fonts?.ready.then(schedule);
-    return () => { resize.disconnect(); mutation.disconnect(); cancelAnimationFrame(frame); };
+    /** Собственные переносы строк меняют высоту, но не требуют нового измерения ширины. */
+    return observeWorkspaceHeader(header, scope ? [scope, actions, title] : [actions, title], measure);
   }, [scopeSelector, actionsSelector, showIcon, selectorsBelow, actionsBelow]);
   return ref;
 }
