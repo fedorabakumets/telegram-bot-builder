@@ -14,6 +14,9 @@ export function keyboardPortLodFixture() {
   const layout = { left: 260.25, top: 140.5 };
   /** Отличает порт кнопки от обычных контейнеров при чтении layout-метрик. */
   const isButtonPort = (element: HTMLElement) => element.matches('[data-button-id="next"]');
+  /** Настоящая карточка border-2 смещает padding-origin offsetParent на два layout-пикселя. */
+  vi.spyOn(HTMLElement.prototype, 'clientLeft', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('[data-canvas-node]') ? 2 : 0; });
+  vi.spyOn(HTMLElement.prototype, 'clientTop', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('[data-canvas-node]') ? 2 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? layout.left : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? layout.top : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? 16 : 0; });

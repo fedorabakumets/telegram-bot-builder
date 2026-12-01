@@ -11,6 +11,9 @@ it('не подменяет порт первой клавиатуры дроб�
   /** Находит ID через wrapper, независимо от атрибутов внутренней карточки. */
   const id = (element: HTMLElement) => element.matches('[data-button-id="btn_1"]')
     ? element.closest('[data-canvas-node-wrap]')?.getAttribute('data-canvas-node-wrap') : null;
+  /** Карточка имеет настоящий border-2, который отсутствует в layout-эмуляции jsdom. */
+  vi.spyOn(HTMLElement.prototype, 'clientLeft', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('[data-canvas-node]') ? 2 : 0; });
+  vi.spyOn(HTMLElement.prototype, 'clientTop', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('[data-canvas-node]') ? 2 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return id(this) === 'first' ? 100.25 : id(this) === 'second' ? 200.75 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return id(this) === 'first' ? 50.5 : id(this) === 'second' ? 150.25 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return id(this) ? 16 : 0; });
@@ -25,6 +28,6 @@ it('не подменяет порт первой клавиатуры дроб�
     onNodesUpdate={vi.fn()} onSizeChange={vi.fn()} nodeSizes={new Map(nodes.map(node => [node.id, { width: 320, height: 250 }]))}
     showPortals={false} projectId={28} /></div>);
   const paths = [...view.container.querySelectorAll('[data-canvas-edge-path]')].map(edge => edge.getAttribute('data-canvas-edge-path'));
-  expect(paths[0]).toMatch(/^M 216\.25[ ,]+58\.5\b/);
-  expect(paths[1]).toMatch(/^M 316\.75[ ,]+458\.25\b/);
+  expect(paths[0]).toMatch(/^M 218\.25[ ,]+52\.5\b/);
+  expect(paths[1]).toMatch(/^M 318\.75[ ,]+452\.25\b/);
 });
