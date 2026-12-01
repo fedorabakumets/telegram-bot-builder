@@ -3,7 +3,7 @@
  * @module bot/canvas/BotServiceNode
  */
 
-import { useRef } from 'react';
+import { useCanvasNodeDrag } from './use-canvas-node-drag';
 import { BotAvatar } from '../card/BotAvatar';
 import { BotLaunchModeLabel } from '../card/BotLaunchModeLabel';
 import { IdBadge } from '@/components/editor/database/user-database/components/header/project-name-label';
@@ -35,6 +35,8 @@ interface BotServiceNodeProps {
   onSelect: () => void;
   /** Позиция left/top */
   position: NodePos;
+  /** Начало доступной области под карточкой проекта. */
+  minimumTop?: number;
   /** Масштаб холста (для корректного drag) */
   scale: number;
   /** Обновление позиции при drag */
@@ -55,6 +57,7 @@ export function BotServiceNode({
   selected,
   onSelect,
   position,
+  minimumTop = 0,
   scale,
   onMove,
 }: BotServiceNodeProps) {
@@ -63,13 +66,8 @@ export function BotServiceNode({
   const username = profile.username ? `@${profile.username}` : 'Telegram Bot';
   const left = position?.left ?? 0;
   const top = position?.top ?? 0;
-  const drag = useRef<{
-    x: number;
-    y: number;
-    left: number;
-    top: number;
-    moved: boolean;
-  } | null>(null);
+  /** Общая раскладка меняется только по завершении жеста, а не для каждого движения. */
+  const dragHandlers = useCanvasNodeDrag({ left, top }, scale, onMove, onSelect, { left: 0, top: minimumTop });
   const canvasStatus = useBotVisualStatus(token.id, projectId, token.isActive, isRunning, token.authorizationError);
   /** Рамка повторяет цвет бейджа, пока карточка не выбрана. */
   const restrictionLabel = canvasStatus === 'invalid' ? 'Ошибка токена'
@@ -97,41 +95,7 @@ export function BotServiceNode({
             : 'border-border/70 hover:border-blue-500/35',
         'cursor-grab active:cursor-grabbing',
       ].join(' ')}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.stopPropagation();
-        drag.current = { x: e.clientX, y: e.clientY, left, top, moved: false };
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        const d = drag.current;
-        if (!d) return;
-        const dx = (e.clientX - d.x) / scale;
-        const dy = (e.clientY - d.y) / scale;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) d.moved = true;
-        if (!d.moved) return;
-        onMove({ left: d.left + dx, top: d.top + dy }, false);
-      }}
-      onPointerUp={(e) => {
-        const d = drag.current;
-        drag.current = null;
-        try {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        } catch {
-          /* */
-        }
-        if (!d) return;
-        if (d.moved) {
-          const dx = (e.clientX - d.x) / scale;
-          const dy = (e.clientY - d.y) / scale;
-          onMove({ left: d.left + dx, top: d.top + dy }, true);
-        } else {
-          onSelect();
-        }
-      }}
-      onPointerCancel={() => {
-        drag.current = null;
-      }}
+      {...dragHandlers}
     >
       <div className="flex items-center gap-3 px-3 pt-3 pb-2.5 pointer-events-none">
         <BotStatusMotion status={canvasStatus}>

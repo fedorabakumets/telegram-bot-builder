@@ -14,6 +14,38 @@ function fixture(url = '/api/terminal?projectId=12&tokenId=4') {
 }
 beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue(true); mocks.token.mockResolvedValue({ projectId: 12 }); });
 describe('Авторизация общего WebSocket', () => {
+  it('объединяет проверки при всплеске событий и заново проверяет отзыв после завершения', async () => {
+    const { request, socket, reload } = fixture('/api/terminal?projectId=0&tokenId=0');
+    await authorizeTerminal(socket, request);
+    let finishReload: (() => void) | undefined;
+    reload.mockImplementationOnce(callback => { finishReload = callback; });
+    const first = terminalCanReceive(socket, 12, 4);
+    const second = terminalCanReceive(socket, 12, 4);
+    expect(reload).toHaveBeenCalledTimes(1);
+    finishReload?.();
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(mocks.access).toHaveBeenCalledTimes(1);
+    mocks.access.mockResolvedValueOnce(false);
+    expect(await terminalCanReceive(socket, 12, 4)).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+  it('не объявляет временный отказ БД отзывом авторизации', async () => {
+    const { request, socket } = fixture('/api/terminal?projectId=0&tokenId=0');
+    await authorizeTerminal(socket, request);
+    mocks.access.mockRejectedValueOnce(new Error('Соединение с БД недоступно'));
+    expect(await terminalCanReceive(socket, 12, 4)).toBe(false);
+    expect(socket.close).toHaveBeenCalledWith(1013, expect.any(String));
+  });
+  it('разделяет загрузку сессии событий разных проектов, проверяя права каждого проекта отдельно', async () => {
+    const { request, socket, reload } = fixture('/api/terminal?projectId=0&tokenId=0');
+    await authorizeTerminal(socket, request);
+    mocks.access.mockImplementation((projectId: number) => Promise.resolve(projectId === 12));
+    const allowed = terminalCanReceive(socket, 12, 4);
+    const denied = terminalCanReceive(socket, 99, 0);
+    expect(await Promise.all([allowed, denied])).toEqual([true, false]);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(mocks.access).toHaveBeenCalledTimes(2);
+  });
   it('отклоняет некорректные области и отсутствующую сессию', async () => {
     for (const query of ['projectId=12oops&tokenId=4','projectId=12&tokenId=-1','projectId=0&tokenId=4','projectId=1.5&tokenId=4']) expect(terminalScopeIds(`/?${query}`)).toBeNull();
     const { request, socket } = fixture();

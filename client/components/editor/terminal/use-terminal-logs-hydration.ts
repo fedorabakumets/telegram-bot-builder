@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/queryClient';
 import type { BotLog } from '@shared/schema';
-import { useBotLogs } from '@/components/editor/bot/contexts/bot-logs-context';
+import { useBotLogActions } from '@/components/editor/bot/contexts/bot-logs-context';
 import { botLogToTerminalLine } from './bot-log-utils';
 
 /** Параметры хука */
@@ -24,7 +24,7 @@ interface UseTerminalLogsHydrationParams {
  * @param params - projectId и tokenId
  */
 export function useTerminalLogsHydration({ projectId, tokenId }: UseTerminalLogsHydrationParams): void {
-  const { replaceLaunchLogs } = useBotLogs();
+  const { replaceLaunchLogs } = useBotLogActions();
   const logKey = projectId && tokenId ? `${projectId}-${tokenId}` : null;
 
   const { data } = useQuery({

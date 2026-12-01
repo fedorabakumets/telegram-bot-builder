@@ -22,7 +22,7 @@ import { BotControlProvider } from './bot-control-context';
 import { useBotQueries } from './hooks/use-bot-queries';
 import { useBotMutations } from './hooks/use-bot-mutations';
 import { useBotProjectEvents } from './hooks/use-bot-project-events';
-import type { BotStatusResponse } from './bot-types';
+import { BotElapsedProvider } from './contexts/bot-elapsed-context';
 
 /**
  * Свойства компонента управления ботом
@@ -68,9 +68,6 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
   const [selectedBotInfo, setSelectedBotInfo] = useState<BotInfo | null>(null);
   const [selectedTokenId, setSelectedTokenId] = useState<number | null>(null);
 
-  const [currentElapsedSeconds, setCurrentElapsedSeconds] = useState<Record<number, number>>({});
-  /** Ref для хранения статусов без попадания в зависимости useEffect */
-  const runningBotsRef = useRef<BotStatusResponse[]>([]);
   /** Локальное время старта бота — устанавливается сразу при запуске, до прихода instance из API */
   const localStartTimesRef = useRef<Record<number, number>>({});
 
@@ -110,11 +107,6 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
     onBotStopped: (pid, tokenId) => {
       // Сбрасываем локальное время и счётчик при остановке
       delete localStartTimesRef.current[tokenId];
-      setCurrentElapsedSeconds(prev => {
-        const next = { ...prev };
-        delete next[tokenId];
-        return next;
-      });
       onBotStopped?.(pid, tokenId);
     },
     onBotDeleted,
@@ -128,48 +120,6 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
       setProjectForNewBot(null);
     },
   });
-
-  // Синхронизируем ref с актуальными статусами
-  runningBotsRef.current = allBotStatuses;
-
-  // Таймер для работающих ботов
-  useEffect(() => {
-    const interval = setInterval(() => {
-      // Берём все running статусы (с instance или без)
-      const running = runningBotsRef.current.filter(s => s?.status === 'running');
-      // Также добавляем токены у которых есть локальное время старта
-      const localTokenIds = Object.keys(localStartTimesRef.current).map(Number);
-
-      if (running.length === 0 && localTokenIds.length === 0) return;
-
-      setCurrentElapsedSeconds(() => {
-        const next: Record<number, number> = {};
-        const now = Date.now();
-
-        running.forEach(bot => {
-          const tid = bot.instance?.tokenId ?? bot.tokenId;
-          if (!tid) return;
-          // Приоритет: startedAt из instance → локальное время старта
-          const startMs = bot.instance?.startedAt
-            ? new Date(bot.instance.startedAt).getTime()
-            : localStartTimesRef.current[tid];
-          if (startMs) {
-            next[tid] = Math.floor((now - startMs) / 1000);
-          }
-        });
-
-        // Токены с локальным временем старта но без статуса в running (ещё не пришёл polling)
-        localTokenIds.forEach(tid => {
-          if (!(tid in next)) {
-            next[tid] = Math.floor((now - localStartTimesRef.current[tid]) / 1000);
-          }
-        });
-
-        return next;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Обновление статусов при возвращении на вкладку
   useEffect(() => {
@@ -223,10 +173,10 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
   };
 
   return (
+    <BotElapsedProvider statuses={allBotStatuses} localStartTimesRef={localStartTimesRef}>
     <BotControlProvider value={{
       allBotStatuses,
       allBotInfos: allBotInfos.filter((x): x is BotInfo => x !== undefined),
-      currentElapsedSeconds,
       editingField,
       editValue,
       setEditValue,
@@ -275,5 +225,6 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
         onClose={() => setIsProfileSheetOpen(false)}
       />
     </BotControlProvider>
+    </BotElapsedProvider>
   );
 }

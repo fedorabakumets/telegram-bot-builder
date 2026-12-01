@@ -5,7 +5,6 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBotVisualStatus } from './use-bot-visual-status';
 import type { BotStatusResponse } from '../bot-types';
-
 const context = vi.hoisted(() => ({
   startBotMutation: { isPending: false, isError: false, submittedAt: 2, variables: { tokenId: 301, projectId: 289 } },
   stopBotMutation: { isPending: false, isError: false, submittedAt: 1, variables: { tokenId: 301, projectId: 289 } },
@@ -15,7 +14,6 @@ const context = vi.hoisted(() => ({
 }));
 vi.mock('../bot-control-context', () => ({ useBotControl: () => context }));
 vi.mock('@tanstack/react-query', () => ({ useIsMutating: () => 0 }));
-
 beforeEach(() => {
   context.allBotStatuses = [];
   vi.useFakeTimers();
@@ -72,6 +70,10 @@ describe('визуальный статус процесса', () => {
     const hook = renderHook(() => useBotVisualStatus(301, 289, 1, false));
     expect(hook.result.current).toBe('unknown');
   });
+  /** Отсутствие серверного снимка не доказывает ни остановку, ни успешный запуск. */
+  it.each([false, true])('сохраняет unknown без снимка API при локальном running=%s', running => {
+    expect(renderHook(() => useBotVisualStatus(301, 289, 1, running)).result.current).toBe('unknown');
+  });
   /** После подтверждения запуска прежний таймаут больше не является текущим состоянием. */
   it('снимает старую ошибку запуска после подтверждения работающего бота', () => {
     context.startBotMutation.isError = true;
@@ -80,6 +82,7 @@ describe('визуальный статус процесса', () => {
     expect(hook.result.current).toBe('online');
   });
   it('ожидает подтверждение после запроса запуска и только затем показывает онлайн', () => {
+    context.allBotStatuses = [{ tokenId: 301, status: 'stopped', instance: null }];
     const hook = renderHook(({ running }) => useBotVisualStatus(301, 289, 1, running),
       { initialProps: { running: false } });
     context.startBotMutation.isPending = true;
@@ -88,10 +91,12 @@ describe('визуальный статус процесса', () => {
     context.startBotMutation.isPending = false;
     hook.rerender({ running: false });
     expect(hook.result.current).toBe('starting');
+    context.allBotStatuses = [{ tokenId: 301, status: 'running', instance: null }];
     hook.rerender({ running: true });
     expect(hook.result.current).toBe('online');
   });
   it('анимирует остановку до подтверждения отсутствия процесса', () => {
+    context.allBotStatuses = [{ tokenId: 301, status: 'running', instance: null }];
     context.stopBotMutation.isPending = true;
     const hook = renderHook(({ running }) => useBotVisualStatus(301, 289, 1, running),
       { initialProps: { running: true } });
@@ -99,10 +104,12 @@ describe('визуальный статус процесса', () => {
     context.stopBotMutation.isPending = false;
     hook.rerender({ running: true });
     expect(hook.result.current).toBe('stopping');
+    context.allBotStatuses = [{ tokenId: 301, status: 'stopped', instance: null }];
     hook.rerender({ running: false });
     expect(hook.result.current).toBe('offline');
   });
   it('не переносит операцию на другой токен или проект', () => {
+    context.allBotStatuses = [294, 301].map(tokenId => ({ tokenId, status: 'stopped', instance: null }));
     context.startBotMutation.isPending = true;
     const other = renderHook(() => useBotVisualStatus(294, 289, 1, false));
     const otherProject = renderHook(() => useBotVisualStatus(301, 287, 1, false));
@@ -132,6 +139,7 @@ describe('визуальный статус процесса', () => {
     expect(hook.result.current).toBe('error');
   });
   it('при задержке обновления возвращает исходный статус вместо бесконечной анимации', () => {
+    context.allBotStatuses = [{ tokenId: 301, status: 'stopped', instance: null }];
     context.startBotMutation.isPending = true;
     const hook = renderHook(() => useBotVisualStatus(301, 289, 1, false));
     context.startBotMutation.isPending = false;

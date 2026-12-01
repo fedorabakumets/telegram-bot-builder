@@ -31,6 +31,15 @@ it('сохраняет ошибки валидации клиента', () => {
   expect(res.json).toHaveBeenCalledWith({ message: 'Неверный ID' });
 });
 
+it('передаёт временный отказ пула как 503 с задержкой повторения', () => {
+  const res = response();
+  const error = { cause: Object.assign(new Error('timeout exceeded when trying to connect'), { code: 'ETIMEDOUT' }) };
+  apiErrorHandler(error, {} as Request, res as unknown as Response, vi.fn());
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.set).toHaveBeenCalledWith('Retry-After', '5');
+  expect(JSON.stringify(vi.mocked(res.json).mock.calls)).not.toContain('ETIMEDOUT');
+});
+
 it('передаёт уже начатый ответ стандартному обработчику', () => {
   const res = { ...response(), headersSent: true }; const next = vi.fn(); const error = new Error('stream');
   apiErrorHandler(error, {} as Request, res as unknown as Response, next as NextFunction);

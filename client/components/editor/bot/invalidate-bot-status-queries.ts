@@ -4,6 +4,7 @@
  */
 
 import type { QueryClient } from '@tanstack/react-query';
+import { invalidateLiveQueries } from '@/lib/invalidate-live-queries';
 import { isBotStatusQueryKey, projectBotStatusesQueryKey } from './project-bot-statuses-query';
 
 /**
@@ -18,9 +19,9 @@ export function invalidateBotStatusQueries(
   projectId: number,
   tokenId?: number,
 ): void {
-  queryClient.invalidateQueries({ queryKey: projectBotStatusesQueryKey(projectId) });
+  invalidateLiveQueries(queryClient, { queryKey: projectBotStatusesQueryKey(projectId) });
   if (tokenId != null) {
-    queryClient.invalidateQueries({ queryKey: [`/api/tokens/${tokenId}/bot-status`] });
+    invalidateLiveQueries(queryClient, { queryKey: [`/api/tokens/${tokenId}/bot-status`] });
   }
 }
 
@@ -30,7 +31,7 @@ export function invalidateBotStatusQueries(
  * @returns void
  */
 export function invalidateAllBotStatusQueries(queryClient: QueryClient): void {
-  queryClient.invalidateQueries({
+  invalidateLiveQueries(queryClient, {
     predicate: (query) => isBotStatusQueryKey(query.queryKey[0]),
   });
 }

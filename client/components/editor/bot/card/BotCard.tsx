@@ -24,6 +24,7 @@ import { BotEnvPanel } from './BotEnvPanel';
 import { BotEnvStagingBar } from './BotEnvStagingBar';
 import { useEnvPendingChanges } from './use-env-pending-changes';
 import { useBotControl } from '../bot-control-context';
+import { useBotElapsedSeconds } from '../contexts/bot-elapsed-context';
 import { useTelegramAuth } from '@/components/editor/header/hooks/use-telegram-auth';
 import { DeleteBotConfirmDialog } from '../DeleteBotConfirmDialog';
 import type { BotProject, BotToken } from '@shared/schema';
@@ -57,10 +58,12 @@ export function BotCard({
   const {
     editingField, editValue, setEditValue, handleSaveEdit, handleCancelEdit,
     handleStartEdit, getStatusBadge, startBotMutation, stopBotMutation,
-    deleteBotMutation, currentElapsedSeconds,
+    deleteBotMutation,
     allBotStatuses, setSelectedProject, setSelectedBotInfo, setSelectedTokenId,
     setIsProfileSheetOpen, queryClient,
   } = useBotControl();
+  /** Только карточки с таймером подписаны на секундный счётчик. */
+  const currentElapsedSeconds = useBotElapsedSeconds();
 
   const { user, isTelegramUser } = useTelegramAuth();
 

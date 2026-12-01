@@ -8,6 +8,7 @@ import { applyWebSocketSession } from '../websocket/applyWebSocketSession';
 import { authorizeTerminal, sendAuthorizedTerminal } from './terminal-access';
 import { sendTerminalHistory } from './terminal-history';
 import { analyticsTransportStatus } from '../analytics/live-status';
+import { installTerminalHeartbeat } from './terminal-heartbeat';
 /** Удаляет закрытое соединение из карты подписок. */
 function removeConnection(key: string, ws: WebSocket): void {
   const connections = activeConnections.get(key);
@@ -17,9 +18,13 @@ function removeConnection(key: string, ws: WebSocket): void {
 /** Инициализирует сервер; HTTP upgrade маршрутизируется общим обработчиком. */
 export function initializeTerminalWebSocket(): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  installTerminalHeartbeat(wss);
   wss.on('connection', (ws, request) => {
+    /** Ошибка транспорта возможна ещё до завершения асинхронной авторизации. */
+    ws.on('error', () => ws.terminate());
     void (async () => {
       await applyWebSocketSession(request);
+      if (ws.readyState !== WebSocket.OPEN) return;
       const scope = await authorizeTerminal(ws, request);
       if (!scope) { ws.close(4003, 'Требуется авторизация и доступ к проекту'); return; }
       if (ws.readyState !== WebSocket.OPEN) return;

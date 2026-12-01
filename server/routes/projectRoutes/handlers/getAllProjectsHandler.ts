@@ -11,6 +11,7 @@ import type { Request, Response } from "express";
 import { storage } from "../../../storages/storage";
 import { getOwnerIdFromRequest } from "../../../telegram/auth-middleware";
 import { parseArchivedQuery } from "../parse-archived-query";
+import { sendTemporaryDatabaseError } from '../../../middleware/temporary-database-error';
 
 /**
  * Обрабатывает запрос на получение всех проектов
@@ -29,7 +30,8 @@ export async function getAllProjectsHandler(req: Request, res: Response): Promis
             ...project,
             isArchivedForMe: archived,
         })));
-    } catch {
+    } catch (error) {
+        if (sendTemporaryDatabaseError(error, res)) return;
         res.status(500).json({ message: "Не удалось получить проекты" });
     }
 }

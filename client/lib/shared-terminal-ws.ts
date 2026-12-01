@@ -4,6 +4,7 @@
  */
 
 import { setSharedTerminalWsState, setSharedAnalyticsBridgeState } from './shared-terminal-ws-state';
+import { createSharedTerminalWsRetry } from './shared-terminal-ws-retry';
 export { getSharedTerminalWsState, getSharedAnalyticsBridgeState, subscribeSharedTerminalWsState } from './shared-terminal-ws-state';
 
 /** Обработчик входящего сообщения Terminal WS */
@@ -13,8 +14,10 @@ type TerminalMessageListener = (data: unknown) => void;
 let ws: WebSocket | null = null;
 /** Число активных подписчиков */
 let subscriberCount = 0;
-/** Таймер переподключения */
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+/** Единственная ожидающая попытка с нарастающей задержкой. */
+const reconnect = createSharedTerminalWsRetry();
+/** Устойчивое открытие предотвращает перезапросы при кратковременном восстановлении сети. */
+let stableTimer: ReturnType<typeof setTimeout> | null = null;
 /** Таймер ping для удержания соединения */
 let pingTimer: ReturnType<typeof setInterval> | null = null;
 /** Таймер отложенного закрытия при падении числа подписчиков до 0 */
@@ -41,11 +44,8 @@ function ensureConnected(): void {
     clearTimeout(disconnectTimer);
     disconnectTimer = null;
   }
-  // Сбрасываем таймер переподключения: соединение либо уже есть, либо создаётся сейчас
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+  /** Новые подписки не должны обходить задержку после сетевой ошибки. */
+  if (reconnect.pending || subscriberCount === 0) return;
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
     return;
   }
@@ -55,13 +55,29 @@ function ensureConnected(): void {
   setSharedTerminalWsState('connecting');
   const connection = new WebSocket(url);
   ws = connection;
+  let stable = false;
+  let ready = false;
+  let notified = false;
+  let restored = false;
+  /** Подтверждает восстановление только после авторизации сервера и устойчивого транспорта. */
+  const confirmRecovery = () => {
+    if (!stable || !ready || notified || ws !== connection || connection.readyState !== WebSocket.OPEN) return;
+    notified = true;
+    reconnect.reset();
+    if (restored) reconnectListeners.forEach((listener) => listener());
+  };
 
   connection.onmessage = (event) => {
     if (ws !== connection) return;
     try {
       const msg = JSON.parse(event.data as string);
-      if (msg?.type === 'analytics-status' && typeof msg.data?.connected === 'boolean') setSharedAnalyticsBridgeState(msg.data.connected);
+      /** Начальный статус приходит только после серверной авторизации, даже если аналитика недоступна. */
+      if (msg?.type === 'analytics-status' && typeof msg.data?.connected === 'boolean') {
+        ready = true;
+        setSharedAnalyticsBridgeState(msg.data.connected);
+      }
       listeners.forEach((listener) => listener(msg));
+      confirmRecovery();
     } catch {
       // Игнорируем некорректные сообщения
     }
@@ -70,10 +86,13 @@ function ensureConnected(): void {
   connection.onopen = () => {
     if (ws !== connection) return;
     setSharedTerminalWsState('connected');
-    if (hasConnectedOnce) {
-      reconnectListeners.forEach((listener) => listener());
-    }
+    restored = hasConnectedOnce;
     hasConnectedOnce = true;
+    stableTimer = setTimeout(() => {
+      stableTimer = null;
+      stable = true;
+      confirmRecovery();
+    }, 1500);
     if (pingTimer) clearInterval(pingTimer);
     pingTimer = setInterval(() => {
       if (ws?.readyState === WebSocket.OPEN) {
@@ -82,17 +101,19 @@ function ensureConnected(): void {
     }, 20_000);
   };
 
-  connection.onclose = () => {
+  connection.onclose = (event) => {
     if (ws !== connection) return;
     setSharedTerminalWsState('disconnected');
     ws = null;
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimer = null;
     if (pingTimer) {
       clearInterval(pingTimer);
       pingTimer = null;
     }
-    if (subscriberCount > 0) {
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(ensureConnected, 3000);
+    /** Отказ авторизации требует новой подписки после входа, временный сбой допускает повтор. */
+    if (subscriberCount > 0 && ![4003, 1008].includes(event?.code ?? 0)) {
+      reconnect.schedule(ensureConnected);
     }
   };
 
@@ -108,10 +129,9 @@ function ensureConnected(): void {
  * Вызывается только когда подтверждено, что подписчиков нет.
  */
 function closeConnectionNow(): void {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+  reconnect.cancel();
+  if (stableTimer) clearTimeout(stableTimer);
+  stableTimer = null;
   if (pingTimer) {
     clearInterval(pingTimer);
     pingTimer = null;
@@ -148,7 +168,10 @@ export function subscribeSharedTerminalWs(listener: TerminalMessageListener): ()
   listeners.add(listener);
   subscriberCount += 1;
   ensureConnected();
+  let subscribed = true;
   return () => {
+    if (!subscribed) return;
+    subscribed = false;
     listeners.delete(listener);
     subscriberCount -= 1;
     maybeDisconnect();

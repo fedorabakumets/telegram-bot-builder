@@ -7,7 +7,7 @@
  * @module BotLogsContext
  */
 
-import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react';
 import { replaceCurrentLaunchSnapshot } from './current-launch-log-snapshot';
 
 /**
@@ -43,6 +43,10 @@ interface BotLogsStore {
 }
 
 const BotLogsContext = createContext<BotLogsStore | null>(null);
+/** Стабильные команды не подписывают редактор на каждую строку вывода. */
+const BotLogActionsContext = createContext<Omit<BotLogsStore, 'logs' | 'getLogs'> | null>(null);
+/** Неизменная пустая выборка не запускает прокрутку терминала из-за логов другого бота. */
+const EMPTY_LOGS: LogEntry[] = [];
 
 /**
  * Провайдер контекста логов ботов
@@ -60,8 +64,11 @@ export function BotLogsProvider({ children }: { children: ReactNode }) {
         return prev;
       }
       const updatedLogs = [...currentLogs, entry]
-        .slice(-1000)
-        .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+        .slice(-1000);
+      /** Живой поток уже упорядочен; сортировка нужна только запоздавшей строке. */
+      if (last && last.timestamp.getTime() > entry.timestamp.getTime()) {
+        updatedLogs.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+      }
       return { ...prev, [key]: updatedLogs };
     });
   }, []);
@@ -79,7 +86,7 @@ export function BotLogsProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const getLogs = useCallback((key: string) => logs[key] || [], [logs]);
+  const getLogs = useCallback((key: string) => logs[key] ?? EMPTY_LOGS, [logs]);
 
   /**
    * Синхронизирует текущий запуск с БД и удаляет строки прежних запусков.
@@ -92,13 +99,19 @@ export function BotLogsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearLogs = useCallback((key: string) => {
-    setLogs(prev => ({ ...prev, [key]: [] }));
+    setLogs(prev => prev[key]?.length ? ({ ...prev, [key]: [] }) : prev);
   }, []);
 
+  /** Команды сохраняют ссылки при поступлении новых строк любого бота. */
+  const actions = useMemo(() => ({ addLog, hydrateLogs, replaceLaunchLogs, clearLogs }),
+    [addLog, hydrateLogs, replaceLaunchLogs, clearLogs]);
+
   return (
-    <BotLogsContext.Provider value={{ logs, addLog, getLogs, hydrateLogs, replaceLaunchLogs, clearLogs }}>
-      {children}
-    </BotLogsContext.Provider>
+    <BotLogActionsContext.Provider value={actions}>
+      <BotLogsContext.Provider value={{ logs, getLogs, ...actions }}>
+        {children}
+      </BotLogsContext.Provider>
+    </BotLogActionsContext.Provider>
   );
 }
 
@@ -111,4 +124,14 @@ export function useBotLogs() {
     throw new Error('useBotLogs должен использоваться внутри BotLogsProvider');
   }
   return context;
+}
+
+/**
+ * Предоставляет команды без подписки на содержимое всех терминалов.
+ * @returns Стабильные действия хранилища логов.
+ */
+export function useBotLogActions() {
+  const actions = useContext(BotLogActionsContext);
+  if (!actions) throw new Error('useBotLogActions должен использоваться внутри BotLogsProvider');
+  return actions;
 }

@@ -8,6 +8,7 @@ import { foundBroadcastAudienceSql } from './users/found-broadcast-audience';
 import { registerDeleteWithoutPrivateRoutes } from './users/delete-without-private-routes';
 import { userContactOriginSql, firstSavedMessageSql } from './users/user-contact-origin-sql';
 import { getTelegramApiBaseUrl } from '../utils/telegram-api-url';
+import { sendTemporaryDatabaseError } from '../middleware/temporary-database-error';
 import { validateRuntimeModeBatch } from '../bots/runtimeModeBatch';
 import { saveRuntimeMode, saveRuntimeModeSettings } from '../bots/runtimeModeSettings';
 import { buildLaunchSettingsPatch } from '../bots/launchSettingsPatch';
@@ -682,8 +683,10 @@ export async function registerRoutes(app: Express, httpServer?: Server): Promise
       res.json(safeTokens);
       return; // Явно указываем, что функция завершается
     } catch (error) {
-      console.error("Failed to fetch tokens:", error);
-      res.status(500).json({ message: "Failed to fetch tokens", error: (error as any).message });
+      /** Ошибка пула не раскрывает SQL и сообщает клиенту срок повторной попытки. */
+      if (sendTemporaryDatabaseError(error, res)) return;
+      console.error('[Tokens] Не удалось получить список токенов');
+      res.status(500).json({ message: 'Не удалось получить список токенов' });
       return; // Явно указываем, что функция завершается
     }
   });
