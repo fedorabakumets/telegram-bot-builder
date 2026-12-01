@@ -257,6 +257,9 @@ export function CanvasContent({
    */
   const handleButtonPortMount = useCallback((buttonId: string, offset: { x: number; y: number }) => {
     setButtonPortYOffsets(prev => {
+      /** Повторный монтаж той же клавиатуры не инвалидирует геометрию всех связей. */
+      const current = prev.get(buttonId);
+      if (current && current.x === offset.x && current.y === offset.y) return prev;
       const next = new Map(prev);
       next.set(buttonId, offset);
       return next;

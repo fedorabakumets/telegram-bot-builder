@@ -78,6 +78,9 @@ it('определяет пересечение с запасом видимос
   expect([...view.spatialStore.getSnapshot()!]).toEqual(['far']);
   expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(-10624);
+  /** Короткий выход сохраняет прогретую карточку, дальний выход освобождает её содержимое. */
+  expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
+  view.moveCamera(-13000);
   expect(view.card('far')).toHaveAttribute('data-node-overview', 'true');
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();

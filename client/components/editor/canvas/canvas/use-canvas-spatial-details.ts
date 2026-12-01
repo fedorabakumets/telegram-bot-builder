@@ -1,6 +1,6 @@
 /** @fileoverview Облегчение удалённых карточек до первого тяжёлого монтирования и при живом движении камеры. */
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
-import { canvasViewportDetailIds } from './canvas-spatial-bounds';
+import { canvasRetainedDetailIds } from './canvas-spatial-retention';
 import { createCanvasSpatialStore } from './canvas-spatial-store';
 import type { CanvasSpatialCamera, CanvasSpatialNode, CanvasSpatialSize, CanvasSpatialStore } from './canvas-spatial-types';
 
@@ -26,9 +26,10 @@ export function useCanvasSpatialDetails(store: CanvasSpatialStore | undefined, n
   const camera = current.getCamera();
   const usePublished = !!store && current.isGeometryCurrent(nodes, sizes) && snapshot !== null
     && (current.isLive() || (camera.zoom === zoom && camera.pan.x === pan.x && camera.pan.y === pan.y));
-  return useMemo(() => usePublished ? snapshot! : canvasViewportDetailIds(nodes, sizes, {
+  /** Новые измерения не должны временно размонтировать тёплые карточки до layout-публикации. */
+  return useMemo(() => usePublished ? snapshot! : canvasRetainedDetailIds(nodes, sizes, {
     pan: store && current.isLive() ? camera.pan : pan,
     zoom: store && current.isLive() ? camera.zoom : zoom,
     width: camera.width, height: camera.height,
-  }), [usePublished, snapshot, nodes, sizes, store, current, camera, pan, zoom]);
+  }, store ? snapshot : null), [usePublished, snapshot, nodes, sizes, store, current, camera, pan, zoom]);
 }

@@ -482,6 +482,8 @@ export function useCanvasViewport({
     zoomRef,
     isPanning,
     viewportLiveRef,
+    /** React и прямая отрисовка используют одну политику продвижения слоя, отличную от владения жестом. */
+    promoteLayerRef: promoteRef,
     animateTransform,
     triggerTransformAnimation,
     zoomIn,
