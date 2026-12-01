@@ -62,6 +62,8 @@ interface CanvasNodeItemProps {
   projectId?: number;
   /** Выбор узла (id-aware, стабильный) */
   onNodeSelect: (nodeId: string) => void;
+  /** Явно открывает свойства узла на текущем устройстве. */
+  onNodeEditProperties?: (nodeId: string) => void;
   /** Shift+клик по узлу — переключение в мульти-выделении (id-aware, стабильный) */
   onShiftClick?: (nodeId: string) => void;
   /** Удаление узла (id-aware, стабильный) */
@@ -116,6 +118,7 @@ function CanvasNodeItemComponent({
   sheets,
   projectId,
   onNodeSelect,
+  onNodeEditProperties,
   onShiftClick,
   onNodeDelete,
   onNodeDuplicate,
@@ -146,6 +149,7 @@ function CanvasNodeItemComponent({
       isSelected={isSelected}
       isMultiSelected={isMultiSelected}
       onClick={() => onNodeSelect(node.id)}
+      onEditProperties={onNodeEditProperties ? () => onNodeEditProperties(node.id) : undefined}
       onShiftClick={onShiftClick ? () => onShiftClick(node.id) : undefined}
       onDelete={() => onNodeDelete(node.id)}
       onDuplicate={onNodeDuplicate ? (targetPosition) => onNodeDuplicate(node.id, targetPosition) : undefined}

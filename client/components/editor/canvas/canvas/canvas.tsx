@@ -8,6 +8,8 @@
  * Зум к курсору/щипку использует ref-зеркала pan/zoom для синхронности.
  */
 
+import { useNodePropertiesAction } from './use-node-properties-action';
+
 import { useEditorAppearance } from '@/components/editor/shared/use-editor-appearance';
 import { useRef, useCallback, useState, useEffect, useMemo, useLayoutEffect } from 'react';
 import { CanvasSheets } from '@/components/editor/canvas/canvas-sheets';
@@ -304,6 +306,10 @@ export function Canvas({
   onPortalNavigate,
   onRestoreVersion,
 }: CanvasProps) {
+  /** Команда меню открывает подходящую панель и при повторном выборе узла. */
+  const handleNodeEditProperties = useNodePropertiesAction({
+    onNodeSelect, onOpenMobileProperties, onToggleProperties, propertiesVisible,
+  });
   const learnNodes = Array.isArray(nodes) ? nodes : [];
   const learn = useEditorLearn(learnNodes, learnNodes.length === 0);
   useEffect(() => registerEditorLearn(learn.start), [learn.start]);
@@ -1879,6 +1885,7 @@ export function Canvas({
             selectedNodeId={selectedNodeId}
             selectedNodeIds={selectedNodeIds}
             onNodeSelect={onNodeSelect}
+            onNodeEditProperties={handleNodeEditProperties}
             onShiftClick={handleNodeShiftClick}
             onNodeDelete={onNodeDelete}
             onNodeDuplicate={onNodeDuplicate}
