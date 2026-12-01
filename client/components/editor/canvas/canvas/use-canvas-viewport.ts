@@ -87,8 +87,9 @@ export function useCanvasViewport({
   /** Позволяет программному фокусу отменить прежнее касание до объявления стабильных touch-обработчиков. */
   const cancelTouchRef = useRef<(event?: TouchEvent) => void>(() => {});
 
-  useEffect(() => { zoomRef.current = zoom; }, [zoom]);
-  useEffect(() => { panRef.current = pan; }, [pan]);
+  /** Поздний коммит прошлого жеста не затирает refs, уже обновлённые новым вводом до React-эффектов. */
+  useEffect(() => { if (!viewportLiveRef.current) zoomRef.current = zoom; }, [zoom]);
+  useEffect(() => { if (!viewportLiveRef.current) panRef.current = pan; }, [pan]);
   useEffect(() => {
     if (!viewportLiveRef.current) paintedZoomRef.current = zoom;
   }, [zoom]);

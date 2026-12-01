@@ -5,6 +5,7 @@ import type { Node } from '@/types/bot';
 import { ConnectionsLayer } from '../canvas-node/connections-layer';
 import { syncBoundedConnectionSvgs } from '../canvas-node/bounded-connections-viewport';
 import { paintEditorViewport } from '../canvas/paint-editor-viewport';
+import { readBezierSegments } from './bezier-test-geometry';
 
 /** Неотрисованные кадры локальной кнопки удаления. */
 const frames = new Map<number, FrameRequestCallback>();
@@ -50,15 +51,22 @@ function fixture() {
   return { root, content, svg, world, edges, camera, remove };
 }
 
+/**
+ * Читает исходную геометрию, которую обрезка сохраняет отдельно от реально рисуемых сегментов.
+ * @param edge - Обёртка одной связи.
+ * @returns Неизменяемый исходный путь.
+ */
+function originalPath(edge: Element): string { return edge.getAttribute('data-canvas-edge-path') ?? ''; }
+
 it('помещает SVG в viewport вне слоя карточек, сохраняя исходные пути и ограничивая фильтр размерами экрана', () => {
   const view = fixture();
-  const original = Array.from(view.world.querySelectorAll('path[marker-end]')).map(path => path.getAttribute('d'));
+  const original = view.edges.map(originalPath); expect(original.every(Boolean)).toBe(true);
   expect(view.svg.parentElement).toBe(view.root); expect(view.content.contains(view.svg)).toBe(false);
   expect([view.svg.getAttribute('width'), view.svg.getAttribute('height'), view.svg.getAttribute('viewBox')]).toEqual(['800', '600', '0 0 800 600']);
   expect(view.svg.style.overflow).toBe('hidden');
   view.camera({ x: -100, y: 80 }, 25);
   expect(view.world.style.transform).toBe(view.content.style.transform);
-  expect(Array.from(view.world.querySelectorAll('path[marker-end]')).map(path => path.getAttribute('d'))).toEqual(original);
+  expect(view.edges.map(originalPath)).toEqual(original);
   const filter = view.svg.querySelector('[data-canvas-edge-filter]')!;
   expect(filter.getAttribute('filterUnits')).toBe('userSpaceOnUse');
   expect(['x', 'y', 'width', 'height'].map(attribute => Number(filter.getAttribute(attribute)))).toEqual([272, -448, 3456, 2656]);
@@ -69,21 +77,37 @@ it('сохраняет пересекающую экран связь с обо�
   expect(view.edges).toHaveLength(2);
   expect(view.edges[0].style.display).toBe('none');
   expect(view.edges[1].style.display).not.toBe('none');
-  const crossing = view.edges[1].querySelector('path[marker-end]')!.getAttribute('d');
+  const crossing = originalPath(view.edges[1]);
   expect(crossing).toMatch(/^M -2800,150 C /); expect(crossing).toMatch(/ 3991,150$/);
+  const visible = view.edges[1].querySelector('[data-canvas-edge-role="line"]')!.getAttribute('d')!;
+  expect(visible).not.toBe(crossing);
+  for (const point of readBezierSegments(visible)[0].points) {
+    expect(point.x).toBeGreaterThanOrEqual(-64.01); expect(point.x).toBeLessThanOrEqual(864.01);
+    expect(point.y).toBeCloseTo(150, 2);
+  }
   view.camera({ x: 0, y: 0 }, 1);
   expect(view.edges[0].style.display).not.toBe('none');
-  expect(view.edges[1].querySelector('path[marker-end]')!.getAttribute('d')).toBe(crossing);
+  expect(originalPath(view.edges[1])).toBe(crossing);
 });
 
-it('живой paint обновляет отдельный мировой слой той же камерой без расширения SVG или изменения d', () => {
-  const view = fixture(); const original = view.edges[1].querySelector('path[marker-end]')!.getAttribute('d');
+it('живой paint ограничивает реальные сегменты, сохраняя исходную мировую кривую и размер SVG', () => {
+  const view = fixture(); const original = originalPath(view.edges[1]);
   act(() => paintEditorViewport(view.root, { x: 140, y: -70 }, 58, true, { width: 800, height: 600 }));
   expect(view.world.style.transform).toBe('translate(140px, -70px) scale(0.58)');
   expect(view.content.style.transform).toBe(`${view.world.style.transform} translateZ(0)`);
   expect(view.world.style.transition).toBe('none');
   expect([view.svg.style.width, view.svg.style.height]).toEqual(['800px', '600px']);
-  expect(view.edges[1].querySelector('path[marker-end]')!.getAttribute('d')).toBe(original);
+  expect(originalPath(view.edges[1])).toBe(original);
+  const paths = Array.from(view.edges[1].querySelectorAll('[data-canvas-edge-role-group="line"] path'));
+  expect(paths.length).toBeGreaterThan(0);
+  const rendered = paths.flatMap(path => readBezierSegments(path.getAttribute('d') ?? '').flatMap(segment => segment.points));
+  expect(rendered.length).toBeGreaterThan(0);
+  for (const point of rendered) {
+    expect(point.y).toBeCloseTo(150, 2);
+    expect(point.x * 0.58 + 140).toBeGreaterThanOrEqual(-64.01);
+    expect(point.x * 0.58 + 140).toBeLessThanOrEqual(864.01);
+  }
+  expect(view.edges[1].querySelector('path[marker-end]')).toBeNull();
 });
 
 it('удаление видимой связи после отсечения другой сохраняет исходные ID и мировую точку кнопки', () => {

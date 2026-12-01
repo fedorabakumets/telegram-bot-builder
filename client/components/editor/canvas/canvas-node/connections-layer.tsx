@@ -648,7 +648,7 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
         const isActive = draggingNodeId != null && (fromId === draggingNodeId || toId === draggingNodeId);
 
         return (
-          <g key={connKey} data-canvas-edge-bounds={connectionBoundsAttribute(d)}>
+          <g key={connKey} data-canvas-edge-bounds={connectionBoundsAttribute(d)} data-canvas-edge-path={d}>
             <ConnectionEdge connection={connection} d={d} appearance={style} active={isActive}
               overview={overview} onConnectionHover={onConnectionHover} onConnectionDelete={onConnectionDelete} />
           </g>

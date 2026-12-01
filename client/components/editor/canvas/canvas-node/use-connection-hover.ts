@@ -67,6 +67,7 @@ export function useConnectionHover({ disabled = false, onHoverChange }: Connecti
   /** Запоминает последнее событие; React SyntheticEvent не удерживается до следующего кадра. */
   const schedulePoint = useCallback((event: MouseEvent<SVGElement>) => {
     if (!activeRef.current || !canInteract() || event.buttons !== 0) { clearHover(); return; }
+    if ((event.target as Element).closest?.('[data-connection-delete]')) return;
     pendingRef.current = { x: event.clientX, y: event.clientY };
     if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
