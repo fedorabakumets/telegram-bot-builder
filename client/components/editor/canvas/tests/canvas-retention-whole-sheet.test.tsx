@@ -28,7 +28,8 @@ it('после прогрева полного листа три прохода 
     expect(view.spatialStore.getSnapshot()?.size).toBe(124);
     cards.forEach((card, index) => {
       expect(view.container.contains(card)).toBe(true);
-      expect(card).not.toHaveAttribute('data-node-overview', 'true');
+      /** Все тела сохранены, но только свежие видимые карточки раскрыты визуально. */
+      expect(card.querySelector('[data-canvas-rich-details]')).not.toBeNull();
       expect(card.querySelector('img')).toBe(images[index]);
       expect(card.querySelector('[data-button-id]')).toBe(ports[index]);
     });

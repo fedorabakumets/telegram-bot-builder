@@ -38,6 +38,10 @@ export interface CanvasSpatialStore {
   subscribe: (listener: () => void) => () => void;
   /** Стабильный набор подробных карточек либо отсутствие первой публикации. */
   getSnapshot: () => ReadonlySet<string> | null;
+  /** Подписка на свежий состав карточек в видимой области без тёплого кэша. */
+  subscribeVisible: (listener: () => void) => () => void;
+  /** Стабильный набор визуально подробных карточек; в глобальном обзоре пуст. */
+  getVisibleSnapshot: () => ReadonlySet<string> | null;
   /** Последняя камера, включая кадры живого жеста. */
   getCamera: () => CanvasSpatialCamera;
   /** Рисуется ли камера напрямую до завершённого состояния React. */

@@ -58,10 +58,15 @@ export function keyboardPortLodFixture() {
       view.rerender(content(zoom));
       overviewStore.commitZoom(zoom);
     }),
+    /** Перемещает только живую камеру, сохраняя масштаб и богатый DOM уже посещённой клавиатуры. */
+    camera: (y: number) => act(() => {
+      panRef.current = { x: 0, y };
+      spatialStore.publishFrame(panRef.current, zoomRef.current, 800, 600);
+    }),
     setPortLayout: (left: number, top: number) => { layout.left = left; layout.top = top; },
     /** Доставляет только настоящее наблюдение порта: неизменный размер внешней карточки не даёт уведомления. */
-    resizePort: () => act(() => OverviewSizeObserver.instances.filter(observer => observer.target?.matches('[data-button-id="next"]'))
-      .forEach(observer => observer.measure(16, 16))),
+    resizePort: (width = 16, height = 16) => act(() => OverviewSizeObserver.instances.filter(observer => observer.target?.matches('[data-button-id="next"]'))
+      .forEach(observer => observer.measure(width, height))),
     originalPath: () => view.container.querySelector('[data-canvas-edge-path]')!.getAttribute('data-canvas-edge-path')!,
   };
 }

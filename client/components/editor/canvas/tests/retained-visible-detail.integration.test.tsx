@@ -1,0 +1,57 @@
+/** @fileoverview Отдельное покрытие видимых rich-карточек и удерживаемого DOM насыщенного листа. */
+import { cleanup } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { retainedVisibleDetailFixture } from './retained-visible-detail-fixture';
+import { OverviewSizeObserver } from './node-overview-fixture';
+
+beforeEach(() => { OverviewSizeObserver.instances = []; vi.stubGlobal('ResizeObserver', OverviewSizeObserver); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('удерживает124прогретых DOM, но после сужения viewport и трёх LOD циклов показывает только близкие rich-карточки', () => {
+  const view = retainedVisibleDetailFixture();
+  expect(view.container.querySelectorAll('[data-canvas-rich-details]')).toHaveLength(124);
+  const distantImage = view.node(100).querySelector('img')!;
+  const distantPort = view.node(100).querySelector('[data-button-id="button-100"]')!;
+  const original = structuredClone(view.currentNodes());
+  view.camera(0);
+  for (let cycle = 0; cycle < 3; cycle++) {
+    expect(view.container.querySelectorAll('[data-canvas-rich-details]')).toHaveLength(124);
+    expect(view.spatialStore.getSnapshot()?.size).toBe(124);
+    expect(view.spatialStore.getVisibleSnapshot()?.has('warm-100')).toBe(false);
+    const visible = [...view.container.querySelectorAll<HTMLElement>('[data-canvas-rich-details]')].filter(element => element.style.display !== 'none');
+    expect(visible.length).toBeGreaterThan(0); expect(visible.length).toBeLessThan(12);
+    expect(view.rich(100)).toHaveStyle({ display: 'none' });
+    expect(distantImage.isConnected).toBe(true); expect(distantPort.isConnected).toBe(true);
+    view.camera(0, 6);
+    expect(view.spatialStore.getVisibleSnapshot()?.size).toBe(0);
+    expect(view.rich(100)).toHaveStyle({ display: 'none' });
+    view.camera(0, 33);
+  }
+  expect(view.currentNodes()).toEqual(original);
+  expect(view.edit).not.toHaveBeenCalled();
+});
+
+it('pan к удержанной карточке открывает те же image и port без дублирования; удаление и новый scope очищают прогрев', () => {
+  const view = retainedVisibleDetailFixture();
+  const image = view.node(100).querySelector('img')!;
+  const port = view.node(100).querySelector('[data-button-id="button-100"]')!;
+  view.camera(0);
+  expect(view.rich(100)).toHaveStyle({ display: 'none' });
+  view.camera(-(120.5 + 100 * 800) * .33);
+  expect(view.spatialStore.getVisibleSnapshot()?.has('warm-100')).toBe(true);
+  expect(view.rich(100).style.display).not.toBe('none');
+  expect(view.node(100).querySelector('img')).toBe(image);
+  expect(view.node(100).querySelector('[data-button-id="button-100"]')).toBe(port);
+  expect(view.node(100).querySelectorAll('img')).toHaveLength(1);
+  expect(view.container.querySelectorAll('[data-canvas-rich-details]')).toHaveLength(124);
+  view.remove(100);
+  expect(view.node(100)).toBeNull();
+  expect(view.spatialStore.getSnapshot()?.has('warm-100')).toBe(false);
+  view.camera(0, 6);
+  view.switchScope();
+  expect(view.spatialStore.getSnapshot()?.size).toBe(0);
+  expect(view.container.querySelectorAll('[data-canvas-rich-details]')).toHaveLength(0);
+  expect(image.isConnected).toBe(false); expect(port.isConnected).toBe(false);
+  expect(view.currentNodes()).toEqual(view.original.nodes.filter(node => node.id !== 'warm-100'));
+  expect(view.edit).not.toHaveBeenCalled();
+});

@@ -44,11 +44,13 @@ it('монтирует подробности при входе в экран и
   expect(view.card('far')).toBe(far);
   expect(far).not.toHaveAttribute('data-node-overview', 'true');
   expect(far.querySelector('img[src="/uploads/28/far.jpg"]')).not.toBeNull();
-  expect(view.card('near')).not.toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('near')).toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('near').querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
   view.moveCamera(0);
   expect(view.spatialStore.getSnapshot()).toEqual(new Set(['near', 'far']));
   expect(view.card('far')).toBe(far);
-  expect(far).not.toHaveAttribute('data-node-overview', 'true');
+  expect(far).toHaveAttribute('data-node-overview', 'true');
+  expect(far.querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
   expect(far.querySelector('img')).not.toBeNull();
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(JSON.stringify(view.originals)).toBe(view.original);
@@ -78,9 +80,10 @@ it('определяет пересечение с запасом видимос
   expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(-10624);
   /** Бюджет сохраняет прогретую карточку и после дальнего ухода камеры. */
-  expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('far')).toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(-13000);
-  expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('far')).toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('far').querySelector('img')).not.toBeNull();
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();
 });

@@ -1,6 +1,6 @@
 /** @fileoverview Настоящая камера и богатые карточки с каналами пространственного и масштабного LOD. */
 import { act, render } from '@testing-library/react';
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { vi } from 'vitest';
 import type { Node } from '@/types/bot';
 import { CanvasContent } from '../canvas/canvas-content';
@@ -13,8 +13,9 @@ import { finishMobileFrames } from './mobile-viewport-fixture';
 
 /** Монтирует камеру, медиа и порты без сети и изменения проекта.
  * @returns Реальный DOM, доступ к текущей камере и неизменяемому проекту.
+ * @param options - Выбранный узел либо источник активной связи, сохраняющие полный режим.
  */
-export function mobilePinchRichFixture() {
+export function mobilePinchRichFixture(options: Partial<Pick<ComponentProps<typeof CanvasContent>, 'selectedNodeId' | 'draftConnection'>> = {}) {
   const nodes = Object.freeze([overviewTestNode(), Object.freeze({ id: 'keyboard', type: 'keyboard',
     position: Object.freeze({ x: 500, y: 200 }), data: Object.freeze({ keyboardType: 'inline',
       buttons: Object.freeze([{ id: 'next', text: 'Продолжить', action: 'goto', target: 'overview-message' }]) }) })]) as unknown as Node[];
@@ -40,7 +41,7 @@ export function mobilePinchRichFixture() {
     return <div ref={root} data-testid="pinch-root" data-canvas-drop-zone>
       <button data-canvas-controls>Масштаб</button>
       <CanvasContent nodes={nodes} pan={camera.pan} zoom={camera.zoom} panRef={camera.panRef} zoomRef={camera.zoomRef}
-        spatialStore={spatialStore} overviewStore={overviewStore} nodeSizes={sizes} selectedNodeId={null}
+        spatialStore={spatialStore} overviewStore={overviewStore} nodeSizes={sizes} selectedNodeId={null} {...options}
         onNodeSelect={noop} onNodeMove={edit} onNodeDelete={edit} onNodesUpdate={edit} onSizeChange={noop} projectId={28} showPortals={false} />
     </div>;
   }
