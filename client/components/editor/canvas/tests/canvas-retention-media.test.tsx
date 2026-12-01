@@ -25,7 +25,9 @@ it('короткий вертикальный выход и возврат не 
   for (let index = 0; index < 3; index++) {
     view.camera(-1000);
     expect(view.spatialStore.getSnapshot()?.has('retained-0')).toBe(true);
-    expect(view.card(0)).not.toHaveAttribute('data-node-overview', 'true');
+    /** Ушедшая с экрана карточка показывает символ, сохраняя скрытый прогретый DOM. */
+    expect(view.card(0)).toHaveAttribute('data-node-overview', 'true');
+    expect(view.card(0).querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
     expect(view.card(0).querySelector('img')).toBe(image);
     expect(view.card(0).querySelector('[data-button-id="port-0"]')).toBe(port);
     view.camera(0);

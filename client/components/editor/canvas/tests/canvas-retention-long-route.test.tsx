@@ -50,7 +50,8 @@ it('удерживает рабочий набор из 27 пар сообщен
     cycle();
     expect(view.spatialStore.getSnapshot()?.size).toBe(54);
     view.nodes.forEach((_, index) => {
-      expect(view.card(index)).not.toHaveAttribute('data-node-overview', 'true');
+      /** Прогрев остаётся смонтированным независимо от визуальной видимости карточки. */
+      expect(view.card(index).querySelector('[data-canvas-rich-details]')).not.toBeNull();
       if (index % 2 === 0) expect(view.card(index).querySelector('img')).toBe(media[index]);
       expect(view.card(index).querySelector('[data-button-id]')).toBe(ports[index]);
     });
