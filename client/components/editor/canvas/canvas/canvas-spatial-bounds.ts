@@ -19,10 +19,12 @@ export function canvasViewportDetailIds(nodes: readonly CanvasSpatialNode[], siz
   const result = new Set<string>();
   const scale = camera.zoom / 100;
   if (!Number.isFinite(scale) || scale <= 0 || camera.width <= 0 || camera.height <= 0) return result;
-  const left = (-camera.pan.x - CANVAS_DETAIL_OVERSCAN) / scale;
-  const right = (camera.width - camera.pan.x + CANVAS_DETAIL_OVERSCAN) / scale;
-  const top = (-camera.pan.y - CANVAS_DETAIL_OVERSCAN) / scale;
-  const bottom = (camera.height - camera.pan.y + CANVAS_DETAIL_OVERSCAN) / scale;
+  /** При отдалении небольшой экранный запас не открывает далеко расположенные карточки. */
+  const overscan = camera.zoom < 15 ? 64 : CANVAS_DETAIL_OVERSCAN;
+  const left = (-camera.pan.x - overscan) / scale;
+  const right = (camera.width - camera.pan.x + overscan) / scale;
+  const top = (-camera.pan.y - overscan) / scale;
+  const bottom = (camera.height - camera.pan.y + overscan) / scale;
   for (const node of nodes) {
     const measured = sizes.get(node.id);
     const width = measured && measured.width > 0 ? measured.width : UNKNOWN_VISIBILITY_WIDTH;

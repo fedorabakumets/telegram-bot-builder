@@ -158,12 +158,12 @@ export function CanvasContent({
   onPortalNavigate,
 }: CanvasContentProps) {
   const overview = useCanvasOverview(overviewStore, zoom, initialOverview);
-  /** Одинаковые ID другого листа и глобально свёрнутые карточки не наследуют тяжёлый прогрев. */
+  /** Одинаковые ID другого листа не наследуют тяжёлый прогрев; видимые карточки всегда подробные. */
   const detailedNodeIds = useCanvasSpatialDetails(spatialStore, nodes, nodeSizes, pan, zoom,
-    { scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, overview });
+    { scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, overview: false });
   /** Скрытый прогрев не раскрывает карточки вне свежей области видимости при переходе LOD. */
   const visibleNodeIds = useCanvasSpatialVisibleDetails(spatialStore, nodes, nodeSizes, pan, zoom,
-    { scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, overview });
+    { scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, overview: false });
   /** Неизвестные обзорные размеры не записываются в кэш настоящих измерений. */
   const renderNodeSizes = useMemo(() => canvasOverviewGeometry(nodes, nodeSizes), [nodes, nodeSizes]);
   /** Промежуточные координаты остаются внутри холста до завершения жеста. */
@@ -298,7 +298,7 @@ export function CanvasContent({
         <CanvasNodeItem
           key={node.id}
           node={node}
-          overview={overview || !visibleNodeIds.has(node.id)}
+          overview={!visibleNodeIds.has(node.id)}
           retainDetails={detailedNodeIds.has(node.id)}
           overviewSize={renderNodeSizes.get(node.id)}
           allNodes={allNodes}

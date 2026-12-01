@@ -26,7 +26,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it('сохраняет memo ста неизвестных оболочек после появления нового реального размера', () => {
   const base = overviewTestNode();
   const nodes = Array.from({ length: 101 }, (_, index) => ({
-    ...base, id: index === 0 ? 'measured' : `unknown-${index}`, position: { x: index * 400, y: 0 },
+    ...base, id: index === 0 ? 'measured' : `unknown-${index}`, position: { x: 1000000 + index * 400, y: 0 },
   }));
   const pan = { x: 0, y: 0 };
   const stable = {

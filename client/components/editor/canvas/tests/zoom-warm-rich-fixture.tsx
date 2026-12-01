@@ -13,7 +13,7 @@ import { createCanvasOverviewStore } from '../canvas/canvas-overview-store';
 import { paintMobileFrame, finishMobileFrames } from './mobile-viewport-fixture';
 
 /** Неизменные исходные данные с изображением, видео, клавиатурой и связью. */
-const initial = botDataSchema.parse({ nodes: [
+const base = botDataSchema.parse({ nodes: [
   { id: 'media', type: 'message', position: { x: 120.25, y: 120.5 }, data: { messageText: 'Изображение и видео', buttons: [], imageUrl: '/uploads/28/warm.jpg', attachedMedia: ['/uploads/28/warm.mp4'], keyboardType: 'none' } },
   { id: 'keyboard', type: 'keyboard', position: { x: 460.25, y: 120.5 }, data: { keyboardType: 'inline', buttons: [{ id: 'next', text: 'Продолжить', action: 'goto', target: 'media' }] } },
 ] });
@@ -21,9 +21,14 @@ const initial = botDataSchema.parse({ nodes: [
 /**
  * Монтирует настоящие компоненты и управляет только публичными командами редактора/камеры.
  * @param startZoom - Масштаб первого кадра, до монтирования карточек.
+ * @param count - Число карточек небольшого пользовательского листа.
  * @returns DOM, хранилища и команды реального viewport.
  */
-export function zoomWarmRichFixture(startZoom = 33) {
+export function zoomWarmRichFixture(startZoom = 33, count = 2) {
+  /** Дополнительные карточки остаются внутри viewport при малом масштабе без изменения базовой пары. */
+  const initial = botDataSchema.parse({ nodes: [...base.nodes, ...Array.from({ length: Math.max(0, count - 2) }, (_, index) => ({
+    ...base.nodes[index % 2], id: `extra-${index}`, position: { x: 120 + index % 3 * 340, y: 460 + Math.floor(index / 3) * 400 },
+  }))] });
   const spatialStore = createCanvasSpatialStore({ width: 800, height: 600 });
   const overviewStore = createCanvasOverviewStore();
   const sizes = new Map(initial.nodes.map(node => [node.id, { width: 320, height: 300 }]));

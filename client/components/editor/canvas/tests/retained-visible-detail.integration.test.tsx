@@ -23,7 +23,10 @@ it('удерживает124прогретых DOM, но после сужени�
     expect(view.rich(100)).toHaveStyle({ display: 'none' });
     expect(distantImage.isConnected).toBe(true); expect(distantPort.isConnected).toBe(true);
     view.camera(0, 6);
-    expect(view.spatialStore.getVisibleSnapshot()?.size).toBe(0);
+    expect(view.spatialStore.getVisibleSnapshot()!.size).toBeGreaterThan(0);
+    expect(view.spatialStore.getVisibleSnapshot()!.size).toBeLessThan(28);
+    expect(view.rich(0).style.display).not.toBe('none');
+    expect(view.node(0).querySelector('[data-canvas-node]')).not.toHaveAttribute('data-node-overview', 'true');
     expect(view.rich(100)).toHaveStyle({ display: 'none' });
     view.camera(0, 33);
   }
@@ -49,9 +52,26 @@ it('pan к удержанной карточке открывает те же im
   expect(view.spatialStore.getSnapshot()?.has('warm-100')).toBe(false);
   view.camera(0, 6);
   view.switchScope();
-  expect(view.spatialStore.getSnapshot()?.size).toBe(0);
-  expect(view.container.querySelectorAll('[data-canvas-rich-details]')).toHaveLength(0);
+  expect(view.spatialStore.getSnapshot()!.size).toBeGreaterThan(0);
+  expect(view.spatialStore.getSnapshot()!.size).toBeLessThan(28);
+  expect(view.rich(100)).toBeNull();
   expect(image.isConnected).toBe(false); expect(port.isConnected).toBe(false);
   expect(view.currentNodes()).toEqual(view.original.nodes.filter(node => node.id !== 'warm-100'));
   expect(view.edit).not.toHaveBeenCalled();
+});
+
+it('холодный большой лист на6% раскрывает только viewport-карточки без видимых glyph и гидратации удалённых media', () => {
+  const view = retainedVisibleDetailFixture(true);
+  const visible = view.spatialStore.getVisibleSnapshot()!;
+  expect(visible.size).toBeGreaterThan(0); expect(visible.size).toBeLessThan(28);
+  for (const id of visible) {
+    const node = view.container.querySelector(`[data-canvas-node-wrap="${id}"]`)!;
+    expect(node.querySelector('[data-canvas-node]')).not.toHaveAttribute('data-node-overview', 'true');
+    expect(node.querySelector('[data-canvas-rich-details]')).not.toHaveStyle({ display: 'none' });
+    expect(node.querySelector('[data-canvas-overview-preview]')).toHaveStyle({ display: 'none' });
+    expect(node.querySelector('img')).not.toBeNull();
+  }
+  expect(view.rich(100)).toBeNull();
+  expect(view.node(100).querySelector('img')).toBeNull();
+  expect(view.currentNodes()).toEqual(view.original.nodes);
 });

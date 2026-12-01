@@ -9,9 +9,10 @@ import { paintEditorViewport } from '../canvas/paint-editor-viewport';
 
 /**
  * Прогревает все карточки реальным первым рендером в большой области, затем позволяет сузить viewport.
+ * @param coldLowZoom - Начать с малого viewport на6%, без прогрева удалённых карточек.
  * @returns DOM, публичные команды камеры и текущие исходные данные.
  */
-export function retainedVisibleDetailFixture() {
+export function retainedVisibleDetailFixture(coldLowZoom = false) {
   const data = botDataSchema.parse({ nodes: Array.from({ length: 124 }, (_, index) => ({
     id: `warm-${index}`, type: 'message', position: { x: 120.25, y: 120.5 + index * 800 },
     data: { messageText: `Сообщение ${index}`, imageUrl: `/uploads/28/warm-${index}.jpg`, keyboardType: 'inline',
@@ -20,10 +21,10 @@ export function retainedVisibleDetailFixture() {
   let nodes = data.nodes;
   const original = structuredClone(data);
   const sizes = new Map(nodes.map(node => [node.id, { width: 320, height: 300 }]));
-  const spatialStore = createCanvasSpatialStore({ width: 800, height: 100000 });
+  const spatialStore = createCanvasSpatialStore({ width: 800, height: coldLowZoom ? 600 : 100000 });
   const overviewStore = createCanvasOverviewStore();
-  const panRef = { current: { x: 0, y: 0 } }; const zoomRef = { current: 100 };
-  let scope = 'sheet-a'; let height = 100000;
+  const panRef = { current: { x: 0, y: 0 } }; const zoomRef = { current: coldLowZoom ? 6 : 100 };
+  let scope = 'sheet-a'; let height = coldLowZoom ? 600 : 100000;
   const edit = vi.fn(); const select = vi.fn(); const sizeChange = vi.fn();
   /** Строит полный формат текущего листа без приведения неполного объекта к схеме. */
   const sheet = (): BotDataWithSheets => ({ version: 2, activeSheetId: scope,
