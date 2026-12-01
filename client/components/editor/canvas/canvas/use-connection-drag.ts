@@ -1,235 +1,129 @@
-/**
- * @fileoverview Хук управления состоянием drag-to-connect
- *
- * Управляет временным соединением при перетаскивании от порта выхода к целевому узлу.
- * Глобальные обработчики mousemove/mouseup вешаются на document — это гарантирует
- * что drag работает даже когда курсор находится над другим узлом или вне холста.
- *
- * @module use-connection-drag
- */
-
+/** @fileoverview Перетаскивание связей мышью и одним касанием с отменой при смене рабочей области. */
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { Node } from '@/types/bot';
-import { PortType } from '../canvas-node/port-colors';
-import {
-  getCanvasViewportMetrics,
-  screenPointToCanvasPoint,
-} from './utils/canvas-coordinate-utils';
+import type { PortStartEvent } from '../canvas-node/port-start-event';
+import type { DraftConnection, UseConnectionDragParams, UseConnectionDragResult } from './connection-drag-types';
+import { bindConnectionDragEvents } from './connection-drag-events';
+import { getCanvasViewportMetrics, screenPointToCanvasPoint } from './utils/canvas-coordinate-utils';
+export type { DraftConnection } from './connection-drag-types';
 
 /**
- * Состояние временного соединения при drag
+ * Подтверждает связь только по конечной точке жеста текущего проекта и листа.
+ * @param params - Актуальные узлы, камера и обработчик сохранения связи.
+ * @returns Временная линия, подсветка цели и обработчик начала с порта.
  */
-export interface DraftConnection {
-  /** ID исходного узла */
-  fromNodeId: string;
-  /** Тип порта */
-  portType: PortType;
-  /** ID кнопки (только для button-goto) */
-  buttonId?: string;
-  /** Начальная X в canvas-координатах */
-  startX: number;
-  /** Начальная Y в canvas-координатах */
-  startY: number;
-  /** Текущая X в canvas-координатах */
-  currentX: number;
-  /** Текущая Y в canvas-координатах */
-  currentY: number;
-}
-
-/**
- * Параметры хука
- */
-interface UseConnectionDragParams {
-  /** Текущие узлы на холсте */
-  nodes: Node[];
-  /** Текущий zoom (в процентах) */
-  zoom: number;
-  /** Текущий pan */
-  pan: { x: number; y: number };
-  /** Ref на canvas-контейнер */
-  canvasRef: React.RefObject<HTMLDivElement>;
-  /** Карта размеров узлов */
-  nodeSizes: Map<string, { width: number; height: number }>;
-  /** Колбэк обновления узла */
-  onConnectionComplete: (params: {
-    sourceNodeId: string;
-    targetNodeId: string;
-    portType: PortType;
-    buttonId?: string;
-  }) => void;
-}
-
-/**
- * Результат хука
- */
-interface UseConnectionDragResult {
-  /** Текущее временное соединение (null если не тянем) */
-  draftConnection: DraftConnection | null;
-  /** ID узла под курсором (подсветка цели) */
-  hoveredTargetNodeId: string | null;
-  /** Обработчик mousedown на порту — начинает drag */
-  handlePortMouseDown: (
-    e: React.MouseEvent,
-    nodeId: string,
-    portType: PortType,
-    buttonId?: string,
-    portCenter?: { x: number; y: number }
-  ) => void;
-}
-
-export function useConnectionDrag({
-  nodes,
-  zoom,
-  pan,
-  canvasRef,
-  nodeSizes,
-  onConnectionComplete,
-}: UseConnectionDragParams): UseConnectionDragResult {
+export function useConnectionDrag({ nodes, zoom, pan, canvasRef, nodeSizes, onConnectionComplete,
+  scopeKey }: UseConnectionDragParams): UseConnectionDragResult {
   const [draftConnection, setDraftConnection] = useState<DraftConnection | null>(null);
   const [hoveredTargetNodeId, setHoveredTargetNodeId] = useState<string | null>(null);
-
-  /**
-   * Ref хранит актуальное состояние drag без замыканий.
-   * Нужен чтобы глобальные обработчики document видели свежие данные.
-   */
   const draftRef = useRef<DraftConnection | null>(null);
+  const touchIdRef = useRef<number | null>(null);
+  /** Нативные обработчики подключаются сразу, не ожидая рендера после touchstart. */
+  const cleanupRef = useRef<(() => void) | null>(null);
+  const draftScopeRef = useRef(scopeKey);
+  const latestRef = useRef({ nodes, zoom, pan, nodeSizes, onConnectionComplete, scopeKey });
+  latestRef.current = { nodes, zoom, pan, nodeSizes, onConnectionComplete, scopeKey };
 
-  /**
-   * Refs для актуальных значений zoom/pan/nodes/nodeSizes —
-   * глобальные обработчики не пересоздаются при каждом рендере,
-   * поэтому читают значения через ref.
-   */
-  const zoomRef = useRef(zoom);
-  const panRef = useRef(pan);
-  const nodesRef = useRef(nodes);
-  const nodeSizesRef = useRef(nodeSizes);
-  const onConnectionCompleteRef = useRef(onConnectionComplete);
+  /** Удаляет временную линию без создания или сохранения связи. */
+  const cancel = useCallback(() => {
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+    draftRef.current = null;
+    touchIdRef.current = null;
+    setDraftConnection(null);
+    setHoveredTargetNodeId(null);
+  }, []);
 
-  useEffect(() => { zoomRef.current = zoom; }, [zoom]);
-  useEffect(() => { panRef.current = pan; }, [pan]);
-  useEffect(() => { nodesRef.current = nodes; }, [nodes]);
-  useEffect(() => { nodeSizesRef.current = nodeSizes; }, [nodeSizes]);
-  useEffect(() => { onConnectionCompleteRef.current = onConnectionComplete; }, [onConnectionComplete]);
-
-  /** Конвертирует экранные координаты в canvas-координаты */
-  const screenToCanvas = useCallback((screenX: number, screenY: number) => {
-    // Используем родительский overflow-контейнер (viewport холста), а не сам грид.
-    // Грид имеет размер 2000vw×2000vh и его getBoundingClientRect().left/top
-    // смещается при скролле, что даёт неверные координаты.
+  /** Переводит экранную точку с учётом viewport, прокрутки, масштаба и смещения камеры. */
+  const screenToCanvas = useCallback((x: number, y: number) => {
     const container = canvasRef.current?.parentElement ?? canvasRef.current;
     const viewport = getCanvasViewportMetrics(container);
-    if (!viewport) return { x: screenX, y: screenY };
-    return screenPointToCanvasPoint(screenX, screenY, viewport, panRef.current, zoomRef.current);
+    return viewport ? screenPointToCanvasPoint(x, y, viewport, latestRef.current.pan, latestRef.current.zoom) : { x, y };
   }, [canvasRef]);
 
-  /** Находит узел под canvas-координатами */
-  const findNodeAtPoint = useCallback((cx: number, cy: number, excludeId: string, _portType?: PortType): string | null => {
-    for (const node of nodesRef.current) {
-      if (node.id === excludeId) continue;
-      const size = nodeSizesRef.current.get(node.id) ?? { width: 320, height: 200 };
-      const { x, y } = node.position;
-      if (cx >= x && cx <= x + size.width && cy >= y && cy <= y + size.height) {
-        return node.id;
-      }
+  /** Находит цель по конечной геометрии, исключая исходный узел. */
+  const findNodeAtPoint = useCallback((x: number, y: number, sourceId: string): string | null => {
+    const { nodes: currentNodes, nodeSizes: currentSizes } = latestRef.current;
+    for (const node of currentNodes) {
+      if (node.id === sourceId) continue;
+      const size = currentSizes.get(node.id) ?? { width: 320, height: 200 };
+      if (x >= node.position.x && x <= node.position.x + size.width
+        && y >= node.position.y && y <= node.position.y + size.height) return node.id;
     }
     return null;
   }, []);
 
-  /**
-   * Глобальные обработчики document.
-   * Вешаются только когда drag активен — это гарантирует что mouseup/mousemove
-   * срабатывают даже когда курсор над другим узлом или вне холста.
-   */
-  useEffect(() => {
-    if (!draftConnection) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const draft = draftRef.current;
-      if (!draft) return;
-      const { x, y } = screenToCanvas(e.clientX, e.clientY);
+  /** Обновляет только активный черновик, не перенося его на другой лист. */
+  const move = useCallback((screenX: number, screenY: number) => {
+    const draft = draftRef.current;
+    if (!draft) return;
+    if (draftScopeRef.current !== latestRef.current.scopeKey
+      || !latestRef.current.nodes.some(node => node.id === draft.fromNodeId)) { cancel(); return; }
+    const { x, y } = screenToCanvas(screenX, screenY);
+    if (x !== draft.currentX || y !== draft.currentY) {
       const updated = { ...draft, currentX: x, currentY: y };
       draftRef.current = updated;
-      setDraftConnection({ ...updated });
-      setHoveredTargetNodeId(findNodeAtPoint(x, y, draft.fromNodeId, draft.portType));
-    };
-
-    const handleMouseUp = (e: MouseEvent) => {
-      const draft = draftRef.current;
-      if (!draft) return;
-
-      const { x, y } = screenToCanvas(e.clientX, e.clientY);
-      const targetId = findNodeAtPoint(x, y, draft.fromNodeId, draft.portType);
-
-      if (targetId) {
-        onConnectionCompleteRef.current({
-          sourceNodeId: draft.fromNodeId,
-          targetNodeId: targetId,
-          portType: draft.portType,
-          buttonId: draft.buttonId,
-        });
-      }
-
-      draftRef.current = null;
-      setDraftConnection(null);
-      setHoveredTargetNodeId(null);
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [draftConnection, screenToCanvas, findNodeAtPoint]);
-
-  const handlePortMouseDown = useCallback((
-    e: React.MouseEvent,
-    nodeId: string,
-    portType: PortType,
-    buttonId?: string,
-    portCenter?: { x: number; y: number },
-  ) => {
-    e.stopPropagation();
-    e.preventDefault();
-
-    const node = nodesRef.current.find(n => n.id === nodeId);
-    let startX: number;
-    let startY: number;
-
-    if (node) {
-      const size = nodeSizesRef.current.get(nodeId) ?? { width: 320, height: 200 };
-      if (portCenter) {
-        // Используем точный центр кружка переданный из OutputPort
-        const converted = screenToCanvas(portCenter.x, portCenter.y);
-        startX = converted.x;
-        startY = converted.y;
-      } else {
-        // Fallback: правый край узла, середина по высоте
-        startX = node.position.x + size.width;
-        startY = node.position.y + size.height / 2;
-      }
-    } else {
-      const converted = screenToCanvas(e.clientX, e.clientY);
-      startX = converted.x;
-      startY = converted.y;
+      setDraftConnection(updated);
     }
+    setHoveredTargetNodeId(findNodeAtPoint(x, y, draft.fromNodeId));
+  }, [cancel, screenToCanvas, findNodeAtPoint]);
 
-    const draft: DraftConnection = {
-      fromNodeId: nodeId,
-      portType,
-      buttonId,
-      startX,
-      startY,
-      currentX: startX,
-      currentY: startY,
-    };
+  /** Сначала завершает владение жестом, затем подтверждает ровно одну допустимую связь. */
+  const complete = useCallback((screenX: number, screenY: number) => {
+    const draft = draftRef.current;
+    if (!draft) return;
+    if (draftScopeRef.current !== latestRef.current.scopeKey
+      || !latestRef.current.nodes.some(node => node.id === draft.fromNodeId)) { cancel(); return; }
+    const { x, y } = screenToCanvas(screenX, screenY);
+    const targetId = findNodeAtPoint(x, y, draft.fromNodeId);
+    cancel();
+    if (targetId) latestRef.current.onConnectionComplete({
+      sourceNodeId: draft.fromNodeId, targetNodeId: targetId, portType: draft.portType, buttonId: draft.buttonId,
+    });
+  }, [cancel, screenToCanvas, findNodeAtPoint]);
+
+  useEffect(() => {
+    const draft = draftRef.current;
+    if (draft && (draftScopeRef.current !== scopeKey || !nodes.some(node => node.id === draft.fromNodeId))) cancel();
+  }, [scopeKey, nodes, cancel]);
+  useEffect(() => () => {
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+    draftRef.current = null;
+    touchIdRef.current = null;
+  }, []);
+
+  /**
+   * Забирает мышь либо конкретный палец у обработчиков перетаскивания узла и камеры.
+   * @param event - Начало жеста на исходящем порту.
+   * @param nodeId - Идентификатор исходного узла.
+   * @param portType - Тип создаваемой связи.
+   * @param buttonId - Идентификатор кнопки, если задан.
+   * @param portCenter - Точный экранный центр исходящего порта.
+   */
+  const handlePortMouseDown = useCallback((event: PortStartEvent, nodeId: string,
+    portType: DraftConnection['portType'], buttonId?: string, portCenter?: { x: number; y: number }) => {
+    event.stopPropagation();
+    event.preventDefault();
+    const touchEvent = 'touches' in event ? event : null;
+    if (touchEvent && touchEvent.touches.length !== 1) { cancel(); return; }
+    if (!touchEvent && 'button' in event && event.button !== 0) return;
+    const touch = touchEvent ? touchEvent.changedTouches[0] ?? touchEvent.touches[0] : null;
+    if (touchEvent && !touch) return;
+    touchIdRef.current = touch?.identifier ?? null;
+    const mouse = !touchEvent && 'clientX' in event ? event : null;
+    const point = portCenter ?? (touch ? { x: touch.clientX, y: touch.clientY } : { x: mouse?.clientX ?? 0, y: mouse?.clientY ?? 0 });
+    const node = latestRef.current.nodes.find(item => item.id === nodeId);
+    const size = latestRef.current.nodeSizes.get(nodeId) ?? { width: 320, height: 200 };
+    const start = node && !portCenter ? { x: node.position.x + size.width, y: node.position.y + size.height / 2 }
+      : screenToCanvas(point.x, point.y);
+    const draft: DraftConnection = { fromNodeId: nodeId, portType, buttonId,
+      startX: start.x, startY: start.y, currentX: start.x, currentY: start.y };
+    draftScopeRef.current = latestRef.current.scopeKey;
     draftRef.current = draft;
+    cleanupRef.current?.();
+    cleanupRef.current = bindConnectionDragEvents({ getTouchId: () => touchIdRef.current, move, complete, cancel });
+    setHoveredTargetNodeId(null);
     setDraftConnection(draft);
-  }, [screenToCanvas]);
-
-  return {
-    draftConnection,
-    hoveredTargetNodeId,
-    handlePortMouseDown,
-  };
+  }, [cancel, screenToCanvas, move, complete]);
+  return { draftConnection, hoveredTargetNodeId, handlePortMouseDown };
 }

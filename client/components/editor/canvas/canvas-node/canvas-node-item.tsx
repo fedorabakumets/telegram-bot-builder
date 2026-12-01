@@ -14,6 +14,7 @@
  * изменились по значению — значит во время чистого зума нода не трогается.
  */
 
+import type { PortStartEvent } from './port-start-event';
 import { memo, useCallback } from 'react';
 import { Node } from '@/types/bot';
 import { CanvasNode } from './canvas-node';
@@ -78,7 +79,7 @@ interface CanvasNodeItemProps {
   /** Изменение размера узла (стабильный) */
   onSizeChange: (nodeId: string, size: { width: number; height: number }) => void;
   /** Начало drag-to-connect от порта (стабильный) */
-  onPortMouseDown?: (e: React.MouseEvent, nodeId: string, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => void;
+  onPortMouseDown?: (e: PortStartEvent, nodeId: string, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => void;
   /** Hover по узлу (стабильный) */
   onHover?: (nodeId: string | null) => void;
   /** Монтирование порта кнопки (стабильный) */

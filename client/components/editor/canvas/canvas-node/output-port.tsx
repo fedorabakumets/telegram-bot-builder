@@ -10,6 +10,8 @@
 
 import React, { useLayoutEffect, useRef } from 'react';
 import { PORT_COLORS, PortType } from './port-colors';
+import type { PortStartHandler } from './port-start-event';
+import { usePortTouchStart } from './use-port-touch-start';
 
 /**
  * Пропсы компонента OutputPort
@@ -25,7 +27,7 @@ interface OutputPortProps {
    * Обработчик начала перетаскивания соединения от порта.
    * portCenter — экранные координаты центра кружка-порта.
    */
-  onPortMouseDown?: (e: React.MouseEvent, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => void;
+  onPortMouseDown?: PortStartHandler;
   /** Принудительно показывать порт (например во время drag) */
   isActive?: boolean;
   /**
@@ -58,6 +60,7 @@ interface OutputPortProps {
 export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onMount, layoutKey }: OutputPortProps) {
   const color = PORT_COLORS[portType];
   const portRef = useRef<HTMLDivElement>(null);
+  usePortTouchStart(portRef, portType, buttonId, onPortMouseDown);
 
   /**
    * После монтирования вычисляем позицию центра порта относительно wrapper-div узла.
@@ -106,6 +109,7 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
       className={`transition-all duration-150 cursor-crosshair z-20 hover:scale-125 opacity-100`}
       style={{
         position: 'absolute',
+        touchAction: 'none',
         right: -8,
         top: topOffset !== undefined ? `${topOffset}px` : '50%',
         transform: 'translateY(-50%)',

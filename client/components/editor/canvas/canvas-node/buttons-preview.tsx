@@ -1,4 +1,5 @@
 /** @fileoverview Предпросмотр кнопок и портов клавиатуры на холсте. */
+import type { PortStartEvent } from './port-start-event';
 import { useMemo } from 'react';
 import { Node } from '@/types/bot';
 import { ButtonsPreviewHeader } from './buttons-preview-header';
@@ -19,7 +20,7 @@ interface ButtonsPreviewProps {
   /** Узлы проекта для проверки связи с оплатой */
   allNodes?: Node[];
   /** Обработчик начала соединения порта */
-  onPortMouseDown?: (e: React.MouseEvent, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => void;
+  onPortMouseDown?: (e: PortStartEvent, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => void;
   /** Является ли узел источником соединения */
   isConnectionSource?: boolean;
   /** Обработчик регистрации положения порта кнопки */

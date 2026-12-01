@@ -8,6 +8,7 @@
  * @module components/editor/canvas/canvas-node/condition-node-preview
  */
 
+import type { PortStartEvent } from './port-start-event';
 import { Node } from '@/types/bot';
 import { OutputPort } from './output-port';
 import { PortType } from './port-colors';
@@ -22,7 +23,7 @@ interface ConditionNodePreviewProps {
   node: Node;
   /** Обработчик начала перетаскивания от порта */
   onPortMouseDown?: (
-    e: React.MouseEvent,
+    e: PortStartEvent,
     portType: PortType,
     buttonId?: string,
     portCenter?: { x: number; y: number }

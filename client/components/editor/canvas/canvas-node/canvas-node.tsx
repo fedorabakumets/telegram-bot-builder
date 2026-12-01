@@ -2,6 +2,9 @@
 
 import { Node } from '@/types/bot';
 import { snappedDragPosition } from './snapped-drag-position';
+import { useNodeTouchDrag } from './use-node-touch-drag';
+import { isNodeTouchTargetIgnored } from './node-touch-types';
+import type { PortStartEvent } from './port-start-event';
 import { CANVAS_CULLED_ATTR } from '../canvas/cull-canvas-nodes';
 import { cn } from '@/utils/utils';
 import { useState, useRef, useEffect, useMemo } from 'react';
@@ -126,7 +129,7 @@ interface CanvasNodeProps {
   onSizeChange?: (nodeId: string, size: { width: number; height: number }) => void;
   /** Обработчик начала перетаскивания от порта выхода */
   onPortMouseDown?: (
-    e: React.MouseEvent,
+    e: PortStartEvent,
     nodeId: string,
     portType: PortType,
     buttonId?: string,
@@ -184,6 +187,11 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
   /** Геометрия viewport и исходная позиция фиксируются до записи любых стилей drag. */
   const dragGeometryRef = useRef<{ /** Геометрия viewport. */ rect: DOMRect; /** Точная исходная позиция. */ original: Node['position'] } | null>(null);
   const { menu, open: openContextMenu, close: closeContextMenu } = useNodeContextMenu();
+  /** Один палец принадлежит узлу, несколько пальцев передаются viewport без фиксации черновика. */
+  const { isTouchDragging, ignoreTouchClick } = useNodeTouchDrag({
+    nodeRef, position: node.position, scopeKey: `${projectId ?? ''}:${node.id}`,
+    zoomRef, panRef, onMove, onMoveStart, onMoveEnd, onMoveCancel, onClick, setIsNodeBeingDragged,
+  });
 
   /** Текущий масштаб из ref-зеркала (читается по месту в drag-обработчиках) */
   const readZoom = () => zoomRef?.current ?? 100;
@@ -211,7 +219,7 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
    * Обработчик начала перетаскивания от порта выхода.
    * Пробрасывает nodeId в колбэк родителя.
    */
-  const handlePortMouseDown = (e: React.MouseEvent, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => {
+  const handlePortMouseDown = (e: PortStartEvent, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => {
     onPortMouseDown?.(e, node.id, portType, buttonId, portCenter);
   };
 
@@ -223,7 +231,7 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
    * @param e - Событие мыши
    */
   const handleClick = (e: React.MouseEvent) => {
-    if (isDragging) return;
+    if (isDragging || ignoreTouchClick() || isNodeTouchTargetIgnored(e.target)) return;
     if (e.shiftKey && onShiftClick) {
       e.stopPropagation();
       onShiftClick();
@@ -232,18 +240,11 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     onClick?.();
   };
 
-  // Touch состояние для мобильного перемещения элементов
-  const [isTouchDragging, setIsTouchDragging] = useState(false);
-  const [touchOffset, setTouchOffset] = useState({ x: 0, y: 0 });
-  const [touchStartTime, setTouchStartTime] = useState(0);
-  const [touchStartPos, setTouchStartPos] = useState({ x: 0, y: 0 });
-  const [touchMoved, setTouchMoved] = useState(false);
-
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!onMove) return;
 
     // Не запускать драг если кликнули по кнопке удаления
-    if ((e.target as HTMLElement).closest('button')) return;
+    if (isNodeTouchTargetIgnored(e.target)) return;
 
     // Находим канвас (родительский элемент трансформируемого контейнера)
     // nodeRef указывает на внутренний div: innerDiv -> wrapper -> transformedContainer -> canvas
@@ -321,121 +322,8 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
   const handleDragCancel = () => {
     dragGeometryRef.current = null;
     onMoveCancel?.();
-    setIsDragging(false); setIsTouchDragging(false); setTouchMoved(false);
+    setIsDragging(false);
     setIsNodeBeingDragged?.(false);
-  };
-
-  // Touch обработчики для мобильного перемещения элементов (нативные, для passive: false)
-  const handleNativeTouchStart = (e: TouchEvent) => {
-    // Не запускать события если кликнули по кнопке
-    if ((e.target as HTMLElement).closest('button')) return;
-
-    // Останавливаем всплытие, чтобы не конфликтовать с панорамированием холста
-    e.stopPropagation();
-
-    const touch = e.touches[0];
-    if (!touch) return;
-
-    // Записываем информацию о начале касания
-    setTouchStartTime(Date.now());
-    setTouchStartPos({ x: touch.clientX, y: touch.clientY });
-    setTouchMoved(false);
-
-    // Подготавливаем для потенциального перетаскивания только если onMove доступен
-    if (onMove) {
-      // Находим канвас (родительский элемент трансформируемого контейнера)
-      const wrapperDiv = nodeRef.current?.parentElement;
-      const transformedContainer = wrapperDiv?.parentElement;
-      const canvas = transformedContainer?.parentElement;
-
-      if (canvas) {
-        const canvasRect = canvas.getBoundingClientRect();
-        dragGeometryRef.current = { rect: canvasRect, original: { ...node.position } };
-        const zoom = readZoom();
-        const pan = readPan();
-        const zoomFactor = zoom / 100;
-
-        // Рассчитываем смещение в канвасных координатах
-        const screenX = touch.clientX - canvasRect.left;
-        const screenY = touch.clientY - canvasRect.top;
-
-        const canvasX = (screenX - pan.x) / zoomFactor;
-        const canvasY = (screenY - pan.y) / zoomFactor;
-
-        setTouchOffset({
-          x: canvasX - node.position.x,
-          y: canvasY - node.position.y
-        });
-      }
-    }
-  };
-
-  const handleNativeTouchMove = (e: TouchEvent) => {
-    const touch = e.touches[0];
-    if (!touch || !onMove) return;
-
-    if (e.cancelable) {
-      e.preventDefault();
-    }
-    e.stopPropagation();
-
-    // Вычисляем расстояние от начальной точки касания
-    const deltaX = touch.clientX - touchStartPos.x;
-    const deltaY = touch.clientY - touchStartPos.y;
-    const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-
-    // Начинаем перетаскивание только если движение больше 10 пикселей
-    if (distance > 10 && !isTouchDragging) {
-      setIsTouchDragging(true);
-      setTouchMoved(true);
-      onMoveStart?.();
-      if (setIsNodeBeingDragged) {
-        setIsNodeBeingDragged(true);
-      }
-    }
-
-    if (!isTouchDragging) return;
-
-    // Быстрая перерисовка только позиции - без обновления других стилей
-    const wrapperDiv = nodeRef.current?.parentElement;
-    const transformedContainer = wrapperDiv?.parentElement;
-    const canvas = transformedContainer?.parentElement;
-
-    if (!canvas || !transformedContainer) return;
-
-    const geometry = dragGeometryRef.current;
-    if (!geometry) return;
-    onMove(snappedDragPosition({ x: touch.clientX, y: touch.clientY }, geometry.rect,
-      readPan(), readZoom(), touchOffset, geometry.original));
-  };
-
-  const handleNativeTouchEnd = (e: TouchEvent) => {
-    if (e.cancelable) {
-      e.preventDefault();
-    }
-    e.stopPropagation();
-
-    const touchEndTime = Date.now();
-    const touchDuration = touchEndTime - touchStartTime;
-
-    if (touchDuration < 300 && !touchMoved && onClick) {
-      onClick();
-    }
-
-    if (isTouchDragging && touchMoved && onMoveEnd) {
-      const finalTouch = e.changedTouches[0];
-      const geometry = dragGeometryRef.current;
-      if (finalTouch && geometry) onMove?.(snappedDragPosition(
-        { x: finalTouch.clientX, y: finalTouch.clientY }, geometry.rect,
-        readPan(), readZoom(), touchOffset, geometry.original));
-      onMoveEnd();
-    }
-
-    setIsTouchDragging(false);
-    setTouchMoved(false);
-    if (setIsNodeBeingDragged) {
-      setIsNodeBeingDragged(false);
-    }
   };
 
   // Добавляем и удаляем обработчики событий для mouse
@@ -457,20 +345,6 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     }
     return () => {};
   }, [isDragging, onMove]);
-
-  // Touch события уже обрабатываются в handleTouchMove, не нужно добавлять глобальные слушатели
-  useEffect(() => {
-    if (isTouchDragging) {
-      document.body.style.userSelect = 'none';
-      document.body.style.touchAction = 'none'; // Предотвращаем прокрутку при перетаскивании
-
-      return () => {
-        document.body.style.userSelect = '';
-        document.body.style.touchAction = '';
-      };
-    }
-    return () => {};
-  }, [isTouchDragging]);
 
   /**
    * ResizeObserver для измерения border-box размеров wrapper-div узла.
@@ -514,48 +388,6 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
       resizeObserver.disconnect();
     };
   }, [node.id, onSizeChange]);
-
-  /**
-   * Refs для нативных touch-обработчиков — позволяют useEffect не перерегистрировать
-   * listeners при каждом рендере, но всегда вызывать актуальную версию функции
-   */
-  const touchStartRef = useRef(handleNativeTouchStart);
-  const touchMoveRef = useRef(handleNativeTouchMove);
-  const touchEndRef = useRef(handleNativeTouchEnd);
-  /** Нативная отмена использует актуальный обработчик без переподписок при каждом кадре. */
-  const touchCancelRef = useRef(handleDragCancel);
-  touchStartRef.current = handleNativeTouchStart;
-  touchMoveRef.current = handleNativeTouchMove;
-  touchEndRef.current = handleNativeTouchEnd;
-  touchCancelRef.current = handleDragCancel;
-
-  /**
-   * Регистрация touch-обработчиков с { passive: false }
-   * чтобы preventDefault() работал корректно в Chrome
-   */
-  useEffect(() => {
-    const el = nodeRef.current;
-    if (!el) return;
-
-    const opts: AddEventListenerOptions = { passive: false };
-    const onStart = (e: TouchEvent) => touchStartRef.current(e);
-    const onMove = (e: TouchEvent) => touchMoveRef.current(e);
-    const onEnd = (e: TouchEvent) => touchEndRef.current(e);
-    /** Сбрасывает черновик при системной отмене касания. */
-    const onCancel = () => touchCancelRef.current();
-
-    el.addEventListener('touchstart', onStart, opts);
-    el.addEventListener('touchmove', onMove, opts);
-    el.addEventListener('touchend', onEnd, opts);
-    el.addEventListener('touchcancel', onCancel, opts);
-
-    return () => {
-      el.removeEventListener('touchstart', onStart);
-      el.removeEventListener('touchmove', onMove);
-      el.removeEventListener('touchend', onEnd);
-      el.removeEventListener('touchcancel', onCancel);
-    };
-  }, []);
 
   const isDragActive = isDragging || isTouchDragging;
   const [isHovered, setIsHovered] = useState(false);

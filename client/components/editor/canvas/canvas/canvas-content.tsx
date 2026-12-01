@@ -4,6 +4,7 @@
  * Содержит узлы на холсте редактора и SVG-слой соединений между ними.
  */
 
+import type { PortStartEvent } from '../canvas-node/port-start-event';
 import { CanvasNodeItem } from '@/components/editor/canvas/canvas-node/canvas-node-item';
 import { ConnectionsLayer } from '@/components/editor/canvas/canvas-node/connections-layer';
 import { DraftConnectionLayer } from '@/components/editor/canvas/canvas-node/draft-connection-layer';
@@ -73,7 +74,7 @@ interface CanvasContentProps {
   /** Карта реальных размеров узлов (из ResizeObserver) */
   nodeSizes: Map<string, { width: number; height: number }>;
   /** Обработчик начала перетаскивания от порта выхода */
-  onPortMouseDown?: (e: React.MouseEvent, nodeId: string, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => void;
+  onPortMouseDown?: (e: PortStartEvent, nodeId: string, portType: PortType, buttonId?: string, portCenter?: { x: number; y: number }) => void;
   /** Текущее временное соединение при drag-to-connect */
   draftConnection?: DraftConnection | null;
   /** ID узла под курсором при drag-to-connect (для подсветки цели) */

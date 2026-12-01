@@ -3,6 +3,7 @@
  * @module components/editor/canvas/canvas-node/create-invoice-link-preview
  */
 
+import type { PortStartEvent } from './port-start-event';
 import { getNodeName } from '../../shared/node-registry';
 import { OutputPort } from './output-port';
 import { PortType } from './port-colors';
@@ -40,7 +41,7 @@ interface CreateInvoiceLinkPreviewProps {
   data: any;
   /** Drag от порта */
   onPortMouseDown?: (
-    e: React.MouseEvent,
+    e: PortStartEvent,
     portType: PortType,
     buttonId?: string,
     portCenter?: { x: number; y: number },
