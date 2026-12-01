@@ -12,8 +12,8 @@
 import { describe, it, expect } from 'vitest';
 import { PORT_COLORS, PortType } from '../canvas-node/port-colors';
 
-/** Все допустимые типы портов */
-const PORT_TYPES: PortType[] = ['trigger-next', 'auto-transition', 'button-goto'];
+/** Все поддерживаемые типы портов, включая привязку клавиатуры и обработку ввода. */
+const PORT_TYPES: PortType[] = ['trigger-next', 'auto-transition', 'button-goto', 'keyboard-link', 'input-target'];
 
 // ─── Блок A: PORT_COLORS — наличие всех типов портов ─────────────────────────
 
@@ -25,9 +25,8 @@ describe('Блок A: PORT_COLORS — наличие всех типов пор�
     });
   }
 
-  it('PORT_COLORS содержит ровно 3 типа', () => {
-    const count = Object.keys(PORT_COLORS).length;
-    expect(count).toBe(3);
+  it('PORT_COLORS соответствует полному набору поддерживаемых типов', () => {
+    expect(Object.keys(PORT_COLORS).sort()).toEqual([...PORT_TYPES].sort());
   });
 });
 

@@ -1,10 +1,8 @@
 /** @fileoverview Приближённая геометрия ещё не измеренных обзорных карточек без изменения реального кэша. */
 import type { CullNodeSize } from './cull-canvas-nodes';
 
-/** Ширина ещё не измеренной карточки совпадает с начальным fit и обзорным компонентом. */
-const DEFAULT_NODE_WIDTH = 320;
-/** Высота ещё не измеренной карточки совпадает с начальным fit и обзорным компонентом. */
-const DEFAULT_NODE_HEIGHT = 200;
+/** Неизменная общая оценка сохраняет memo неизвестных карточек при измерении другой ноды. */
+const DEFAULT_NODE_SIZE = Object.freeze({ width: 320, height: 200 });
 
 /**
  * Дополняет геометрию неизвестных карточек, отдавая приоритет реальным измерениям.
@@ -17,7 +15,7 @@ export function canvasOverviewGeometry(nodes: readonly { /** Идентифик�
   for (const node of nodes) {
     const size = geometry.get(node.id);
     if (!size || size.width <= 0 || size.height <= 0) {
-      geometry.set(node.id, { width: DEFAULT_NODE_WIDTH, height: DEFAULT_NODE_HEIGHT });
+      geometry.set(node.id, DEFAULT_NODE_SIZE);
     }
   }
   return geometry;

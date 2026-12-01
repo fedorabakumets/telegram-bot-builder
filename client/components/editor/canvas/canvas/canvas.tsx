@@ -431,6 +431,7 @@ export function Canvas({
     zoomRef,
     isPanning,
     viewportLiveRef,
+    promoteLayerRef,
     animateTransform,
     triggerTransformAnimation,
     zoomIn,
@@ -1880,7 +1881,7 @@ export function Canvas({
             zoomRef={zoomRef}
             panRef={panRef}
             disableTransition={!animateTransform}
-            promoteLayer={viewportLiveRef.current}
+            promoteLayer={promoteLayerRef.current}
             selectedNodeId={selectedNodeId}
             selectedNodeIds={selectedNodeIds}
             onNodeSelect={onNodeSelect}

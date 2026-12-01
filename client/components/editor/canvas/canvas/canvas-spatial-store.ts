@@ -1,5 +1,5 @@
 /** @fileoverview Изолированный пространственный снимок камеры без React-обновлений каждого кадра. */
-import { canvasViewportDetailIds } from './canvas-spatial-bounds';
+import { canvasRetainedDetailIds } from './canvas-spatial-retention';
 import type { CanvasSpatialCamera, CanvasSpatialNode, CanvasSpatialSize, CanvasSpatialStore } from './canvas-spatial-types';
 export type { CanvasSpatialStore } from './canvas-spatial-types';
 
@@ -21,7 +21,7 @@ export function createCanvasSpatialStore(initialViewport?: { /** Ширина о
   const listeners = new Set<() => void>();
   /** Не уведомляет React, если все прежние карточки всё ещё в том же пространственном уровне. */
   const update = () => {
-    const next = canvasViewportDetailIds(nodes, sizes, camera);
+    const next = canvasRetainedDetailIds(nodes, sizes, camera, snapshot);
     if (snapshot && snapshot.size === next.size && [...next].every(id => snapshot!.has(id))) return;
     snapshot = next;
     listeners.forEach(listener => listener());
