@@ -22,7 +22,7 @@ import { useCanvasOverview } from './use-canvas-overview';
 import { canvasOverviewGeometry } from './canvas-overview-geometry';
 import type { CanvasOverviewStore } from './canvas-overview-store';
 import type { CanvasSpatialStore } from './canvas-spatial-store';
-import { useCanvasSpatialDetails, useCanvasSpatialVisibleDetails } from './use-canvas-spatial-details';
+import { useCanvasSpatialDetails } from './use-canvas-spatial-details';
 import { useButtonPortOffsets } from './use-button-port-offsets';
 
 /**
@@ -158,11 +158,8 @@ export function CanvasContent({
   onPortalNavigate,
 }: CanvasContentProps) {
   const overview = useCanvasOverview(overviewStore, zoom, initialOverview);
-  /** Одинаковые ID другого листа не наследуют тяжёлый прогрев; видимые карточки всегда подробные. */
+  /** Прогретые тела не меняют разметку при зуме; удалённые карточки скрывает куллинг, другой лист не наследует кэш. */
   const detailedNodeIds = useCanvasSpatialDetails(spatialStore, nodes, nodeSizes, pan, zoom,
-    { scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, overview: false });
-  /** Скрытый прогрев не раскрывает карточки вне свежей области видимости при переходе LOD. */
-  const visibleNodeIds = useCanvasSpatialVisibleDetails(spatialStore, nodes, nodeSizes, pan, zoom,
     { scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, overview: false });
   /** Неизвестные обзорные размеры не записываются в кэш настоящих измерений. */
   const renderNodeSizes = useMemo(() => canvasOverviewGeometry(nodes, nodeSizes), [nodes, nodeSizes]);
@@ -298,7 +295,7 @@ export function CanvasContent({
         <CanvasNodeItem
           key={node.id}
           node={node}
-          overview={!visibleNodeIds.has(node.id)}
+          overview={!detailedNodeIds.has(node.id)}
           retainDetails={detailedNodeIds.has(node.id)}
           overviewSize={renderNodeSizes.get(node.id)}
           allNodes={allNodes}

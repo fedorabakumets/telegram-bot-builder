@@ -6,6 +6,8 @@ import { CanvasContent } from '../canvas/canvas-content';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
 import { createCanvasOverviewStore } from '../canvas/canvas-overview-store';
 import { OverviewSizeObserver } from './node-overview-fixture';
+import { cullCanvasNodes } from '../canvas/cull-canvas-nodes';
+import { paintEditorViewport } from '../canvas/paint-editor-viewport';
 
 /**
  * Монтирует настоящие layout-effect портов и позволяет менять только камеру либо измеренную позицию.
@@ -20,10 +22,10 @@ export function keyboardPortLodFixture() {
   vi.spyOn(HTMLElement.prototype, 'clientTop', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('[data-canvas-node]') ? 2 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? layout.left : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? layout.top : 0; });
-  /** Внешняя карточка сохраняет размер; только скрытый warm-preview теряет layout. */
-  const isHidden = (element: HTMLElement) => element.closest<HTMLElement>('[data-canvas-rich-details]')?.style.display === 'none';
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? isHidden(this) ? 0 : 16 : this.matches('[data-canvas-node]') ? 320 : 0; });
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? isHidden(this) ? 0 : 16 : this.matches('[data-canvas-node]') ? 300 : 0; });
+  /** jsdom эмулирует настоящий CSSdisplay:none для внешнего cull и старого скрытого preview. */
+  const isHidden = (element: HTMLElement) => !!element.closest('[data-canvas-culled]') || element.closest<HTMLElement>('[data-canvas-rich-details]')?.style.display === 'none';
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return isHidden(this) ? 0 : isButtonPort(this) ? 16 : this.matches('[data-canvas-node]') ? 320 : 0; });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return isHidden(this) ? 0 : isButtonPort(this) ? 16 : this.matches('[data-canvas-node]') ? 300 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
     return isButtonPort(this) ? this.closest<HTMLElement>('[data-canvas-node]') : null;
   });
@@ -49,10 +51,19 @@ export function keyboardPortLodFixture() {
     onNodeMove={edit} onNodesUpdate={edit} onSizeChange={sizeChange} nodeSizes={sizes}
     spatialStore={spatialStore} overviewStore={overviewStore} showPortals={false} projectId={28} /></div>;
   const view = render(content(100));
+  /** Настоящая native pipeline рисует и применяет внешний cull до публикации пространственного снимка. */
+  const paintAndCull = () => {
+    const root = view.container.firstElementChild as HTMLElement;
+    const viewport = { width: 800, height: 600 };
+    paintEditorViewport(root, panRef.current, zoomRef.current, false, viewport);
+    cullCanvasNodes(root, panRef.current, zoomRef.current, sizes, new Set(), '2:keyboard:target', viewport);
+  };
   return { ...view, nodes, original, sizes, originalSizes, edit,
     card: () => view.container.querySelector<HTMLElement>('[data-canvas-node-wrap="keyboard"] [data-canvas-node]')!,
+    wrapper: () => view.container.querySelector<HTMLElement>('[data-canvas-node-wrap="keyboard"]')!,
     overview: (zoom: number) => act(() => {
       zoomRef.current = zoom;
+      paintAndCull();
       overviewStore.publishFrame(zoom);
       spatialStore.publishFrame(pan, zoom, 800, 600);
       view.rerender(content(zoom));
@@ -61,6 +72,7 @@ export function keyboardPortLodFixture() {
     /** Перемещает только живую камеру, сохраняя масштаб и богатый DOM уже посещённой клавиатуры. */
     camera: (y: number) => act(() => {
       panRef.current = { x: 0, y };
+      paintAndCull();
       spatialStore.publishFrame(panRef.current, zoomRef.current, 800, 600);
     }),
     setPortLayout: (left: number, top: number) => { layout.left = left; layout.top = top; },

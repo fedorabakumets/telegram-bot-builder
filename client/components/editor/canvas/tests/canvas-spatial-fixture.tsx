@@ -4,6 +4,7 @@ import type { Node } from '@/types/bot';
 import { vi } from 'vitest';
 import { CanvasContent } from '../canvas/canvas-content';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
+import { cullCanvasNodes } from '../canvas/cull-canvas-nodes';
 import { overviewTestNode } from './node-overview-fixture';
 
 /**
@@ -45,7 +46,11 @@ export function spatialFixture() {
   return { ...view, originals, original, sizes, originalSizes, edit, spatialStore,
     card: (id: string) => view.container.querySelector<HTMLElement>(`[data-canvas-node-wrap="${id}"] [data-canvas-node]`)!,
     select: (id: string | null) => view.rerender(content(id)),
-    moveCamera: (x: number) => act(() => spatialStore.publishFrame({ x, y: 0 }, 100, 800, 600)),
+    moveCamera: (x: number) => act(() => {
+      /** Прогретую разметку скрывает тот же внешний куллинг, что и в кадре настоящего холста. */
+      cullCanvasNodes(viewport, { x, y: 0 }, 100, sizes, new Set(), 'spatial-2', { width: 800, height: 600 });
+      spatialStore.publishFrame({ x, y: 0 }, 100, 800, 600);
+    }),
     dataReads: () => [...reads].reduce((total, [, count]) => total + count, 0),
   };
 }

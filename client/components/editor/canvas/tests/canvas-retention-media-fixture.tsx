@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import type { Node } from '@/types/bot';
 import { CanvasContent } from '../canvas/canvas-content';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
+import { cullCanvasNodes } from '../canvas/cull-canvas-nodes';
 
 /**
  * Создаёт неизменяемые сообщения с настоящими изображениями и переходами клавиатуры.
@@ -40,7 +41,11 @@ export function retentionMediaFixture(count = 2, overlap = false, paired = false
     /** Получает ту же внешнюю карточку, даже когда её подробности свёрнуты. */
     card: (index: number) => view.container.querySelector<HTMLElement>(`[data-canvas-node-wrap="retained-${index}"] [data-canvas-node]`)!,
     /** Публикует только визуальную камеру без изменения координат проекта. */
-    camera: (y: number) => act(() => spatialStore.publishFrame({ x: 0, y }, zoom, 800, 600)),
+    camera: (y: number) => act(() => {
+      /** Внешний куллинг скрывает прогретые тела, не меняя разметку и порты. */
+      cullCanvasNodes(view.container, { x: 0, y }, zoom, sizes, new Set(), `retention-${count}`, { width: 800, height: 600 });
+      spatialStore.publishFrame({ x: 0, y }, zoom, 800, 600);
+    }),
     /** Имитирует новый неизменяемый снимок ResizeObserver без изменения данных узлов. */
     updateSizes: (nextSizes: typeof sizes) => view.rerender(content(nextSizes)),
   };

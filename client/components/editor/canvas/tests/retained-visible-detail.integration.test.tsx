@@ -3,11 +3,12 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { retainedVisibleDetailFixture } from './retained-visible-detail-fixture';
 import { OverviewSizeObserver } from './node-overview-fixture';
+import { CANVAS_CULLED_ATTR } from '../canvas/cull-canvas-nodes';
 
 beforeEach(() => { OverviewSizeObserver.instances = []; vi.stubGlobal('ResizeObserver', OverviewSizeObserver); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('удерживает124прогретых DOM, но после сужения viewport и трёх LOD циклов показывает только близкие rich-карточки', () => {
+it('удерживает124полных rich DOM без смены LOD; заэкранные оболочки скрывает настоящий внешний куллинг', () => {
   const view = retainedVisibleDetailFixture();
   expect(view.container.querySelectorAll('[data-canvas-rich-details]')).toHaveLength(124);
   const distantImage = view.node(100).querySelector('img')!;
@@ -18,16 +19,20 @@ it('удерживает124прогретых DOM, но после сужени�
     expect(view.container.querySelectorAll('[data-canvas-rich-details]')).toHaveLength(124);
     expect(view.spatialStore.getSnapshot()?.size).toBe(124);
     expect(view.spatialStore.getVisibleSnapshot()?.has('warm-100')).toBe(false);
-    const visible = [...view.container.querySelectorAll<HTMLElement>('[data-canvas-rich-details]')].filter(element => element.style.display !== 'none');
+    const visible = [...view.container.querySelectorAll<HTMLElement>('[data-canvas-rich-details]')].filter(element => !element.closest(`[${CANVAS_CULLED_ATTR}]`));
     expect(visible.length).toBeGreaterThan(0); expect(visible.length).toBeLessThan(12);
-    expect(view.rich(100)).toHaveStyle({ display: 'none' });
+    expect(view.rich(100).style.display).not.toBe('none');
+    expect(view.node(100).querySelector('[data-canvas-node]')).not.toHaveAttribute('data-node-overview', 'true');
+    expect(view.node(100)).toHaveAttribute(CANVAS_CULLED_ATTR);
     expect(distantImage.isConnected).toBe(true); expect(distantPort.isConnected).toBe(true);
     view.camera(0, 6);
     expect(view.spatialStore.getVisibleSnapshot()!.size).toBeGreaterThan(0);
     expect(view.spatialStore.getVisibleSnapshot()!.size).toBeLessThan(28);
     expect(view.rich(0).style.display).not.toBe('none');
     expect(view.node(0).querySelector('[data-canvas-node]')).not.toHaveAttribute('data-node-overview', 'true');
-    expect(view.rich(100)).toHaveStyle({ display: 'none' });
+    expect(view.rich(100).style.display).not.toBe('none');
+    expect(view.node(100)).toHaveAttribute(CANVAS_CULLED_ATTR);
+    expect(view.node(0)).not.toHaveAttribute(CANVAS_CULLED_ATTR);
     view.camera(0, 33);
   }
   expect(view.currentNodes()).toEqual(original);
@@ -39,10 +44,11 @@ it('pan к удержанной карточке открывает те же im
   const image = view.node(100).querySelector('img')!;
   const port = view.node(100).querySelector('[data-button-id="button-100"]')!;
   view.camera(0);
-  expect(view.rich(100)).toHaveStyle({ display: 'none' });
+  expect(view.node(100)).toHaveAttribute(CANVAS_CULLED_ATTR);
   view.camera(-(120.5 + 100 * 800) * .33);
   expect(view.spatialStore.getVisibleSnapshot()?.has('warm-100')).toBe(true);
   expect(view.rich(100).style.display).not.toBe('none');
+  expect(view.node(100)).not.toHaveAttribute(CANVAS_CULLED_ATTR);
   expect(view.node(100).querySelector('img')).toBe(image);
   expect(view.node(100).querySelector('[data-button-id="button-100"]')).toBe(port);
   expect(view.node(100).querySelectorAll('img')).toHaveLength(1);

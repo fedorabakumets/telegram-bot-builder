@@ -3,6 +3,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CanvasContent } from '../canvas/canvas-content';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
+import { cullCanvasNodes } from '../canvas/cull-canvas-nodes';
 import { overviewTestNode, OverviewSizeObserver } from './node-overview-fixture';
 
 const media = vi.hoisted(() => vi.fn());
@@ -46,7 +47,7 @@ it('не монтирует старый тёплый ID ни на одном к
 });
 
 it('показывает действительно видимую карточку при 1% и сохраняет её скрытый DOM после ухода с экрана', () => {
-  const { stable, store } = fixture(1500);
+  const { stable, store } = fixture(5000);
   const view = render(<CanvasContent {...stable} projectId={28} zoom={1} />);
   act(() => store.publishFrame({ x: 0, y: 0 }, 1, 800, 600));
   expect(store.getSnapshot()?.has('reused')).toBe(true);
@@ -55,6 +56,8 @@ it('показывает действительно видимую карточ�
   expect(view.container.querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'contents' });
   act(() => store.publishFrame({ x: 0, y: 0 }, 100, 800, 600));
   view.rerender(<CanvasContent {...stable} projectId={28} zoom={100} />);
+  cullCanvasNodes(view.container, { x: 0, y: 0 }, 100, stable.nodeSizes, new Set(), 'one', { width: 800, height: 600 });
   expect(view.container.querySelector('img')).toBe(image);
-  expect(view.container.querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
+  expect(view.container.querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'contents' });
+  expect(view.container.querySelector('[data-canvas-node-wrap]')).toHaveAttribute('data-canvas-culled');
 });

@@ -6,6 +6,7 @@ import { CanvasContent } from '../canvas/canvas-content';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
 import { createCanvasOverviewStore } from '../canvas/canvas-overview-store';
 import { paintEditorViewport } from '../canvas/paint-editor-viewport';
+import { cullCanvasNodes } from '../canvas/cull-canvas-nodes';
 
 /**
  * Прогревает все карточки реальным первым рендером в большой области, затем позволяет сузить viewport.
@@ -42,11 +43,14 @@ export function retainedVisibleDetailFixture(coldLowZoom = false) {
   const camera = (y: number, zoom = 33, viewportHeight = 600) => act(() => {
     height = viewportHeight; panRef.current = { x: 0, y }; zoomRef.current = zoom;
     paintEditorViewport(root, panRef.current, zoom, false, { width: 800, height });
+    cullCanvasNodes(root, panRef.current, zoom, sizes, new Set(), nodes.map(node => node.id).join('|'), { width: 800, height });
     spatialStore.publishFrame(panRef.current, zoom, 800, height);
     overviewStore.publishFrame(zoom);
     view.rerender(content());
     spatialStore.commitCamera(panRef.current, zoom, 800, height);
     overviewStore.commitZoom(zoom);
+    /** Повторяет post-commit cull-sync после возможного монтирования новых карточек. */
+    cullCanvasNodes(root, panRef.current, zoom, sizes, new Set(), nodes.map(node => node.id).join('|'), { width: 800, height });
   });
   return { ...view, spatialStore, original, edit, camera,
     node: (index: number) => view.container.querySelector<HTMLElement>(`[data-canvas-node-wrap="warm-${index}"]`)!,

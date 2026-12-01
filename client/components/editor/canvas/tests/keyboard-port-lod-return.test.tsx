@@ -62,7 +62,8 @@ it('после изменения layout скрытой клавиатуры в�
   view.overview(6);
   expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
   view.camera(-10000);
-  expect(view.card()).toHaveAttribute('data-node-overview', 'true');
+  expect(view.wrapper()).toHaveAttribute('data-canvas-culled');
+  expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
   view.setPortLayout(300.5, 205.25);
   view.camera(0);
   view.resizePort();
