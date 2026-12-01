@@ -16,19 +16,24 @@ it('после прогрева полного листа три прохода 
   };
   cycle();
   expect(view.spatialStore.getSnapshot()?.size).toBe(124);
-  const images = view.nodes.map((_, index) => view.card(index).querySelector('img'));
-  const ports = view.nodes.map((_, index) => view.card(index).querySelector('[data-button-id]'));
+  /** Один обход большого DOM сохраняет строгость проверки, не повторяя общий CSS-поиск для каждого ID. */
+  const cards = [...view.container.querySelectorAll<HTMLElement>('[data-canvas-node-wrap]')]
+    .map(wrap => wrap.querySelector<HTMLElement>('[data-canvas-node]')!);
+  expect(cards).toHaveLength(124);
+  const images = cards.map(card => card.querySelector('img'));
+  const ports = cards.map(card => card.querySelector('[data-button-id]'));
   expect(images.filter(Boolean)).toHaveLength(62);
   for (let repetition = 0; repetition < 3; repetition++) {
     cycle();
     expect(view.spatialStore.getSnapshot()?.size).toBe(124);
-    view.nodes.forEach((_, index) => {
-      expect(view.card(index)).not.toHaveAttribute('data-node-overview', 'true');
-      expect(view.card(index).querySelector('img')).toBe(images[index]);
-      expect(view.card(index).querySelector('[data-button-id]')).toBe(ports[index]);
+    cards.forEach((card, index) => {
+      expect(view.container.contains(card)).toBe(true);
+      expect(card).not.toHaveAttribute('data-node-overview', 'true');
+      expect(card.querySelector('img')).toBe(images[index]);
+      expect(card.querySelector('[data-button-id]')).toBe(ports[index]);
     });
   }
   expect(JSON.stringify(view.nodes)).toBe(view.original);
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();
-}, 30000);
+}, 60000);

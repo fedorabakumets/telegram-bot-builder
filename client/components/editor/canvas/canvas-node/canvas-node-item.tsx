@@ -32,6 +32,8 @@ interface CanvasNodeItemProps {
   node: Node;
   /** Обзорный режим для мелкого масштаба, без тяжёлого содержимого неактивных карточек. */
   overview?: boolean;
+  /** Уже прогретое содержимое остаётся смонтированным, но скрытым в визуальном обзоре. */
+  retainDetails?: boolean;
   /** Размер настоящей карточки либо отдельная начальная оценка. */
   overviewSize?: { /** Ширина карточки. */ width: number; /** Высота карточки. */ height: number };
   /** Все узлы со всех листов (стабильная ссылка, мемоизируется в родителе) */
@@ -99,6 +101,7 @@ interface CanvasNodeItemProps {
 function CanvasNodeItemComponent({
   node,
   overview,
+  retainDetails,
   overviewSize,
   allNodes,
   isSelected,
@@ -137,6 +140,7 @@ function CanvasNodeItemComponent({
     <CanvasNode
       node={node}
       overview={overview}
+      retainDetails={retainDetails}
       overviewSize={overviewSize}
       allNodes={allNodes}
       isSelected={isSelected}

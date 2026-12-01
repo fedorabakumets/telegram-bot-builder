@@ -106,22 +106,40 @@ export function ZoomControls({
    * чтобы не конфликтовать с pointer-событиями.
    */
   const repeatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const startRepeat = useCallback((action: () => void) => {
-    action(); // немедленно — обрабатывает одиночный клик
-    let delay = 400;
-    const tick = () => {
-      action();
-      delay = Math.max(delay * 0.7, 50);
-      repeatTimerRef.current = setTimeout(tick, delay);
-    };
-    repeatTimerRef.current = setTimeout(tick, delay);
-  }, []);
+  /** Отменённый или размонтированный элемент не возобновляет цепочку повторов. */
+  const repeatActiveRef = useRef(false);
   const stopRepeat = useCallback(() => {
+    repeatActiveRef.current = false;
     if (repeatTimerRef.current) {
       clearTimeout(repeatTimerRef.current);
       repeatTimerRef.current = null;
     }
   }, []);
+  /** Новое удержание заменяет предыдущую цепочку и выполняет первый шаг сразу. */
+  const startRepeat = useCallback((action: () => void) => {
+    stopRepeat();
+    repeatActiveRef.current = true;
+    action();
+    let delay = 400;
+    const tick = () => {
+      if (!repeatActiveRef.current) return;
+      action();
+      delay = Math.max(delay * 0.7, 50);
+      if (repeatActiveRef.current) repeatTimerRef.current = setTimeout(tick, delay);
+    };
+    if (repeatActiveRef.current) repeatTimerRef.current = setTimeout(tick, delay);
+  }, [stopRepeat]);
+  /** Потеря окна, скрытие документа и размонтирование завершают владение удержанием. */
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) stopRepeat(); };
+    window.addEventListener('blur', stopRepeat);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      stopRepeat();
+      window.removeEventListener('blur', stopRepeat);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [stopRepeat]);
 
   if (hideScaleButtons) {
     return (

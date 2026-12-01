@@ -44,6 +44,8 @@ export interface CanvasSpatialStore {
   isLive: () => boolean;
   /** Проверяет область и режим, которым принадлежит текущий прогрев. */
   isContextCurrent: (context: CanvasSpatialContext) => boolean;
+  /** Проверяет область идентификаторов независимо от визуального обзора. */
+  isScopeCurrent: (scopeKey: string) => boolean;
   /** Обновляет ссылки на геометрию, не копируя данные карточек. */
   setGeometry: (nodes: readonly CanvasSpatialNode[], sizes: ReadonlyMap<string, CanvasSpatialSize>, context?: CanvasSpatialContext) => void;
   /** Проверяет, относится ли снимок к текущему неизменяемому набору узлов. */
