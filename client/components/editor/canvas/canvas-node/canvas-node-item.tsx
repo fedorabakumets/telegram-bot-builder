@@ -14,7 +14,7 @@
  * изменились по значению — значит во время чистого зума нода не трогается.
  */
 
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { Node } from '@/types/bot';
 import { CanvasNode } from './canvas-node';
 import { PortType } from './port-colors';
@@ -69,6 +69,8 @@ interface CanvasNodeItemProps {
   onNodeMoveStart?: (nodeId: string) => void;
   /** Конец перемещения (id-aware, стабильный) */
   onNodeMoveEnd?: (nodeId: string) => void;
+  /** Отменяет локальный черновик без сохранения проекта. */
+  onNodeMoveCancel?: (nodeId: string) => void;
   /** Перемещение узла в другой лист (id-aware, стабильный) */
   onMoveNodeToSheet?: (nodeId: string, sheetId: string) => void;
   /** Установка флага перетаскивания (стабильный) */
@@ -111,6 +113,7 @@ function CanvasNodeItemComponent({
   onNodeMove,
   onNodeMoveStart,
   onNodeMoveEnd,
+  onNodeMoveCancel,
   onMoveNodeToSheet,
   setIsNodeBeingDragged,
   onSizeChange,
@@ -118,6 +121,8 @@ function CanvasNodeItemComponent({
   onHover,
   onButtonPortMount,
 }: CanvasNodeItemProps) {
+  /** Стабильная привязка узла не пересоздаёт нативные drag-слушатели на каждом кадре предпросмотра. */
+  const handleMove = useCallback((position: Node['position']) => onNodeMove(node.id, position), [node.id, onNodeMove]);
   return (
     <CanvasNode
       node={node}
@@ -129,9 +134,10 @@ function CanvasNodeItemComponent({
       onDelete={() => onNodeDelete(node.id)}
       onDuplicate={onNodeDuplicate ? (targetPosition) => onNodeDuplicate(node.id, targetPosition) : undefined}
       onDuplicateAtPosition={onNodeDuplicateAtPosition ? () => onNodeDuplicateAtPosition(node.id) : undefined}
-      onMove={(position) => onNodeMove(node.id, position)}
+      onMove={handleMove}
       onMoveStart={() => onNodeMoveStart?.(node.id)}
       onMoveEnd={() => onNodeMoveEnd?.(node.id)}
+      onMoveCancel={() => onNodeMoveCancel?.(node.id)}
       zoomRef={zoomRef}
       panRef={panRef}
       setIsNodeBeingDragged={setIsNodeBeingDragged}

@@ -12,6 +12,7 @@ import { isCanvasVersionsChangedMessage, type CanvasVersionsChangedMessage } fro
 import type { AppUser } from '@/types/telegram-user';
 import { buildLocalCanvasActor } from './canvas-sync/build-local-canvas-actor';
 import { acceptsCanvasOrder, type CanvasOrder } from '@shared/canvas-sync/revision-order';
+import { canvasSnapshotPayload, sameCanvasSnapshot, encodeCanvasSyncMessage, type CanvasSnapshot } from './canvas-sync/canvas-snapshot';
 
 /** Параметры хука синхронизации холста */
 export interface UseCanvasSyncOptions {
@@ -99,7 +100,9 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
   const dirtyRef = useRef(options.hasLocalChanges === true);
   const conflictRef = useRef(options.onRemoteConflict);
   /** Последнее известное содержимое, включая чистый или полученный снимок. */
-  const lastPayloadRef = useRef<{ projectId: number; payload: string }>();
+  const lastSnapshotRef = useRef<CanvasSnapshot>();
+  /** Новейшие данные читаются отложенной отправкой, промежуточные кадры не сериализуются. */
+  const latestDataRef = useRef(botDataWithSheets);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onRemoteUpdateRef = useRef(onRemoteUpdate);
   const onRemoteSyncRef = useRef(onRemoteSync);
@@ -122,6 +125,7 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
   localDraftProjectIdRef.current = localDraftProjectId;
   dirtyRef.current = options.hasLocalChanges === true;
   conflictRef.current = options.onRemoteConflict;
+  latestDataRef.current = botDataWithSheets;
   /** Локальное сохранение также повышает водораздел запоздавших серверных снимков. */
   if (projectId !== undefined && Number.isSafeInteger(options.savedRevision)
     && (lastOrderRef.current?.projectId !== projectId || (lastOrderRef.current.revision ?? -1) < options.savedRevision!)) {
@@ -163,8 +167,8 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
       }
       return;
     }
-    const payload = JSON.stringify(msg.data);
-    const unchanged = lastPayloadRef.current?.projectId === msg.projectId && lastPayloadRef.current.payload === payload;
+    const snapshot: CanvasSnapshot = { projectId: msg.projectId, data: msg.data };
+    const unchanged = sameCanvasSnapshot(lastSnapshotRef.current, snapshot);
     /** Повтор черновика не должен сдвигать порядок приёма других сообщений. */
     if (unchanged && msg.revision === undefined) return;
     lastOrderRef.current = { projectId: msg.projectId, timestamp: msg.timestamp,
@@ -175,7 +179,7 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
       return;
     }
 
-    lastPayloadRef.current = { projectId: msg.projectId, payload };
+    lastSnapshotRef.current = snapshot;
     onRemoteUpdateRef.current(msg.data);
     onRemoteSyncRef.current?.(msg);
   });
@@ -280,19 +284,23 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
     };
   }, [enabled, projectId]);
 
-  // Ref для throttle: время последней отправки
-  const lastSentAtRef = useRef(0);
+  /** Время отправки относится только к своему проекту и не задерживает открытие другого. */
+  const lastSentAtRef = useRef<{
+    /** Проект последнего отправленного снимка. */
+    projectId: number;
+    /** Время успешной отправки в миллисекундах. */
+    timestamp: number;
+  }>();
 
   useEffect(() => {
     if (!projectId || !botDataWithSheets) return;
 
-    const payload = JSON.stringify(botDataWithSheets);
     if (localDraftProjectId !== projectId) {
       /** Открытие и получение снимка задают базу, не создавая черновик. */
-      lastPayloadRef.current = { projectId, payload };
+      lastSnapshotRef.current = { projectId, data: botDataWithSheets };
       return;
     }
-    if (!enabled || (lastPayloadRef.current?.projectId === projectId && lastPayloadRef.current.payload === payload)) return;
+    if (!enabled || (lastSnapshotRef.current?.projectId === projectId && lastSnapshotRef.current.data === botDataWithSheets)) return;
 
     /**
      * Отправляет текущее состояние холста в BroadcastChannel и WebSocket.
@@ -300,36 +308,46 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
      */
     const send = () => {
       if (projectIdRef.current !== projectId || localDraftProjectIdRef.current !== projectId) return;
-
-      const actor = buildLocalCanvasActor(
-        localUserRef.current,
-        tabIdRef.current,
-        agentActorRef.current,
-      );
-
-      const message: CanvasSyncMessage = {
-        type: 'canvas-sync',
-        projectId,
-        tabId: tabIdRef.current,
-        actor,
-        userId: actor.userId,
-        timestamp: Date.now(),
-        data: botDataWithSheets,
-      };
-
+      const data = latestDataRef.current;
+      if (!data || (!bcRef.current && wsRef.current?.readyState !== WebSocket.OPEN)) return;
+      const snapshot: CanvasSnapshot = { projectId, data };
       try {
+        /** Сравнение отложено до отправки и не обходит каждый промежуточный снимок. */
+        if (sameCanvasSnapshot(lastSnapshotRef.current, snapshot)) {
+          lastSnapshotRef.current = snapshot;
+          return;
+        }
+        const payload = canvasSnapshotPayload(snapshot);
+
+        const actor = buildLocalCanvasActor(
+          localUserRef.current,
+          tabIdRef.current,
+          agentActorRef.current,
+        );
+
+        const message: CanvasSyncMessage = {
+          type: 'canvas-sync',
+          projectId,
+          tabId: tabIdRef.current,
+          actor,
+          userId: actor.userId,
+          timestamp: Date.now(),
+          data,
+        };
+
         bcRef.current?.postMessage(message);
         if (wsRef.current?.readyState === WebSocket.OPEN) {
-          wsRef.current.send(JSON.stringify(message));
+          wsRef.current.send(encodeCanvasSyncMessage(message, payload));
         }
-        lastPayloadRef.current = { projectId, payload };
-        lastSentAtRef.current = Date.now();
+        lastSnapshotRef.current = snapshot;
+        lastSentAtRef.current = { projectId, timestamp: Date.now() };
       } catch {
         // Игнорируем ошибки сериализации
       }
     };
 
-    const elapsed = Date.now() - lastSentAtRef.current;
+    const elapsed = lastSentAtRef.current?.projectId === projectId
+      ? Date.now() - lastSentAtRef.current.timestamp : Infinity;
 
     // Throttle: если прошло достаточно времени с последней отправки — шлём сразу
     if (elapsed >= debounceMs) {

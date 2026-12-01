@@ -2,7 +2,8 @@
  * @fileoverview Хук управления узлами редактора бота и миграциями при загрузке.
  */
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback } from 'react';
+import { useNodeHistory } from './use-node-history';
 import { Node, Button, BotData } from '@shared/schema';
 import { applyTemplateLayout } from '@/utils/hierarchical-layout';
 import { generateNewId } from './utils/extract-base-id';
@@ -19,23 +20,16 @@ import { needsMessageDefaults, stripMessageJunkFields } from '@/utils/sheets/nee
 import { stripLegacyMediaFromNodes } from './utils/strip-legacy-media-permission';
 
 /**
- * Интерфейс для состояния истории изменений
- */
-interface HistoryState {
-  /** Массив узлов в определенный момент времени */
-  nodes: Node[];
-}
-
-/**
  * Хук для управления редактором бота
  * 
  * Предоставляет полный набор функций для работы с узлами и соединениями бота,
  * включая создание, редактирование, удаление, копирование и управление историей изменений.
  * 
  * @param initialData - Начальные данные бота (узлы и соединения)
+ * @param historyScope - Область проекта и листа для изоляции отмены.
  * @returns Объект с состоянием и методами для управления редактором
  */
-export function useBotEditor(initialData?: BotData) {
+export function useBotEditor(initialData?: BotData, historyScope?: string) {
   /** Массив всех узлов в редакторе */
   const [nodes, setNodes] = useState<Node[]>(initialData?.nodes || []);
   /** ID выбранного в данный момент узла */
@@ -44,148 +38,14 @@ export function useBotEditor(initialData?: BotData) {
   /** Флаг, указывающий на то, что узел в данный момент перетаскивается */
   const [isNodeBeingDragged, setIsNodeBeingDragged] = useState(false);
 
-  /** История состояний для функций отмены/повтора */
-  const [history, setHistory] = useState<HistoryState[]>([]);
-  /** Текущий индекс в истории состояний */
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  /** Флаг для предотвращения сохранения в историю при операциях undo/redo */
-  const isRedoUndoActionRef = useRef(false);
-  /** Ref для синхронного доступа к historyIndex без stale closure */
-  const historyIndexRef = useRef(historyIndex);
-  // Держим ref актуальным
-  historyIndexRef.current = historyIndex;
-
-  /** Ref для синхронного доступа к nodes без stale closure */
-  const nodesRef = useRef(nodes);
-  nodesRef.current = nodes;
-
-  /** Объект выбранного узла или null, если ничего не выбрано */
-  const selectedNode = nodes.find(node => node.id === selectedNodeId) || null;
-
-  /**
-   * Сохраняет текущее состояние узлов в историю
-   * Используется для реализации функций отмены и повтора действий
-   */
-  const saveToHistory = useCallback(() => {
-    if (isRedoUndoActionRef.current) {
-      return;
-    }
-
-    // Читаем через ref чтобы получить актуальные nodes, а не stale closure
-    const currentState: HistoryState = {
-      nodes: JSON.parse(JSON.stringify(nodesRef.current))
-    };
-
-    const currentIndex = historyIndexRef.current;
-
-    setHistory(prev => {
-      const newHistory = prev.slice(0, currentIndex + 1);
-      newHistory.push(currentState);
-      return newHistory.slice(-50);
-    });
-
-    const newIndex = currentIndex + 1;
-    historyIndexRef.current = newIndex;
-    setHistoryIndex(newIndex);
-  }, []);
-
-  /**
-   * Отменяет последнее действие, возвращая состояние к предыдущему в истории
-   */
-  const undo = useCallback(() => {
-    const currentIndex = historyIndexRef.current;
-    if (currentIndex > 0) {
-      const prevIndex = currentIndex - 1;
-      const prevState = history[prevIndex];
-      if (!prevState) return;
-
-      isRedoUndoActionRef.current = true;
-      historyIndexRef.current = prevIndex;
-      setHistoryIndex(prevIndex);
-      setSelectedNodeId(null);
-      setNodes(prevState.nodes);
-      
-      setTimeout(() => {
-        isRedoUndoActionRef.current = false;
-      }, 100);
-    }
-  }, [history]);
-
-  /**
-   * Откатывает состояние на N шагов назад в истории
-   * Используется для сброса всех несохранённых изменений
-   * @param steps - Количество шагов для отката (по умолчанию 1)
-   */
-  const undoSteps = useCallback((steps: number) => {
-    const currentIndex = historyIndexRef.current;
-    const targetIndex = Math.max(0, currentIndex - steps);
-    const targetState = history[targetIndex];
-    if (!targetState) return;
-
-    isRedoUndoActionRef.current = true;
-    historyIndexRef.current = targetIndex;
-    setHistoryIndex(targetIndex);
+  /** Устанавливает снимок истории без переноса выделения между состояниями. */
+  const restoreHistoryNodes = useCallback((restored: Node[]) => {
     setSelectedNodeId(null);
-    setNodes(targetState.nodes);
-
-    setTimeout(() => {
-      isRedoUndoActionRef.current = false;
-    }, 100);
-  }, [history]);
-
-  /**
-   * Повторяет отмененное действие, переходя к следующему состоянию в истории
-   */
-  const redo = useCallback(() => {
-    const currentIndex = historyIndexRef.current;
-    if (currentIndex < history.length - 1) {
-      const nextIndex = currentIndex + 1;
-      const nextState = history[nextIndex];
-      if (!nextState) return;
-
-      isRedoUndoActionRef.current = true;
-      historyIndexRef.current = nextIndex;
-      setHistoryIndex(nextIndex);
-      setSelectedNodeId(null);
-      setNodes(nextState.nodes);
-      
-      setTimeout(() => {
-        isRedoUndoActionRef.current = false;
-      }, 100);
-    }
-  }, [history]);
-
-  /** Проверяет, доступна ли операция отмены */
-  const canUndo = historyIndex > 0;
-  /** Проверяет, доступна ли операция повтора */
-  const canRedo = historyIndex < history.length - 1;
-
-  /**
-   * Инициализирует историю при первой загрузке данных
-   */
-  useEffect(() => {
-    if (history.length === 0 && nodes.length > 0) {
-      const initialState: HistoryState = {
-        nodes: JSON.parse(JSON.stringify(nodes))
-      };
-      setHistory([initialState]);
-      historyIndexRef.current = 0;
-      setHistoryIndex(0);
-    }
-  }, [nodes, history.length]);
-
-  /**
-   * Автоматически сохраняет состояние в историю при изменении узлов
-   * Использует дебаунс для предотвращения частых сохранений
-   * ОТКЛЮЧЕНО: сохранения теперь вызываются вручную для критичных изменений
-   */
-  useEffect(() => {
-    // Автосохранение отключено для предотвращения дублирования
-    // saveToHistory вызывается вручную в editor.tsx для важных изменений
-    return () => {};
+    setNodes(restored);
   }, []);
-
-
+  const { saveToHistory, cancelHistorySnapshot, undo, redo, undoSteps, canUndo, canRedo } = useNodeHistory(nodes, restoreHistoryNodes, historyScope);
+  /** Объект выбранного узла или null, если ничего не выбрано. */
+  const selectedNode = nodes.find(node => node.id === selectedNodeId) || null;
   /**
    * Добавляет новый узел в редактор
    * @param node - Узел для добавления
@@ -634,6 +494,7 @@ export function useBotEditor(initialData?: BotData) {
     isNodeBeingDragged,
     setIsNodeBeingDragged,
     saveToHistory,
+    cancelHistorySnapshot,
     undoSteps,
   };
 }

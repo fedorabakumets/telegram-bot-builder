@@ -16,6 +16,7 @@ import { PortType } from '../canvas-node/port-colors';
 import { DraftConnection } from './use-connection-drag';
 import { useState, useCallback, useMemo } from 'react';
 import { collectConnections } from '../canvas-node/connections-layer';
+import { useNodeDragPreview } from './use-node-drag-preview';
 
 /**
  * Свойства компонента содержимого холста
@@ -57,6 +58,10 @@ interface CanvasContentProps {
   onNodeDuplicateAtPosition?: (nodeId: string) => void;
   /** Колбэк при перемещении узла */
   onNodeMove: (nodeId: string, position: { x: number; y: number }) => void;
+  /** Фиксация группы после локального предпросмотра перемещения. */
+  onNodesUpdate?: (nodes: Node[]) => void;
+  /** Отмена перемещения без изменения данных проекта. */
+  onNodeMoveCancel?: (nodeId: string) => void;
   /** Колбэк в начале перемещения узла */
   onNodeMoveStart?: (nodeId: string) => void;
   /** Колбэк в конце перемещения узла */
@@ -116,6 +121,8 @@ export function CanvasContent({
   onNodeDuplicate,
   onNodeDuplicateAtPosition,
   onNodeMove,
+  onNodesUpdate,
+  onNodeMoveCancel,
   onNodeMoveStart,
   onNodeMoveEnd,
   setIsNodeBeingDragged,
@@ -134,6 +141,10 @@ export function CanvasContent({
   onSheetNavigate,
   onPortalNavigate,
 }: CanvasContentProps) {
+  /** Промежуточные координаты остаются внутри холста до завершения жеста. */
+  const drag = useNodeDragPreview({ scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`,
+    nodes, selectedNodeIds, onNodeMove, onNodesUpdate,
+    onNodeMoveStart, onNodeMoveEnd, onNodeMoveCancel });
   /**
    * Получение всех узлов со всех листов для отображения связей.
    * Мемоизируем, чтобы ссылка на массив не менялась на каждый кадр зума —
@@ -243,13 +254,13 @@ export function CanvasContent({
       }}
     >
       {/* SVG-слой соединений — рисуется под нодами */}
-      <ConnectionsLayer nodes={nodes} nodeSizes={nodeSizes} onConnectionDelete={onConnectionDelete} buttonPortYOffsets={buttonPortYOffsets} draggingNodeId={draftConnection ? null : (draggingNodeId ?? hoveredNodeId ?? highlightNodeId)} onConnectionHover={draftConnection ? undefined : handleConnectionHover} />
+      <ConnectionsLayer nodes={drag.previewNodes} nodeSizes={nodeSizes} onConnectionDelete={onConnectionDelete} buttonPortYOffsets={buttonPortYOffsets} draggingNodeId={draftConnection ? null : (draggingNodeId ?? hoveredNodeId ?? highlightNodeId)} onConnectionHover={draftConnection ? undefined : handleConnectionHover} />
 
       {/* SVG-слой порталов к другим листам */}
       {showPortals && crossSheetPortals.length > 0 && onSheetNavigate && (
         <SheetPortalsLayer
           portals={crossSheetPortals}
-          nodes={nodes}
+          nodes={drag.previewNodes}
           nodeSizes={nodeSizes}
           onNavigate={onSheetNavigate}
           onNavigateNode={onPortalNavigate}
@@ -260,7 +271,7 @@ export function CanvasContent({
       {showPortals && incomingPortals.length > 0 && onSheetNavigate && (
         <IncomingSheetPortalsLayer
           portals={incomingPortals}
-          nodes={nodes}
+          nodes={drag.previewNodes}
           nodeSizes={nodeSizes}
           onNavigate={onSheetNavigate}
           onNavigateNode={onPortalNavigate}
@@ -271,7 +282,7 @@ export function CanvasContent({
       <DraftConnectionLayer draftConnection={draftConnection ?? null} />
 
       {/* Узлы */}
-      {nodes.map((node) => (
+      {drag.previewNodes.map((node) => (
         <CanvasNodeItem
           key={node.id}
           node={node}
@@ -287,9 +298,10 @@ export function CanvasContent({
           onNodeDelete={onNodeDelete}
           onNodeDuplicate={onNodeDuplicate}
           onNodeDuplicateAtPosition={onNodeDuplicateAtPosition}
-          onNodeMove={onNodeMove}
-          onNodeMoveStart={onNodeMoveStart}
-          onNodeMoveEnd={onNodeMoveEnd}
+          onNodeMove={drag.move}
+          onNodeMoveCancel={drag.cancel}
+          onNodeMoveStart={drag.start}
+          onNodeMoveEnd={drag.end}
           onMoveNodeToSheet={onMoveNodeToSheet}
           setIsNodeBeingDragged={setIsNodeBeingDragged}
           onSizeChange={onSizeChange}

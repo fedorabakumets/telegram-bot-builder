@@ -5,8 +5,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { WorkspaceActionButton } from '@/components/ui/workspace-action-button';
-import { BotData, BotProject } from '@shared/schema';
-import { useQuery } from '@tanstack/react-query';
+import { BotData } from '@shared/schema';
 import { useState, useRef, useEffect } from 'react';
 import { useUpdateProjectName } from '@/components/editor/bot/project/use-update-project-name';
 import { BotValidation } from '../types/bot-validation';
@@ -127,12 +126,6 @@ export function CodePanel({
   const handleCollapseChange = (collapsed: boolean) => {
     onCollapseChange ? onCollapseChange(collapsed) : setLocalAreAllCollapsed(collapsed);
   };
-
-  const { data: _project } = useQuery<BotProject>({
-    queryKey: [`/api/projects/${projectIds?.[0]}`],
-    enabled: !!projectIds?.[0],
-    staleTime: 1000 * 60 * 5,
-  });
 
   /**
    * Начинает inline-редактирование имени проекта
