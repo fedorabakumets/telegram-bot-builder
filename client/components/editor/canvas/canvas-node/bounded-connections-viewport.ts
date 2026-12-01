@@ -1,7 +1,8 @@
 /** @fileoverview Синхронизация ограниченных SVG-слоёв с камерой без перерендера графа и чтения getBBox. */
-import { boundsIntersectViewport, type ConnectionBounds } from './connection-viewport-geometry';
+import type { ConnectionBounds } from './connection-viewport-geometry';
 import { setCanvasViewportInteraction } from '../canvas/canvas-viewport-interaction';
 import { clipConnectionEdge } from './clip-connection-edge';
+import { connectionAnimationViewport, connectionCameraViewport } from './connection-animation-viewport';
 
 /** Размер окна, уже измеренный общим наблюдателем холста. */
 export interface ConnectionViewportSize {
@@ -17,6 +18,14 @@ interface CachedBounds {
 }
 /** Кэш не удерживает удалённые связи и закрытые холсты. */
 const boundsCache = new WeakMap<SVGElement, CachedBounds>();
+/** Охват незавершённой анимации нужен при повторной фокусировке до окончания предыдущего перехода. */
+const animationSweeps = new WeakMap<HTMLElement, {
+  /** Сохранённый охват всех ещё актуальных промежуточных окон. */ viewport: ConnectionBounds;
+  /** Конечная трансформация, повторная запись которой не продлевает переход. */ target: string;
+  /** Время завершения CSS-перехода. */ until: number;
+}>();
+/** Только принудительные отключения принадлежат SVG; внешние настройки перехода сохраняются. */
+const forcedTransitions = new WeakMap<HTMLElement, string>();
 
 /** Не инвалидирует SVG-раскладку повторной записью неизменившегося размера или viewBox.
  * @param element - Обновляемый элемент SVG.
@@ -52,12 +61,32 @@ export function syncBoundedConnectionSvgs(root: HTMLElement, pan: { x: number; y
   const height = size?.height ?? root.clientHeight;
   if (width <= 0 || height <= 0 || zoom <= 0) return;
   const content = root.querySelector<HTMLElement>('[data-canvas-content]');
+  const animationClass = !!content?.classList.contains('transition-transform');
+  if (content && !animationClass && forcedTransitions.has(root)) {
+    content.style.transition = forcedTransitions.get(root)!; forcedTransitions.delete(root);
+  }
   /** Отдельный слой линий остаётся под карточками, а черновик соединения — над ними. */
   if (content && content.style.zIndex !== '10') content.style.zIndex = '10';
-  /** На больших графах мгновенная программная камера не возвращает длинный пунктир ради CSS-перехода. */
-  if (content?.classList.contains('transition-transform')
-    && root.querySelectorAll('[data-canvas-edge-path]').length >= 80) content.style.transition = 'none';
-  const animate = content?.style.transition !== 'none' && content?.classList.contains('transition-transform');
+  const sizeValue = { width, height };
+  const target = `translate(${pan.x}px, ${pan.y}px) scale(${zoom / 100})`;
+  const previous = animationSweeps.get(root);
+  const now = Date.now();
+  const oldWorld = root.querySelector<SVGGElement>('[data-canvas-edge-world]');
+  const requested = animationClass && (content?.style.transition !== 'none' || forcedTransitions.has(root));
+  const animation = connectionAnimationViewport(oldWorld?.style.transform ?? '', pan, zoom, sizeValue,
+    previous && previous.until > now ? previous.viewport : undefined);
+  /** Большой граф, слишком далёкий переход или неизвестная старая камера переключаются синхронно. */
+  const animate = requested && animation.animate && root.querySelectorAll('[data-canvas-edge-path]').length < 80;
+  if (requested && !animate && content) {
+    if (!forcedTransitions.has(root)) forcedTransitions.set(root, content.style.transition);
+    content.style.transition = 'none';
+  } else if (animate && content && forcedTransitions.has(root)) {
+    content.style.transition = forcedTransitions.get(root)!; forcedTransitions.delete(root);
+  }
+  const viewport = animate ? animation.viewport : connectionCameraViewport(pan, zoom, sizeValue);
+  if (animate) animationSweeps.set(root, { viewport, target,
+    until: previous?.target === target && previous.until > now ? previous.until : now + 200 });
+  else animationSweeps.delete(root);
   const transition = animate ? 'transform 200ms cubic-bezier(0, 0, 0.2, 1)' : 'none';
   root.querySelectorAll<SVGSVGElement>('[data-canvas-bounded-svg]').forEach(svg => {
     setAttribute(svg, 'width', String(width)); setAttribute(svg, 'height', String(height));
@@ -67,17 +96,15 @@ export function syncBoundedConnectionSvgs(root: HTMLElement, pan: { x: number; y
     const world = svg.querySelector<SVGGElement>('[data-canvas-edge-world]');
     if (!world) return;
     world.style.transition = transition;
-    world.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom / 100})`;
+    world.style.transform = target;
     world.style.transformOrigin = '0 0';
     /** Фильтр длинной активной линии тоже ограничен окном, а не её мировым bbox в десятки тысяч единиц. */
     const scale = zoom / 100;
-    const viewport = { minX: (-pan.x - 64) / scale, minY: (-pan.y - 64) / scale,
-      maxX: (width - pan.x + 64) / scale, maxY: (height - pan.y + 64) / scale };
     world.querySelectorAll<SVGFilterElement>('[data-canvas-edge-filter]').forEach(filter => {
-      setAttribute(filter, 'x', String((-pan.x - 32) / scale));
-      setAttribute(filter, 'y', String((-pan.y - 32) / scale));
-      setAttribute(filter, 'width', String((width + 64) / scale));
-      setAttribute(filter, 'height', String((height + 64) / scale));
+      setAttribute(filter, 'x', String(animate ? viewport.minX : (-pan.x - 32) / scale));
+      setAttribute(filter, 'y', String(animate ? viewport.minY : (-pan.y - 32) / scale));
+      setAttribute(filter, 'width', String(animate ? viewport.maxX - viewport.minX : (width + 64) / scale));
+      setAttribute(filter, 'height', String(animate ? viewport.maxY - viewport.minY : (height + 64) / scale));
     });
     world.querySelectorAll<SVGElement>('[data-canvas-edge-bounds]').forEach(edge => {
       const raw = edge.getAttribute('data-canvas-edge-bounds');
@@ -89,7 +116,9 @@ export function syncBoundedConnectionSvgs(root: HTMLElement, pan: { x: number; y
         cached = { raw, bounds, hidden: edge.style.display === 'none' };
         boundsCache.set(edge, cached);
       }
-      const outside = !boundsIntersectViewport(cached.bounds, pan, zoom, width, height);
+      const bounds = cached.bounds;
+      const outside = bounds && (bounds.maxX < viewport.minX || bounds.minX > viewport.maxX
+        || bounds.maxY < viewport.minY || bounds.minY > viewport.maxY);
       /** Растеризатор получает только реальные видимые подучастки, а не десятки тысяч невидимых штрихов. */
       const hidden = outside || clipConnectionEdge(edge, viewport);
       if (hidden === cached.hidden) return;

@@ -17,6 +17,7 @@ import { useCanvasViewport } from './use-canvas-viewport';
 import { useCanvasFullscreen } from '@/components/editor/bot/canvas/use-canvas-fullscreen';
 import { editorGridStep, paintEditorViewport } from './paint-editor-viewport';
 import { cullCanvasNodes } from './cull-canvas-nodes';
+import { useCommittedConnectionsCamera } from './use-committed-connections-camera';
 import { useEditorCullSync } from './use-editor-cull-sync';
 import { CANVAS_OVERVIEW_BOOTSTRAP_NODES, createCanvasOverviewStore } from './canvas-overview-store';
 import { createCanvasSpatialStore } from './canvas-spatial-store';
@@ -460,6 +461,8 @@ export function Canvas({
     spatialStore.commitCamera(viewPan, viewZoom, viewport.width, viewport.height);
     overviewStore.commitZoom(viewZoom);
   }, [overviewStore, spatialStore, viewZoom, viewPan, viewportLiveRef]);
+  /** Программная камера не зависит от того, изменились ли props мемоизированного SVG. */
+  useCommittedConnectionsCamera({ canvasRef, pan: viewPan, zoom: viewZoom, viewportSizeRef, viewportLiveRef, animateTransform });
 
   /** Изменение размеров рабочей области обновляет пространственный канал без перерендера всего графа. */
   useLayoutEffect(() => {
