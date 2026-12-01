@@ -57,7 +57,8 @@ export function BotLayout({ projectId, projectName, allProjects, onProjectChange
   const { terminals } = useActiveTerminals();
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const { viewMode } = useBotViewMode();
-  const hasTerminals = terminals.length > 0;
+  /** Индикатор относится только к выбранному проекту, сохраняя чужие вкладки в памяти. */
+  const hasTerminals = terminals.some(terminal => terminal.projectId === projectId);
   const isCanvas = viewMode === 'canvas';
 
   if (isDesktop) {
@@ -83,7 +84,7 @@ export function BotLayout({ projectId, projectName, allProjects, onProjectChange
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={50} minSize={25}>
             <Suspense fallback={<TerminalPanelFallback />}>
-              <TerminalPanel />
+              <TerminalPanel currentProjectId={projectId} allProjects={allProjects} onProjectChange={onProjectChange} />
             </Suspense>
           </ResizablePanel>
         </ResizablePanelGroup>
@@ -137,7 +138,7 @@ export function BotLayout({ projectId, projectName, allProjects, onProjectChange
         ) : (
           <div className="h-full">
             <Suspense fallback={<TerminalPanelFallback />}>
-              <TerminalPanel />
+              <TerminalPanel currentProjectId={projectId} allProjects={allProjects} onProjectChange={onProjectChange} />
             </Suspense>
           </div>
         )}
