@@ -6,6 +6,7 @@
  */
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCanvasSheetsPosition } from '../use-canvas-sheets-position';
 import { canvasToolbarTitles, useCanvasToolbarPreferences, type CanvasToolbarKey } from './canvas-toolbar-preferences';
 import { CanvasToolbarMore, CanvasToolbarMoreRow } from './canvas-toolbar-more';
 import { ZoomControls } from './zoom-controls';
@@ -193,6 +194,7 @@ export function CanvasToolbar({
 }: CanvasToolbarProps) {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const sheetsPosition = useCanvasSheetsPosition();
 
   /** Следит за шириной холста при изменении размеров соседних панелей. */
   useLayoutEffect(() => {
@@ -200,12 +202,15 @@ export function CanvasToolbar({
     if (!toolbar) return;
     const group = toolbar.closest('#combo-center-panel')?.parentElement;
     const canvas = toolbar.closest('main');
-    /** Привязывает плавающий поиск к нижнему краю панели инструментов холста. */
+    /** Привязывает поиск к границам холста, учитывая боковую панель листов. */
     const measure = () => {
       setWidth(toolbar.clientWidth);
       if (group) {
-        const bottom = toolbar.getBoundingClientRect().bottom - group.getBoundingClientRect().top;
-        group.style.setProperty('--canvas-toolbar-bottom', `${bottom}px`);
+        const toolbarRect = toolbar.getBoundingClientRect();
+        const groupRect = group.getBoundingClientRect();
+        group.style.setProperty('--canvas-toolbar-bottom', `${toolbarRect.bottom - groupRect.top}px`);
+        group.style.setProperty('--canvas-toolbar-left', `${Math.max(0, toolbarRect.left - groupRect.left)}px`);
+        group.style.setProperty('--canvas-toolbar-width', `${toolbarRect.width}px`);
       }
     };
     measure();
@@ -215,8 +220,10 @@ export function CanvasToolbar({
     return () => {
       observer.disconnect();
       group?.style.removeProperty('--canvas-toolbar-bottom');
+      group?.style.removeProperty('--canvas-toolbar-left');
+      group?.style.removeProperty('--canvas-toolbar-width');
     };
-  }, []);
+  }, [sheetsPosition]);
 
   const roomy = width >= 520;
   const gap = roomy ? 8 : 4;

@@ -1956,8 +1956,9 @@
 #combo-left-panel [data-compact-palette] {
   position: absolute;
   z-index: 60;
-  inset: calc(var(--canvas-toolbar-bottom, 3rem) + .5rem) auto auto .75rem;
-  width: min(21rem, 48cqw);
+  /** Отступ отсчитывается от холста после списка листов, а не от всей рабочей области. */
+  inset: calc(var(--canvas-toolbar-bottom, 3rem) + .5rem) auto auto calc(var(--canvas-toolbar-left, 0px) + .75rem);
+  width: min(21rem, 48cqw, calc(var(--canvas-toolbar-width, 100cqw) - 1.5rem));
   height: auto;
   max-height: calc(100% - var(--canvas-toolbar-bottom, 3rem) - 1rem);
   border: 1px solid var(--border);
