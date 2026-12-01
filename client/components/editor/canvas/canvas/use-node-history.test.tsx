@@ -10,7 +10,7 @@ import { useNodeHistory } from './use-node-history';
  * @param x - Позиция узла.
  * @returns Минимальный узел.
  */
-function node(x: number): Node { return { id: 'one', type: 'delay', position: { x, y: 1.75 }, data: { buttons: [] } } as Node; }
+function node(x: number): Node { return { id: 'one', type: 'delay', position: { x, y: 1.75 }, data: { buttons: [] } } as unknown as Node; }
 /**
  * Соединяет историю с настоящим состоянием React.
  * @param scope - Проект и лист.

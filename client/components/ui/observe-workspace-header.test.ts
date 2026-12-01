@@ -27,7 +27,7 @@ function fixture() {
   });
   /** Доставляет размер, который браузер вычислил после изменения раскладки. */
   const resize = (width: number, height: number) => notify([
-    { target: header, contentRect: { width, height } } as ResizeObserverEntry,
+    { target: header, contentRect: { width, height } } as unknown as ResizeObserverEntry,
   ], {} as ResizeObserver);
   /** Исполняет только запланированные на текущий кадр пересчёты. */
   const flush = () => { const tasks = [...callbacks.values()]; callbacks.clear(); tasks.forEach(task => task(0)); };

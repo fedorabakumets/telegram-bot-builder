@@ -74,7 +74,7 @@ export function useNodeHistory(nodes: Node[], restore: (nodes: Node[]) => void, 
     const count = Number.isFinite(steps) ? Math.min(50, Math.max(0, Math.floor(steps))) : 0;
     for (let step = 0; step < count; step++) {
       /** Начало команды без фактического изменения не является отдельной отменой. */
-      while (source.at(-1)?.source === current) source.pop();
+      while (source[source.length - 1]?.source === current) source.pop();
       const previous = source.pop();
       if (!previous) break;
       target.push(snapshot(current));

@@ -13,7 +13,7 @@ function initialData(): BotData {
   return { nodes: [
     { id: 'first', type: 'delay', position: { x: 20, y: 40 }, data: { buttons: [] } },
     { id: 'second', type: 'delay', position: { x: 80, y: 100 }, data: { buttons: [] } },
-  ] } as BotData;
+  ] } as unknown as BotData;
 }
 afterEach(() => { vi.useRealTimers(); });
 
