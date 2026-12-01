@@ -5,6 +5,16 @@ import { apiRequest, getQueryFn, queryClient } from './queryClient';
 
 afterEach(() => { vi.restoreAllMocks(); queryClient.clear(); });
 
+/**
+ * Создаёт полный контекст React Query без приведения неполной заглушки к рабочему типу.
+ * @param queryKey - Ключ проверяемого запроса.
+ * @param signal - Сигнал отмены чтения.
+ * @returns Контекст запроса с обязательными клиентом и метаданными.
+ */
+function queryContext(queryKey: string[], signal = new AbortController().signal): QueryFunctionContext {
+  return { queryKey, signal, client: queryClient, meta: undefined };
+}
+
 describe('общий транспорт API', () => {
   it('передаёт сигнал пользовательской queryFn через четвёртый аргумент apiRequest', async () => {
     const controller = new AbortController();
@@ -18,12 +28,12 @@ describe('общий транспорт API', () => {
     const controller = new AbortController();
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ ok: true }));
     const fn = getQueryFn({ on401: 'throw' });
-    await fn({ queryKey: ['/api/projects'], signal: controller.signal } as QueryFunctionContext);
+    await fn(queryContext(['/api/projects'], controller.signal));
     expect(fetch).toHaveBeenCalledWith('/api/projects', { credentials: 'include', signal: controller.signal });
   });
   it('сохраняет режим returnNull для неавторизованной сессии', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('', { status: 401 }));
-    await expect(getQueryFn({ on401: 'returnNull' })({ queryKey: ['/api/auth/me'] } as QueryFunctionContext))
+    await expect(getQueryFn({ on401: 'returnNull' })(queryContext(['/api/auth/me'])))
       .resolves.toBeNull();
   });
   it('сохраняет HTTP-метаданные явного запроса и не включает повторы мутаций', async () => {
