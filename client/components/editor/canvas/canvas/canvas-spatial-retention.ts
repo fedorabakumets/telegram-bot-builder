@@ -2,8 +2,8 @@
 import { canvasViewportDetailIds } from './canvas-spatial-bounds';
 import type { CanvasSpatialCamera, CanvasSpatialNode, CanvasSpatialSize } from './canvas-spatial-types';
 
-/** Мягкий общий предел подробных карточек; обязательные видимые узлы не ограничиваются. */
-export const CANVAS_WARM_DETAIL_LIMIT = 32;
+/** Конечный бюджет вмещает измеренный маршрут из 54 сообщений и клавиатур; видимые узлы не ограничиваются. */
+export const CANVAS_WARM_DETAIL_LIMIT = 64;
 
 /**
  * Сохраняет ближайшие ранее открытые карточки в общем бюджете даже после дальнего ухода камеры.

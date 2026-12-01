@@ -23,17 +23,17 @@ it('не открывает удалённые карточки впервые �
 
 it('ограничивает только дополнительные карточки и предпочитает ближайшие', () => {
   const visible = Array.from({ length: 12 }, (_, i) => ({ id: `visible-${i}`, position: { x: 10, y: 10 } }));
-  const extras = Array.from({ length: 50 }, (_, i) => ({ id: `warm-${i}`, position: { x: 100, y: 9000 + i * 10 } }));
+  const extras = Array.from({ length: 80 }, (_, i) => ({ id: `warm-${i}`, position: { x: 100, y: 9000 + i * 10 } }));
   const nodes = [...visible, ...extras];
   const sizes = new Map(nodes.map(node => [node.id, { width: 100, height: 100 }]));
   const result = canvasRetainedDetailIds(nodes, sizes, camera, new Set(nodes.map(node => node.id)));
-  expect(result.size).toBe(32);
+  expect(result.size).toBe(64);
   expect(visible.every(node => result.has(node.id))).toBe(true);
   expect(result.has('warm-0')).toBe(true);
-  expect(result.has('warm-19')).toBe(true);
-  expect(result.has('warm-20')).toBe(false);
-  const mandatory = Array.from({ length: 40 }, (_, i) => ({ id: `all-${i}`, position: { x: 10, y: 10 } }));
-  expect(canvasRetainedDetailIds(mandatory, new Map(), camera, new Set()).size).toBe(40);
+  expect(result.has('warm-51')).toBe(true);
+  expect(result.has('warm-52')).toBe(false);
+  const mandatory = Array.from({ length: 80 }, (_, i) => ({ id: `all-${i}`, position: { x: 10, y: 10 } }));
+  expect(canvasRetainedDetailIds(mandatory, new Map(), camera, new Set()).size).toBe(80);
 });
 
 it('сразу удаляет исчезнувшие идентификаторы и не меняет исходную геометрию', () => {
