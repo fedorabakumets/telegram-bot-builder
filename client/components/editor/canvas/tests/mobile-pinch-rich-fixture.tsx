@@ -8,6 +8,7 @@ import { useCanvasViewport } from '../canvas/use-canvas-viewport';
 import { createCanvasOverviewStore } from '../canvas/canvas-overview-store';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
 import { paintEditorViewport } from '../canvas/paint-editor-viewport';
+import { cullCanvasNodes } from '../canvas/cull-canvas-nodes';
 import { overviewTestNode } from './node-overview-fixture';
 import { finishMobileFrames } from './mobile-viewport-fixture';
 
@@ -23,6 +24,8 @@ export function mobilePinchRichFixture(options: Partial<Pick<ComponentProps<type
   const sizes = new Map(nodes.map(node => [node.id, { width: 360, height: 480 }]));
   const spatialStore = createCanvasSpatialStore({ width: 390, height: 844 });
   const overviewStore = createCanvasOverviewStore();
+  const keepIds = new Set([options.selectedNodeId, options.draftConnection?.fromNodeId].filter((id): id is string => !!id));
+  const signature = nodes.map(node => node.id).join('|');
   let camera!: ReturnType<typeof useCanvasViewport>;
   /** Связывает реальные хуки ровно так же, как корневой холст, включая завершённый снимок каналов. */
   function Scene() {
@@ -31,7 +34,10 @@ export function mobilePinchRichFixture(options: Partial<Pick<ComponentProps<type
       /** Фон камеры исключает реальные узлы, порты и управляющие элементы. */
       isEmptyTarget: target => !target.closest('[data-canvas-node],[data-canvas-controls],[data-port-type]'),
       paintFrame: (pan, zoom, promote) => {
-      if (root.current) paintEditorViewport(root.current, pan, zoom, promote, { width: 390, height: 844 });
+      if (root.current) {
+        paintEditorViewport(root.current, pan, zoom, promote, { width: 390, height: 844 });
+        cullCanvasNodes(root.current, pan, zoom, sizes, keepIds, signature, { width: 390, height: 844 });
+      }
       spatialStore.publishFrame(pan, zoom, 390, 844); overviewStore.publishFrame(zoom);
     } });
     useLayoutEffect(() => {

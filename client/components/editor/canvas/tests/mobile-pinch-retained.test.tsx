@@ -22,36 +22,36 @@ it('rich-цель остаётся подключённой при панора�
   touch(target, 'touchstart', contacts(target, 0));
   touch(target, 'touchmove', contacts(target, -5000)); paintMobileFrame();
   expect(target.isConnected).toBe(true);
-  expect(card).toHaveAttribute('data-node-overview', 'true');
-  expect(card.querySelector<HTMLElement>('[data-canvas-rich-details]')!.style.display).toBe('none');
+  expect(card.closest('[data-canvas-node-wrap]')).toHaveAttribute('data-canvas-culled');
+  expect(card).not.toHaveAttribute('data-node-overview', 'true');
+  expect(card.querySelector<HTMLElement>('[data-canvas-rich-details]')!.style.display).toBe('contents');
   const away = view.camera().panRef.current.x;
   touch(target, 'touchmove', contacts(target, 0)); paintMobileFrame();
   expect(view.camera().panRef.current.x - away).toBeCloseTo(5000);
   expect(target.isConnected).toBe(true);
   expect(card).not.toHaveAttribute('data-node-overview', 'true');
+  expect(card.closest('[data-canvas-node-wrap]')).not.toHaveAttribute('data-canvas-culled');
   expect(card.querySelector('img')).toBe(image);
   touch(target, 'touchend', [], contacts(target, 0)); finishMobileFrames();
   expect(view.camera().viewportLiveRef.current).toBe(false);
   expect(JSON.stringify(view.nodes)).toBe(view.original); expect(view.edit).not.toHaveBeenCalled();
 });
 
-it('glyph-цель остаётся подключённой при входе карточки в видимую область и повторном уходе', () => {
-  const view = mobilePinchRichFixture();
-  touch(view.root, 'touchstart', contacts(view.root, 0));
-  touch(view.root, 'touchmove', contacts(view.root, -5000)); paintMobileFrame();
-  touch(view.root, 'touchend', [], contacts(view.root, -5000)); finishMobileFrames();
-  const card = view.card('overview-message');
-  expect(card).toHaveAttribute('data-node-overview', 'true');
-  const target = card.querySelector<HTMLElement>('[data-canvas-overview-preview] div')!;
+it('отменяет захваченный на видимом rich-элементе жест после куллинга и принимает следующий pan', () => {
+  const view = mobilePinchRichFixture(), card = view.card('overview-message');
+  const target = card.querySelector<HTMLElement>('[data-canvas-rich-details] [data-block-label]')!;
   touch(target, 'touchstart', contacts(target, 0));
-  for (const shift of [5000, 0, 5000]) {
-    expect(target.isConnected).toBe(true);
-    touch(target, 'touchmove', contacts(target, shift)); paintMobileFrame();
-    expect(target.isConnected).toBe(true);
-    expect(view.camera().zoomRef.current).toBe(33);
-  }
-  touch(target, 'touchcancel', [], contacts(target, 5000));
+  touch(target, 'touchmove', contacts(target, -5000)); paintMobileFrame();
+  expect(card.closest('[data-canvas-node-wrap]')).toHaveAttribute('data-canvas-culled');
+  expect(target.isConnected).toBe(true);
+  touch(target, 'touchcancel', [], contacts(target, -5000));
   expect(view.camera().viewportLiveRef.current).toBe(false);
+  const before = { ...view.camera().panRef.current };
+  touch(view.root, 'touchstart', contacts(view.root, 0));
+  touch(view.root, 'touchmove', contacts(view.root, 30));
+  touch(view.root, 'touchend', [], contacts(view.root, 30)); finishMobileFrames();
+  expect(view.camera().panRef.current).toEqual({ x: before.x + 30, y: before.y });
+  expect(view.camera().zoomRef.current).toBe(33);
   expect(view.edit).not.toHaveBeenCalled();
 });
 

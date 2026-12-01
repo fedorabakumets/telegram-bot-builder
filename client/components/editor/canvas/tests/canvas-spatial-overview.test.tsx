@@ -44,13 +44,13 @@ it('монтирует подробности при входе в экран и
   expect(view.card('far')).toBe(far);
   expect(far).not.toHaveAttribute('data-node-overview', 'true');
   expect(far.querySelector('img[src="/uploads/28/far.jpg"]')).not.toBeNull();
-  expect(view.card('near')).toHaveAttribute('data-node-overview', 'true');
-  expect(view.card('near').querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
+  expect(view.card('near')).not.toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('near').closest('[data-canvas-node-wrap]')).toHaveAttribute('data-canvas-culled');
   view.moveCamera(0);
   expect(view.spatialStore.getSnapshot()).toEqual(new Set(['near', 'far']));
   expect(view.card('far')).toBe(far);
-  expect(far).toHaveAttribute('data-node-overview', 'true');
-  expect(far.querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
+  expect(far).not.toHaveAttribute('data-node-overview', 'true');
+  expect(far.closest('[data-canvas-node-wrap]')).toHaveAttribute('data-canvas-culled');
   expect(far.querySelector('img')).not.toBeNull();
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(JSON.stringify(view.originals)).toBe(view.original);
@@ -68,6 +68,8 @@ it('не перерисовывает карточки на каждом кад�
   expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   const nextReads = view.dataReads(); const nextImages = previews.image.mock.calls.length;
   for (const x of [-9890, -9880, -9870]) view.moveCamera(x);
+  /** Смена видимой области прогретого набора меняет только внешний куллинг без React-прохода по данным. */
+  for (const x of [0, -9900, 0]) view.moveCamera(x);
   expect(view.dataReads()).toBe(nextReads);
   expect(previews.image.mock.calls.length).toBe(nextImages);
   expect(view.edit).not.toHaveBeenCalled();
@@ -80,9 +82,10 @@ it('определяет пересечение с запасом видимос
   expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(-10624);
   /** Бюджет сохраняет прогретую карточку и после дальнего ухода камеры. */
-  expect(view.card('far')).toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(-13000);
-  expect(view.card('far')).toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('far').closest('[data-canvas-node-wrap]')).toHaveAttribute('data-canvas-culled');
   expect(view.card('far').querySelector('img')).not.toBeNull();
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();

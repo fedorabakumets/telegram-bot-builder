@@ -25,9 +25,9 @@ it('короткий вертикальный выход и возврат не 
   for (let index = 0; index < 3; index++) {
     view.camera(-1000);
     expect(view.spatialStore.getSnapshot()?.has('retained-0')).toBe(true);
-    /** Ушедшая с экрана карточка показывает символ, сохраняя скрытый прогретый DOM. */
-    expect(view.card(0)).toHaveAttribute('data-node-overview', 'true');
-    expect(view.card(0).querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
+    /** Прогретая карточка сохраняет полную разметку независимо от текущей камеры. */
+    expect(view.card(0)).not.toHaveAttribute('data-node-overview', 'true');
+    expect(view.card(0).querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'contents' });
     expect(view.card(0).querySelector('img')).toBe(image);
     expect(view.card(0).querySelector('[data-button-id="port-0"]')).toBe(port);
     view.camera(0);
@@ -36,6 +36,7 @@ it('короткий вертикальный выход и возврат не 
   }
   expect(portMeasure).toHaveBeenCalledTimes(measurements);
   view.camera(-10000);
+  expect(view.card(0).closest('[data-canvas-node-wrap]')).toHaveAttribute('data-canvas-culled');
   expect(view.card(0).querySelector('img')).toBe(image);
   expect(view.card(0).querySelector('[data-button-id="port-0"]')).toBe(port);
   expect(JSON.stringify(view.nodes)).toBe(view.original);
