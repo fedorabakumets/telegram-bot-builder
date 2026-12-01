@@ -41,19 +41,19 @@ it('короткий вертикальный выход и возврат не 
   expect(view.edit).not.toHaveBeenCalled();
 });
 
-it('оставляет все видимые карточки и ограничивает прогретые подробности числом 64 после дальнего ухода', () => {
-  const view = retentionMediaFixture(80, true);
-  expect(view.container.querySelectorAll('img')).toHaveLength(80);
+it('оставляет все видимые карточки и ограничивает прогретые подробности числом 128 после дальнего ухода', () => {
+  const view = retentionMediaFixture(160, true);
+  expect(view.container.querySelectorAll('img')).toHaveLength(160);
   view.camera(-1000);
   const warm = view.spatialStore.getSnapshot()!;
-  expect(warm.size).toBeGreaterThan(0); expect(warm.size).toBeLessThanOrEqual(64);
+  expect(warm.size).toBeGreaterThan(0); expect(warm.size).toBeLessThanOrEqual(128);
   expect(view.container.querySelectorAll('img')).toHaveLength(warm.size);
   view.camera(0);
-  expect(view.spatialStore.getSnapshot()?.size).toBe(80);
-  expect(view.container.querySelectorAll('img')).toHaveLength(80);
+  expect(view.spatialStore.getSnapshot()?.size).toBe(160);
+  expect(view.container.querySelectorAll('img')).toHaveLength(160);
   view.camera(-10000);
-  expect(view.spatialStore.getSnapshot()?.size).toBe(64);
-  expect(view.container.querySelectorAll('img')).toHaveLength(64);
+  expect(view.spatialStore.getSnapshot()?.size).toBe(128);
+  expect(view.container.querySelectorAll('img')).toHaveLength(128);
   expect(JSON.stringify(view.nodes)).toBe(view.original);
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();
