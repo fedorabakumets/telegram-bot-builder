@@ -1,7 +1,7 @@
 /**
  * @fileoverview Адаптивное оформление истории версий и формы чекпоинта.
  */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+/** Manrope подключён локально в общих стилях и не требует внешней таблицы шрифтов. */
 .versions-page { font-family: 'Manrope', sans-serif; container: versions / inline-size; }
 .versions-surface { background: #ffffff; }
 .versions-inset { background: #f4f4f5; }
