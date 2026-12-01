@@ -1,7 +1,7 @@
 /**
  * @fileoverview Оформление панели экспорта кода без изменения общей шапки редактора.
  */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+/** Manrope подключён локально в общих стилях и не требует внешней таблицы шрифтов. */
 .code-panel { font-family: 'Manrope', sans-serif; }
 /** Плотность панели зависит от её доступной высоты, в том числе при изменении масштаба. */
 .code-panel-scroll { container: code-panel / size; }

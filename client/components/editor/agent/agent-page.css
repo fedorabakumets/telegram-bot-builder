@@ -1,7 +1,7 @@
 /**
  * @fileoverview Изолированное оформление страницы агента и адаптация к ширине панели.
  */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+/** Manrope подключён локально в общих стилях и не требует внешней таблицы шрифтов. */
 
 .agent-page, .agent-dialog {
   font-family: 'Manrope', sans-serif;

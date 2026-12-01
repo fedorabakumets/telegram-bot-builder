@@ -1,0 +1,8 @@
+/** @fileoverview Единый локальный Manrope для панелей без блокирующего запроса Google Fonts. */
+@font-face {
+  font-family: 'Manrope';
+  src: url('../assets/fonts/manrope-variable.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}

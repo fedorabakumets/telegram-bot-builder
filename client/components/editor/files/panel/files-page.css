@@ -1,7 +1,7 @@
 /**
  * @fileoverview Изолированное оформление вкладки файлов с адаптивной шапкой и фильтрами.
  */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+/** Manrope подключён локально в общих стилях и не требует внешней таблицы шрифтов. */
 .files-page { font-family: 'Manrope', sans-serif; }
 /** Локальные переходы измеряют доступную ширину каждой полосы после общих боковых полей. */
 .files-page :is(.workspace-tab-bar, .files-page-upload, .files-page-body) { container: files-page / inline-size; }

@@ -1,5 +1,5 @@
 /** @fileoverview Нейтральные поверхности и адаптация рабочей вкладки таблиц. */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+/** Manrope подключён локально в общих стилях и не требует внешней таблицы шрифтов. */
 .tables-workspace { font-family: 'Manrope', sans-serif; background: var(--background); color: var(--foreground); container-type: inline-size; }
 .tables-header { background: var(--background); box-shadow: inset 0 -1px var(--border); }
 .tables-list { background: var(--background); box-shadow: inset -1px 0 var(--border); }
