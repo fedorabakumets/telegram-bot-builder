@@ -30,6 +30,10 @@ import { PortType } from './port-colors';
 interface CanvasNodeItemProps {
   /** Узел для отображения */
   node: Node;
+  /** Обзорный режим для мелкого масштаба, без тяжёлого содержимого неактивных карточек. */
+  overview?: boolean;
+  /** Размер настоящей карточки либо отдельная начальная оценка. */
+  overviewSize?: { /** Ширина карточки. */ width: number; /** Высота карточки. */ height: number };
   /** Все узлы со всех листов (стабильная ссылка, мемоизируется в родителе) */
   allNodes: Node[];
   /** Выделен ли узел */
@@ -94,6 +98,8 @@ interface CanvasNodeItemProps {
  */
 function CanvasNodeItemComponent({
   node,
+  overview,
+  overviewSize,
   allNodes,
   isSelected,
   isMultiSelected,
@@ -127,6 +133,8 @@ function CanvasNodeItemComponent({
   return (
     <CanvasNode
       node={node}
+      overview={overview}
+      overviewSize={overviewSize}
       allNodes={allNodes}
       isSelected={isSelected}
       isMultiSelected={isMultiSelected}

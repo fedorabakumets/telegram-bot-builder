@@ -5,12 +5,12 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('@/queryClient', () => ({ apiRequest: request }));
-vi.mock('@/components/editor/header/hooks/use-telegram-auth', () => ({ useTelegramAuth: () => ({ user: null }) }));
+vi.mock('@/components/editor/header/hooks/use-telegram-auth', () => ({ useTelegramAuth: () => ({ user: null, sessionReady: true }) }));
 import { useBotQueries } from './use-bot-queries';
 
 it('новая панель не повторяет свежие запросы и сохраняет ссылки данных при ререндере', async () => {
   request.mockImplementation(async (_method, url) => {
-    if (url === '/api/projects') return [{ id: 12 }];
+    if (url === '/api/projects?archived=false') return [{ id: 12 }];
     if (url.endsWith('/tokens')) return [{ id: 8, projectId: 12 }];
     if (url.endsWith('/bot/statuses')) return { statuses: [{ tokenId: 8, status: 'running' }] };
     throw new Error('Неожиданный запрос');
@@ -37,7 +37,7 @@ it('новая панель не повторяет свежие запросы 
 it('передаёт отмену наблюдателя незавершённой загрузке токенов', async () => {
   let tokenSignal: AbortSignal | undefined;
   request.mockImplementation(async (_method, url, _data, options) => {
-    if (url === '/api/projects') return [{ id: 12 }];
+    if (url === '/api/projects?archived=false') return [{ id: 12 }];
     if (url.endsWith('/tokens')) {
       tokenSignal = options.signal;
       return new Promise((_resolve, reject) => tokenSignal!.addEventListener('abort', () => reject(new DOMException('Отмена', 'AbortError'))));

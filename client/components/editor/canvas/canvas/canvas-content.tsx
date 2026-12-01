@@ -18,6 +18,9 @@ import { DraftConnection } from './use-connection-drag';
 import { useState, useCallback, useMemo } from 'react';
 import { collectConnections } from '../canvas-node/connections-layer';
 import { useNodeDragPreview } from './use-node-drag-preview';
+import { useCanvasOverview } from './use-canvas-overview';
+import { canvasOverviewGeometry } from './canvas-overview-geometry';
+import type { CanvasOverviewStore } from './canvas-overview-store';
 
 /**
  * Свойства компонента содержимого холста
@@ -31,6 +34,10 @@ interface CanvasContentProps {
   pan: { x: number; y: number };
   /** Масштаб холста (в процентах) */
   zoom: number;
+  /** Канал реального масштаба во время прямой отрисовки жестов. */
+  overviewStore?: CanvasOverviewStore;
+  /** Облегчённый первый кадр большого листа до начального fit. */
+  initialOverview?: boolean;
   /** Ref-зеркало масштаба — передаётся нодам, чтобы они не ре-рендерились на каждый кадр зума */
   zoomRef: React.MutableRefObject<number>;
   /** Ref-зеркало смещения холста (аналогично zoomRef) */
@@ -110,6 +117,8 @@ export function CanvasContent({
   nodes,
   pan,
   zoom,
+  overviewStore,
+  initialOverview,
   zoomRef,
   panRef,
   disableTransition,
@@ -142,6 +151,10 @@ export function CanvasContent({
   onSheetNavigate,
   onPortalNavigate,
 }: CanvasContentProps) {
+  const overview = useCanvasOverview(overviewStore, zoom, initialOverview);
+  /** Неизвестные обзорные размеры не записываются в кэш настоящих измерений. */
+  const renderNodeSizes = useMemo(() => overview ? canvasOverviewGeometry(nodes, nodeSizes) : nodeSizes,
+    [overview, nodes, nodeSizes]);
   /** Промежуточные координаты остаются внутри холста до завершения жеста. */
   const drag = useNodeDragPreview({ scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`,
     nodes, selectedNodeIds, onNodeMove, onNodesUpdate,
@@ -255,14 +268,14 @@ export function CanvasContent({
       }}
     >
       {/* SVG-слой соединений — рисуется под нодами */}
-      <ConnectionsLayer nodes={drag.previewNodes} nodeSizes={nodeSizes} onConnectionDelete={onConnectionDelete} buttonPortYOffsets={buttonPortYOffsets} draggingNodeId={draftConnection ? null : (draggingNodeId ?? hoveredNodeId ?? highlightNodeId)} onConnectionHover={draftConnection ? undefined : handleConnectionHover} />
+      <ConnectionsLayer overview={overview} nodes={drag.previewNodes} nodeSizes={renderNodeSizes} onConnectionDelete={onConnectionDelete} buttonPortYOffsets={buttonPortYOffsets} draggingNodeId={draftConnection ? null : (draggingNodeId ?? hoveredNodeId ?? highlightNodeId)} onConnectionHover={draftConnection ? undefined : handleConnectionHover} />
 
       {/* SVG-слой порталов к другим листам */}
       {showPortals && crossSheetPortals.length > 0 && onSheetNavigate && (
         <SheetPortalsLayer
           portals={crossSheetPortals}
           nodes={drag.previewNodes}
-          nodeSizes={nodeSizes}
+          nodeSizes={renderNodeSizes}
           onNavigate={onSheetNavigate}
           onNavigateNode={onPortalNavigate}
         />
@@ -273,7 +286,7 @@ export function CanvasContent({
         <IncomingSheetPortalsLayer
           portals={incomingPortals}
           nodes={drag.previewNodes}
-          nodeSizes={nodeSizes}
+          nodeSizes={renderNodeSizes}
           onNavigate={onSheetNavigate}
           onNavigateNode={onPortalNavigate}
         />
@@ -287,6 +300,8 @@ export function CanvasContent({
         <CanvasNodeItem
           key={node.id}
           node={node}
+          overview={overview}
+          overviewSize={renderNodeSizes.get(node.id)}
           allNodes={allNodes}
           isSelected={selectedNodeId === node.id}
           isMultiSelected={selectedNodeIds?.has(node.id) ?? false}

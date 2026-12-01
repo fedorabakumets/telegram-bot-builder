@@ -18,7 +18,7 @@
  * @module ConnectionsLayer
  */
 
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { hasActiveInput } from '@shared/active-input';
 import { connectionSvgStyle } from './connection-svg-style';
 import { Node } from '@/types/bot';
@@ -143,6 +143,8 @@ const CONNECTION_STYLES: Record<ConnectionType, ConnectionStyle> = {
  * Свойства компонента SVG-слоя соединений
  */
 interface ConnectionsLayerProps {
+  /** Обзорный масштаб убирает только декоративные слои, сохраняя геометрию и взаимодействие. */
+  overview?: boolean;
   /** Все узлы текущего листа */
   nodes: Node[];
   /** Карта реальных размеров узлов (из ResizeObserver) */
@@ -552,7 +554,7 @@ export function getRenderableConnections(
  * @param props - Свойства компонента
  * @returns SVG элемент с линиями соединений или null если нет соединений
  */
-function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, buttonPortYOffsets, draggingNodeId, onConnectionHover }: ConnectionsLayerProps) {
+function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, buttonPortYOffsets, draggingNodeId, onConnectionHover, overview = false }: ConnectionsLayerProps) {
   /** Ширина узла по умолчанию если ResizeObserver ещё не сработал */
   const DEFAULT_WIDTH = 320;
   /** border-box высота узла по умолчанию (до первого срабатывания ResizeObserver) */
@@ -563,11 +565,13 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
   /** Позиция курсора на линии */
   const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
 
-  const connections = collectConnections(nodes);
-  if (connections.length === 0) return null;
-
-  const nodeById = new Map(nodes.map(n => [n.id, n]));
-  const renderableConnections = getRenderableConnections(connections, nodeSizes, buttonPortYOffsets);
+  /** Наведение и перемещение камеры не пересобирают топологию и индекс всех узлов. */
+  const connections = useMemo(() => collectConnections(nodes), [nodes]);
+  const nodeById = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
+  const renderableConnections = useMemo(
+    () => getRenderableConnections(connections, nodeSizes, buttonPortYOffsets),
+    [connections, nodeSizes, buttonPortYOffsets],
+  );
 
   if (renderableConnections.length === 0) return null;
 
@@ -578,13 +582,13 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
     >
       <defs>
         {/* Фильтр свечения для подсветки активных соединений */}
-        <filter id="connection-glow" x="-50%" y="-50%" width="200%" height="200%">
+        {!overview && <filter id="connection-glow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="3" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
             <feMergeNode in="SourceGraphic" />
           </feMerge>
-        </filter>
+        </filter>}
         {/* Стрелки для каждого типа соединения */}
         {Object.entries(CONNECTION_STYLES).map(([, style]) => (
           <marker
@@ -655,16 +659,16 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
             onMouseLeave={() => { setHoveredKey(null); setMousePos(null); onConnectionHover?.(null, null); }}
           >
             {/* Тень для глубины */}
-            <path
+            {!overview && <path
               d={d}
               fill="none"
               stroke={style.color}
               strokeWidth={style.strokeWidth + 2}
               strokeOpacity={isActive ? 0.35 : 0.1}
               strokeDasharray={style.dashArray || undefined}
-            />
+            />}
             {/* Glow-слой при перетаскивании */}
-            {isActive && (
+            {!overview && isActive && (
               <path
                 d={d}
                 fill="none"

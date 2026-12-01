@@ -7,7 +7,7 @@
  * @module canvas-node/sheet-portals-layer
  */
 
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Node } from '@/types/bot';
 import { SheetPortal } from '../canvas/utils/collect-cross-sheet-links';
 import { SheetPortalNode } from './sheet-portal-node';
@@ -36,7 +36,7 @@ interface SheetPortalsLayerProps {
  * @param props - Свойства компонента
  * @returns JSX элемент слоя порталов
  */
-export function SheetPortalsLayer({ portals, nodes, nodeSizes, onNavigate, onNavigateNode }: SheetPortalsLayerProps) {
+function SheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavigate, onNavigateNode }: SheetPortalsLayerProps) {
   /** Позиции порталов */
   const portalPositions = useMemo(
     () => computePortalPositions(portals, nodes, nodeSizes),
@@ -93,3 +93,6 @@ export function SheetPortalsLayer({ portals, nodes, nodeSizes, onNavigate, onNav
     </>
   );
 }
+
+/** Не перерисовывает порталы и их подсказки при изменении только камеры родительского холста. */
+export const SheetPortalsLayer = memo(SheetPortalsLayerComponent);

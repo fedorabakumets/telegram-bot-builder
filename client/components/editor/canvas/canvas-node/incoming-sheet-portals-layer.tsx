@@ -8,7 +8,7 @@
  * @module canvas-node/incoming-sheet-portals-layer
  */
 
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Node } from '@/types/bot';
 import { SheetPortal } from '../canvas/utils/collect-cross-sheet-links';
 import { IncomingSheetPortalNode } from './incoming-sheet-portal-node';
@@ -37,7 +37,7 @@ interface IncomingSheetPortalsLayerProps {
  * @param props - Свойства компонента
  * @returns JSX элемент слоя входящих порталов
  */
-export function IncomingSheetPortalsLayer({ portals, nodes, nodeSizes, onNavigate, onNavigateNode }: IncomingSheetPortalsLayerProps) {
+function IncomingSheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavigate, onNavigateNode }: IncomingSheetPortalsLayerProps) {
   /** Позиции входящих порталов (слева от нод) */
   const portalPositions = useMemo(
     () => computeIncomingPortalPositions(portals, nodes),
@@ -94,3 +94,6 @@ export function IncomingSheetPortalsLayer({ portals, nodes, nodeSizes, onNavigat
     </>
   );
 }
+
+/** Сохраняет слой входящих порталов при панорамировании без изменений его узлов и связей. */
+export const IncomingSheetPortalsLayer = memo(IncomingSheetPortalsLayerComponent);

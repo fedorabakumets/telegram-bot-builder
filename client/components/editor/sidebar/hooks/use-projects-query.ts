@@ -4,14 +4,16 @@
  * @module components/editor/sidebar/hooks/use-projects-query
  */
 
-import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/queryClient';
 import type { BotProject } from '@shared/schema';
 import { useTelegramAuth } from '@/components/editor/header/hooks/use-telegram-auth';
 
 /** Проект с флагом личного архива из API */
-export type BotProjectWithArchive = BotProject & { isArchivedForMe?: boolean };
+export type BotProjectWithArchive = BotProject & { /** Флаг архива текущего пользователя. */ isArchivedForMe?: boolean };
+
+/** Не создаёт новый пустой список при рендерах до получения проектов. */
+const EMPTY_PROJECTS: BotProjectWithArchive[] = [];
 
 /**
  * Результат работы хука загрузки проектов
@@ -41,19 +43,14 @@ export function useProjectsQuery(archived = false): UseProjectsQueryResult {
 
   const { data, isLoading, refetch } = useQuery<BotProjectWithArchive[]>({
     queryKey: ['/api/projects', userId, viewKey],
-    queryFn: () => apiRequest('GET', `/api/projects?archived=${archived}`),
-    staleTime: 0,
+    /** Сайдбар и селектор редактора делят полный снимок без повторной загрузки при монтировании. */
+    queryFn: ({ signal }) => apiRequest('GET', `/api/projects?archived=${archived}`, undefined, { signal }),
+    staleTime: 30000,
     enabled: sessionReady,
   });
 
-  useEffect(() => {
-    if (sessionReady) {
-      refetch();
-    }
-  }, [sessionReady, refetch]);
-
   return {
-    projects: data || [],
+    projects: data || EMPTY_PROJECTS,
     isLoading,
     refetch,
   };

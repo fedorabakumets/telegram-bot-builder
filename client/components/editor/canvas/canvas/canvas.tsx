@@ -9,7 +9,7 @@
  */
 
 import { useEditorAppearance } from '@/components/editor/shared/use-editor-appearance';
-import { useRef, useCallback, useState, useEffect, useMemo } from 'react';
+import { useRef, useCallback, useState, useEffect, useMemo, useLayoutEffect } from 'react';
 import { CanvasSheets } from '@/components/editor/canvas/canvas-sheets';
 import { CanvasSheetsFrame } from '@/components/editor/canvas/canvas-sheets-frame';
 import { useCanvasSheetsPosition } from '@/components/editor/canvas/use-canvas-sheets-position';
@@ -18,6 +18,7 @@ import { useCanvasFullscreen } from '@/components/editor/bot/canvas/use-canvas-f
 import { editorGridStep, paintEditorViewport } from './paint-editor-viewport';
 import { cullCanvasNodes } from './cull-canvas-nodes';
 import { useEditorCullSync } from './use-editor-cull-sync';
+import { CANVAS_OVERVIEW_BOOTSTRAP_NODES, createCanvasOverviewStore } from './canvas-overview-store';
 import { useCanvasAutoFit } from './use-canvas-auto-fit';
 import { CanvasToolbar } from './canvas-toolbar';
 import { EditorCanvasSideControls } from './editor-canvas-side-controls';
@@ -326,6 +327,8 @@ export function Canvas({
   const cullKeepRef = useRef<Set<string>>(new Set());
   /** Отпечаток набора узлов для пересборки карты куллинга */
   const cullSigRef = useRef('');
+  /** Только пересечение уровня детализации уведомляет содержимое во время живого жеста. */
+  const [overviewStore] = useState(createCanvasOverviewStore);
 
   // ID узла, который сейчас перетаскивается (для подсветки связанных узлов и линий)
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
@@ -406,7 +409,8 @@ export function Canvas({
       cullKeepRef.current,
       cullSigRef.current,
     );
-  }, []);
+    overviewStore.publishFrame(nextZoom);
+  }, [overviewStore]);
 
   const {
     pan,
@@ -437,6 +441,10 @@ export function Canvas({
   /** Если рендер случился посреди жеста, берём камеру из refs, не из устаревшего state */
   const viewPan = viewportLiveRef.current ? panRef.current : pan;
   const viewZoom = viewportLiveRef.current ? zoomRef.current : zoom;
+  /** После жеста источник масштаба снова совпадает с завершённым снимком React. */
+  useLayoutEffect(() => {
+    if (!viewportLiveRef.current) overviewStore.commitZoom(viewZoom);
+  }, [overviewStore, viewZoom, viewPan, viewportLiveRef]);
 
   /** Групповое перемещение выделенных узлов в листы */
   const { moveNodesToSheet, moveNodesToNewSheet } = useMoveNodesToSheet(botData, onBotDataUpdate);
@@ -455,7 +463,7 @@ export function Canvas({
 
   // Авто-FIT вида камеры (автоуместить): логика вынесена в отдельный хук,
   // см. use-canvas-auto-fit.ts — ожидание размеров узлов, debounce, single-fit.
-  useCanvasAutoFit({
+  const { initialViewportReady } = useCanvasAutoFit({
     autoFitOnLoad,
     suppressAutoFit,
     fitTrigger,
@@ -1170,12 +1178,12 @@ export function Canvas({
   }, [lastClickPosition, clickTransform, getCenterPosition]);
 
 
-  const fitToContent = useCallback(() => {
+  const fitToContent = useCallback((options?: { /** Разрешён ли плавный переход камеры. */ animate?: boolean }) => {
     if (nodes.length === 0) return;
     if (!canvasRef.current) return;
 
     // Вычисляем границы всех узлов
-    // Приоритет: nodeSizes (из ResizeObserver) → DOM измерение → fallback
+    /** Реальные размеры дополняются оценкой без монтирования и обхода DOM всего листа. */
     const nodeBounds = nodes.reduce((bounds, node) => {
       let w = 320;
       let h = 200;
@@ -1184,20 +1192,6 @@ export function Canvas({
       if (measured) {
         w = measured.width;
         h = measured.height;
-      } else {
-        // Пробуем измерить из DOM напрямую
-        const allNodeEls = canvasRef.current?.querySelectorAll<HTMLElement>('[data-canvas-node]');
-        if (allNodeEls) {
-          // Ищем узел по индексу (порядок совпадает с nodes array)
-          const idx = nodes.indexOf(node);
-          const el = allNodeEls[idx];
-          if (el) {
-            const rect = el.getBoundingClientRect();
-            const zoom100 = 1 / (zoom / 100);
-            w = rect.width * zoom100;
-            h = rect.height * zoom100;
-          }
-        }
       }
 
       return {
@@ -1241,13 +1235,13 @@ export function Canvas({
 
     setZoom(newZoom);
     setPan({ x: newPanX, y: newPanY });
-    triggerTransformAnimation();
+    if (options?.animate !== false) triggerTransformAnimation();
     // Сбрасываем scroll контейнера — pan управляет позицией через transform
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
       scrollContainerRef.current.scrollLeft = 0;
     }
-  }, [nodes, nodeSizes, zoom, triggerTransformAnimation]);
+  }, [nodes, nodeSizes, triggerTransformAnimation]);
 
   // Держим ref актуальным чтобы хук авто-FIT не имел stale closure
   fitToContentRef.current = fitToContent;
@@ -1842,6 +1836,8 @@ export function Canvas({
 
           {/* Transformable Canvas Content */}
           <CanvasContent
+            overviewStore={overviewStore}
+            initialOverview={nodes.length >= CANVAS_OVERVIEW_BOOTSTRAP_NODES && !initialViewportReady}
             botData={botData}
             nodes={nodes}
             pan={viewPan}

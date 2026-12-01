@@ -71,7 +71,7 @@ import { ProjectNotFound } from '@/components/editor/project-not-found';
 import { ProjectLoadFailure } from '@/components/editor/project-load-error';
 import { AdaptiveHeader } from '@/components/editor/header/adaptive-header';
 import { useArchiveProjectMutation } from '@/components/editor/sidebar/hooks/use-archive-project-mutation';
-import type { BotProjectWithArchive } from '@/components/editor/sidebar/hooks/use-projects-query';
+import { useProjectsQuery, type BotProjectWithArchive } from '@/components/editor/sidebar/hooks/use-projects-query';
 import { AdaptiveLayout } from '@/components/layout/adaptive-layout';
 import { FlexibleLayout } from '@/components/layout/flexible/flexible-layout';
 import { LayoutManager, useLayoutManager } from '@/components/layout/layout-manager';
@@ -1699,12 +1699,8 @@ export default function Editor() {
     />
   ) : null;
 
-  // Загрузка активных проектов для переключателя (без личного архива)
-  const { data: allProjects = [] } = useQuery<BotProjectWithArchive[]>({
-    queryKey: ['/api/projects', 'active'],
-    queryFn: () => apiRequest('GET', '/api/projects?archived=false'),
-    staleTime: 30000,
-  });
+  /** Полные активные проекты для переходов между листами берутся из общего с сайдбаром кэша. */
+  const { projects: allProjects } = useProjectsQuery(false);
 
   const { unarchiveProject, isPending: isUnarchivePending } = useArchiveProjectMutation();
 
