@@ -3,6 +3,7 @@
  * @module components/editor/canvas/canvas-node/refund-stars-preview
  */
 
+import type { PortStartEvent } from './port-start-event';
 import { getNodeName } from '../../shared/node-registry';
 import { OutputPort } from './output-port';
 import { PortType } from './port-colors';
@@ -47,7 +48,7 @@ interface RefundStarsPreviewProps {
   data: any;
   /** Начало drag от порта */
   onPortMouseDown?: (
-    e: React.MouseEvent,
+    e: PortStartEvent,
     portType: PortType,
     buttonId?: string,
     portCenter?: { x: number; y: number },

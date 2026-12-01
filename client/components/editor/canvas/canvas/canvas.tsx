@@ -896,6 +896,8 @@ export function Canvas({
     hoveredTargetNodeId,
     handlePortMouseDown,
   } = useConnectionDrag({
+    /** Смена листа или проекта отменяет незавершённое соединение прежнего холста. */
+    scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`,
     nodes,
     zoom,
     pan,
