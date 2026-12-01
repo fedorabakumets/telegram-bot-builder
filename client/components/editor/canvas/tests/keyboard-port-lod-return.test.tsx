@@ -30,7 +30,7 @@ it('сохраняет снимок портов при реальном раз�
   const view = keyboardPortLodFixture();
   const initialRenders = graphRenders.mock.calls.length;
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
-  expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 276.25, y: 148.5 });
+  expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 278.25, y: 142.5 });
   const originalPath = view.originalPath();
   for (let index = 0; index < 3; index++) {
     const oldPort = view.card().querySelector('[data-button-id="next"]');
@@ -65,9 +65,9 @@ it('при действительно изменившемся layout обнов
   const snapshots = graphRenders.mock.calls.slice(before).map(([snapshot]) => snapshot);
   expect(new Set(snapshots.filter(snapshot => snapshot !== oldOffsets))).toEqual(new Set([offsets]));
   expect(snapshots.filter((snapshot, index) => snapshot !== (index ? snapshots[index - 1] : oldOffsets))).toEqual([offsets]);
-  expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 316.5, y: 213.25 });
+  expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 318.5, y: 207.25 });
   const coordinates = view.originalPath().match(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)!.map(Number);
-  expect(coordinates.slice(0, 2)).toEqual([436.5, 333.25]);
+  expect(coordinates.slice(0, 2)).toEqual([438.5, 327.25]);
   expect(JSON.stringify(view.nodes)).toBe(view.original);
   expect(view.edit).not.toHaveBeenCalled();
 });

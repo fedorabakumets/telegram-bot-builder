@@ -13,6 +13,7 @@ import { PORT_COLORS, PortType } from './port-colors';
 import type { PortStartHandler } from './port-start-event';
 import { usePortTouchStart } from './use-port-touch-start';
 import { observePortLayout } from './observe-port-layout';
+import { readOutputPortLayout } from './read-output-port-layout';
 
 /**
  * Пропсы компонента OutputPort
@@ -78,20 +79,8 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
     let previous: { x: number; y: number } | undefined;
     /** Читает layout без преобразований камеры и пропускает неизменившиеся координаты. */
     const measure = () => {
-      // Суммируем offsetLeft/offsetTop по цепочке от порта до nodeInnerEl
-      let xOffset = portEl.offsetLeft + portEl.offsetWidth; // правый край порта
-      let yOffset = portEl.offsetTop + portEl.offsetHeight / 2; // центр порта по Y
-      let el: HTMLElement | null = portEl.offsetParent as HTMLElement | null;
-
-      while (el && el !== nodeInnerEl) {
-        xOffset += el.offsetLeft;
-        yOffset += el.offsetTop;
-        el = el.offsetParent as HTMLElement | null;
-      }
-
-      // Добавляем смещение самого nodeInnerEl относительно wrapperEl
-      xOffset += nodeInnerEl.offsetLeft;
-      yOffset += nodeInnerEl.offsetTop;
+      /** Границы offsetParent и translateY порта учитываются до кеширования, без экранных DOMRect. */
+      const { x: xOffset, y: yOffset } = readOutputPortLayout(portEl, nodeInnerEl);
 
       if (previous?.x === xOffset && previous.y === yOffset) return;
       previous = { x: xOffset, y: yOffset };
