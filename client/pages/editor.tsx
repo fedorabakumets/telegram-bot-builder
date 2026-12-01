@@ -27,6 +27,7 @@ import { usePortalNavigation } from './editor/hooks/use-portal-navigation';
 import { createActionHistoryItem } from './editor/utils/action-logger';
 import type { ActionType, PreviousEditorTab, ActionHistoryItem, EditorTab } from './editor/types';
 import { useProjectLoader } from './editor/hooks/use-project-loader';
+import { preserveLocalSheet } from './editor/hooks/preserve-local-sheet';
 import { useTabNavigation } from './editor/hooks/use-tab-navigation';
 import { useLayoutManager as useFlexibleLayoutManager } from './editor/hooks/use-layout-management';
 import { useNodeHandlers } from './editor/hooks/use-node-handlers';
@@ -237,17 +238,20 @@ export default function Editor() {
     setHasLocalChanges,
   } = useSheetStates();
 
+  /** Отличает ещё не загруженный проект от загруженного проекта без листов. */
+  const hasLoadedSheets = botDataWithSheets !== null;
   // Синхронизация вкладки, бота и активного листа с URL query-параметрами
   useEffect(() => {
     const options: Parameters<typeof syncEditorUrlParams>[0] = {
       tab: currentTab,
       bot: selectedDatabaseTokenId,
     };
-    if (botDataWithSheets?.activeSheetId) {
-      options.sheet = botDataWithSheets.activeSheetId;
+    /** Загруженный пустой снимок очищает старый параметр, начальная загрузка сохраняет deep link. */
+    if (hasLoadedSheets) {
+      options.sheet = botDataWithSheets?.activeSheetId ?? null;
     }
     syncEditorUrlParams(options);
-  }, [currentTab, selectedDatabaseTokenId, botDataWithSheets?.activeSheetId]);
+  }, [currentTab, selectedDatabaseTokenId, botDataWithSheets?.activeSheetId, hasLoadedSheets]);
 
   // Хук состояний кода
   const {
@@ -787,8 +791,12 @@ export default function Editor() {
       setSuppressRemoteAutoFit(false);
       suppressRemoteAutoFitTimerRef.current = null;
     }, 600);
-    handleBotDataUpdate(updatedData);
-  }, [handleBotDataUpdate]);
+    /** Удалённые правки обновляют содержимое, сохраняя навигацию именно этой вкладки. */
+    const localData = preserveLocalSheet(updatedData, getSheetIdFromUrl(), botDataWithSheets?.activeSheetId);
+    /** Удаление последнего листа не оставляет на экране узлы удалённого сценария. */
+    if (!localData.sheets.length) setBotData({ nodes: [] }, undefined, undefined, true);
+    handleBotDataUpdate(localData);
+  }, [handleBotDataUpdate, botDataWithSheets?.activeSheetId, setBotData]);
 
   /**
    * Применяет подтверждённую ревизию и показывает автора удалённого изменения.
@@ -843,16 +851,15 @@ export default function Editor() {
         } else {
           sheetsData = SheetsManager.migrateLegacyData(savedData as BotData);
         }
-        // Остаёмся на текущем листе если он существует в сохранённых данных
-        const currentSheetId = botDataWithSheets?.activeSheetId;
-        const sheetExists = currentSheetId && sheetsData.sheets.some(s => s.id === currentSheetId);
-        if (sheetExists) {
-          sheetsData = SheetsManager.setActiveSheet(sheetsData, currentSheetId!);
-        }
+        /** Refetch сохранённого снимка также не перенимает навигацию другой вкладки. */
+        sheetsData = preserveLocalSheet(sheetsData, getSheetIdFromUrl(), botDataWithSheets?.activeSheetId);
         setBotDataWithSheets(sheetsData);
         const activeSheet = SheetsManager.getActiveSheet(sheetsData);
         if (activeSheet) {
           setBotData({ nodes: activeSheet.nodes }, undefined, undefined, true);
+        } else {
+          /** Пустой серверный снимок очищает также узлы текущего редактора. */
+          setBotData({ nodes: [] }, undefined, undefined, true);
         }
       }
     }
