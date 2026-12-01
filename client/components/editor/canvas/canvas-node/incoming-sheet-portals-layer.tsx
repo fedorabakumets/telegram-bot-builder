@@ -13,7 +13,8 @@ import { Node } from '@/types/bot';
 import { SheetPortal } from '../canvas/utils/collect-cross-sheet-links';
 import { IncomingSheetPortalNode } from './incoming-sheet-portal-node';
 import { computeIncomingPortalPositions, computeIncomingPortalLines } from './sheet-portal-positions';
-import { connectionSvgStyle } from './connection-svg-style';
+import { BoundedConnectionsSvg } from './bounded-connections-svg';
+import { connectionBoundsAttribute } from './connection-viewport-geometry';
 
 /**
  * Свойства слоя входящих порталов
@@ -55,9 +56,7 @@ function IncomingSheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavig
   return (
     <>
       {/* SVG-слой пунктирных линий от входящих порталов */}
-      <svg
-        style={connectionSvgStyle(4)}
-      >
+      <BoundedConnectionsSvg zIndex={4}>
         {lines.map(({ key, x1, y1, x2, y2 }) => {
           const dx = Math.abs(x2 - x1);
           const curve = Math.max(60, dx * 0.4);
@@ -66,6 +65,7 @@ function IncomingSheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavig
           return (
             <path
               key={key}
+              data-canvas-edge-bounds={connectionBoundsAttribute(d)}
               d={d}
               fill="none"
               stroke="#14b8a6"
@@ -75,7 +75,7 @@ function IncomingSheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavig
             />
           );
         })}
-      </svg>
+      </BoundedConnectionsSvg>
 
       {/* Входящие порталы */}
       {portals.map(portal => {

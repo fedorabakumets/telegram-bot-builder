@@ -1,6 +1,9 @@
 /**
  * @fileoverview Прямая отрисовка pan/zoom и запекание слоя на время жеста
  */
+import { setCanvasViewportInteraction } from './canvas-viewport-interaction';
+import { syncBoundedConnectionSvgs } from '../canvas-node/bounded-connections-viewport';
+export { setCanvasViewportInteraction as setEditorViewportGesture } from './canvas-viewport-interaction';
 
 /** Смещение камеры в пикселях экрана */
 export interface ViewportPan {
@@ -40,12 +43,14 @@ export function editorGridStep(zoom: number): number {
  * @param pan - Смещение камеры
  * @param zoom - Масштаб в процентах
  * @param promote - Запечь слой (will-change + translateZ) на время зума
+ * @param viewport - Размер видимой области, прочитанный до DOM-записей кадра.
  */
 export function paintEditorViewport(
   root: HTMLElement,
   pan: ViewportPan,
   zoom: number,
   promote = false,
+  viewport?: { /** Ширина видимой области. */ width: number; /** Высота видимой области. */ height: number },
 ): void {
   const scale = zoom / 100;
   const content = root.querySelector<HTMLElement>('[data-canvas-content]');
@@ -55,6 +60,7 @@ export function paintEditorViewport(
     content.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${scale})${boost}`;
     if (promote) content.setAttribute('data-viewport-live', '');
   }
+  syncBoundedConnectionSvgs(root, pan, zoom, viewport);
   const step = editorGridStep(zoom);
   const grid = root.querySelector<HTMLElement>('[data-canvas-grid]');
   if (!grid || step === 0) return;
@@ -77,6 +83,7 @@ export function releaseEditorViewportLayer(root: HTMLElement): void {
  * @param root - Корень холста редактора
  */
 export function finishEditorViewportGesture(root: HTMLElement): void {
+  setCanvasViewportInteraction(root, false);
   const content = root.querySelector<HTMLElement>('[data-canvas-content]');
   if (!content) return;
   content.style.transform = content.style.transform.replace(/\s*translateZ\(0\)/g, '');

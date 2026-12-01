@@ -490,8 +490,9 @@ export function CanvasNode({ node, overview = false, overviewSize, allNodes, isS
           overflow: 'visible',
           ...(keyboardNodeWidth != null ? { width: keyboardNodeWidth } : {}),
           transform: isDragActive ? 'translate3d(0, 0, 0)' : isConnectedToDragging && !isDragActive ? 'scale(1.02)' : undefined,
-          backfaceVisibility: 'hidden',
-          WebkitBackfaceVisibility: 'hidden' as any,
+          /** 3D-слой нужен только перемещаемой карточке; обзор и покой не создают слой для каждого узла. */
+          backfaceVisibility: isDragActive ? 'hidden' : undefined,
+          WebkitBackfaceVisibility: isDragActive ? 'hidden' : undefined,
           boxShadow: isDragActive
             ? undefined
             : isConnectedToDragging

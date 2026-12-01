@@ -21,6 +21,8 @@ import { useNodeDragPreview } from './use-node-drag-preview';
 import { useCanvasOverview } from './use-canvas-overview';
 import { canvasOverviewGeometry } from './canvas-overview-geometry';
 import type { CanvasOverviewStore } from './canvas-overview-store';
+import type { CanvasSpatialStore } from './canvas-spatial-store';
+import { useCanvasSpatialDetails } from './use-canvas-spatial-details';
 
 /**
  * Свойства компонента содержимого холста
@@ -36,6 +38,8 @@ interface CanvasContentProps {
   zoom: number;
   /** Канал реального масштаба во время прямой отрисовки жестов. */
   overviewStore?: CanvasOverviewStore;
+  /** Пространственный канал не монтирует тяжёлые карточки вне видимой области и запаса. */
+  spatialStore?: CanvasSpatialStore;
   /** Облегчённый первый кадр большого листа до начального fit. */
   initialOverview?: boolean;
   /** Ref-зеркало масштаба — передаётся нодам, чтобы они не ре-рендерились на каждый кадр зума */
@@ -118,6 +122,7 @@ export function CanvasContent({
   pan,
   zoom,
   overviewStore,
+  spatialStore,
   initialOverview,
   zoomRef,
   panRef,
@@ -152,9 +157,9 @@ export function CanvasContent({
   onPortalNavigate,
 }: CanvasContentProps) {
   const overview = useCanvasOverview(overviewStore, zoom, initialOverview);
+  const detailedNodeIds = useCanvasSpatialDetails(spatialStore, nodes, nodeSizes, pan, zoom);
   /** Неизвестные обзорные размеры не записываются в кэш настоящих измерений. */
-  const renderNodeSizes = useMemo(() => overview ? canvasOverviewGeometry(nodes, nodeSizes) : nodeSizes,
-    [overview, nodes, nodeSizes]);
+  const renderNodeSizes = useMemo(() => canvasOverviewGeometry(nodes, nodeSizes), [nodes, nodeSizes]);
   /** Промежуточные координаты остаются внутри холста до завершения жеста. */
   const drag = useNodeDragPreview({ scopeKey: `${projectId ?? ''}:${botData?.activeSheetId ?? ''}`,
     nodes, selectedNodeIds, onNodeMove, onNodesUpdate,
@@ -268,7 +273,8 @@ export function CanvasContent({
       }}
     >
       {/* SVG-слой соединений — рисуется под нодами */}
-      <ConnectionsLayer overview={overview} nodes={drag.previewNodes} nodeSizes={renderNodeSizes} onConnectionDelete={onConnectionDelete} buttonPortYOffsets={buttonPortYOffsets} draggingNodeId={draftConnection ? null : (draggingNodeId ?? hoveredNodeId ?? highlightNodeId)} onConnectionHover={draftConnection ? undefined : handleConnectionHover} />
+      {/** Совпадающие ID в другом листе не сохраняют матрицу и hover предыдущей связи. */}
+      <ConnectionsLayer key={`${projectId ?? ''}:${botData?.activeSheetId ?? ''}`} overview={overview} nodes={drag.previewNodes} nodeSizes={renderNodeSizes} onConnectionDelete={onConnectionDelete} buttonPortYOffsets={buttonPortYOffsets} draggingNodeId={draftConnection ? null : (draggingNodeId ?? hoveredNodeId ?? highlightNodeId)} onConnectionHover={draftConnection ? undefined : handleConnectionHover} />
 
       {/* SVG-слой порталов к другим листам */}
       {showPortals && crossSheetPortals.length > 0 && onSheetNavigate && (
@@ -300,7 +306,7 @@ export function CanvasContent({
         <CanvasNodeItem
           key={node.id}
           node={node}
-          overview={overview}
+          overview={overview || !detailedNodeIds.has(node.id)}
           overviewSize={renderNodeSizes.get(node.id)}
           allNodes={allNodes}
           isSelected={selectedNodeId === node.id}

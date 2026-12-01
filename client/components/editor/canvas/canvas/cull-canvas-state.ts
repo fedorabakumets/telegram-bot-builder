@@ -28,6 +28,15 @@ interface CanvasCullState {
 const states = new WeakMap<HTMLElement, CanvasCullState>();
 
 /**
+ * Убирает удержание карточки прежним указателем перед перемещением камеры.
+ * @param content - Слой карточек холста, принимающий новый жест камеры.
+ */
+export function clearCanvasCullHover(content: HTMLElement): void {
+  const state = states.get(content);
+  if (state) state.hovered = null;
+}
+
+/**
  * Возвращает карту только запрошенного слоя, обновляя её после замены DOM с прежними ID.
  * @param content - Слой карточек одного холста.
  * @param signature - Отпечаток состава узлов.
@@ -41,6 +50,7 @@ export function getCanvasCullState(content: HTMLElement, signature: string, cull
     states.set(content, state);
     const local = state;
     content.addEventListener('pointerover', event => {
+      if (content.hasAttribute('data-viewport-gesture')) { local.hovered = null; return; }
       local.hovered = (event.target as Element | null)?.closest('[data-canvas-node-wrap], [data-canvas-portal]') as HTMLElement | null;
     });
     content.addEventListener('pointerout', event => {

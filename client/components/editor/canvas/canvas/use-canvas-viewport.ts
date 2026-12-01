@@ -12,7 +12,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { useTouchGestures } from './use-touch-gestures';
-import { finishEditorViewportGesture, releaseEditorViewportLayer, type ViewportPan } from './paint-editor-viewport';
+import { finishEditorViewportGesture, releaseEditorViewportLayer, setEditorViewportGesture, type ViewportPan } from './paint-editor-viewport';
 import { scheduleViewportRelease } from './schedule-viewport-release';
 
 /** Точка смещения камеры */
@@ -84,6 +84,8 @@ export function useCanvasViewport({
   /** Масштаб, уже записанный в DOM или в React */
   const paintedZoomRef = useRef(100);
   const cancelReleaseRef = useRef<(() => void) | null>(null);
+  /** Позволяет программному фокусу отменить прежнее касание до объявления стабильных touch-обработчиков. */
+  const cancelTouchRef = useRef<(event?: TouchEvent) => void>(() => {});
 
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
   useEffect(() => { panRef.current = pan; }, [pan]);
@@ -92,9 +94,36 @@ export function useCanvasViewport({
   }, [zoom]);
 
   const triggerTransformAnimation = useCallback(() => {
+    cancelTouchRef.current();
+    /** Программная камера забирает владение у старого wheel/pan, не перезаписывая уже запрошенный setPan. */
+    if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
+    rafIdRef.current = null;
+    pendingUpdateRef.current = null;
+    if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+    wheelTimerRef.current = null;
+    cancelReleaseRef.current?.(); cancelReleaseRef.current = null;
+    viewportLiveRef.current = false; promoteRef.current = false; mousePanningRef.current = false;
+    setIsPanning(false);
+    if (canvasRef.current) {
+      releaseEditorViewportLayer(canvasRef.current);
+      finishEditorViewportGesture(canvasRef.current);
+      setEditorViewportGesture(canvasRef.current, true);
+    }
     setAnimateTransform(true);
     if (animateTimerRef.current) clearTimeout(animateTimerRef.current);
-    animateTimerRef.current = setTimeout(() => setAnimateTransform(false), 220);
+    animateTimerRef.current = setTimeout(() => {
+      animateTimerRef.current = null;
+      setAnimateTransform(false);
+      if (!viewportLiveRef.current && !mousePanningRef.current && canvasRef.current) setEditorViewportGesture(canvasRef.current, false);
+    }, 220);
+  }, [canvasRef]);
+
+  /** Прерывает программный переход перед захватом камеры интерактивным жестом. */
+  const stopTransformAnimation = useCallback(() => {
+    if (!animateTimerRef.current) return;
+    clearTimeout(animateTimerRef.current);
+    animateTimerRef.current = null;
+    setAnimateTransform(false);
   }, []);
 
   /** Отменяет отложенное снятие will-change, если жест продолжился */
@@ -118,7 +147,10 @@ export function useCanvasViewport({
     }
     const pending = pendingUpdateRef.current;
     pendingUpdateRef.current = null;
-    if (!viewportLiveRef.current && !pending) return;
+    if (!viewportLiveRef.current && !pending) {
+      if (canvasRef.current) setEditorViewportGesture(canvasRef.current, false);
+      return;
+    }
     if (pending) paintFrameRef.current?.(pending.pan, pending.zoom, promoteRef.current);
     cancelRelease();
     cancelReleaseRef.current = scheduleViewportRelease(
@@ -159,6 +191,8 @@ export function useCanvasViewport({
   }, []);
 
   const scheduleFlush = useCallback((newPan: CanvasPan, newZoom: number) => {
+    stopTransformAnimation();
+    if (canvasRef.current) setEditorViewportGesture(canvasRef.current, true);
     pendingUpdateRef.current = { pan: newPan, zoom: newZoom };
     if (!paintFrameRef.current) {
       scheduleStateFlush();
@@ -179,14 +213,18 @@ export function useCanvasViewport({
       pendingUpdateRef.current = null;
       paintFrameRef.current?.(pending.pan, pending.zoom, promoteRef.current);
     });
-  }, [scheduleStateFlush, cancelRelease]);
+  }, [scheduleStateFlush, cancelRelease, canvasRef, stopTransformAnimation]);
 
-  useEffect(() => () => {
-    if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
-    cancelReleaseRef.current?.();
-    if (animateTimerRef.current) clearTimeout(animateTimerRef.current);
-  }, []);
+  useEffect(() => {
+    const root = canvasRef.current;
+    return () => {
+      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
+      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+      cancelReleaseRef.current?.();
+      if (animateTimerRef.current) clearTimeout(animateTimerRef.current);
+      if (root) setEditorViewportGesture(root, false);
+    };
+  }, [canvasRef]);
 
   const getContainerDimensions = useCallback(() => {
     if (canvasRef.current?.parentElement) {
@@ -220,6 +258,8 @@ export function useCanvasViewport({
     zoomRef.current = newZoom;
     panRef.current = newPan;
     if (paintFrameRef.current) {
+      stopTransformAnimation();
+      if (canvasRef.current) setEditorViewportGesture(canvasRef.current, true);
       viewportLiveRef.current = true;
       promoteRef.current = true;
       paintedZoomRef.current = newZoom;
@@ -231,7 +271,7 @@ export function useCanvasViewport({
     triggerTransformAnimation();
     setPan(newPan);
     setZoom(newZoom);
-  }, [getContainerDimensions, triggerTransformAnimation, commitViewport]);
+  }, [getContainerDimensions, triggerTransformAnimation, commitViewport, canvasRef, stopTransformAnimation]);
 
   const zoomIn = useCallback(() => {
     zoomFromCenter(Math.min(zoomRef.current * 1.05, maxZoom));
@@ -247,6 +287,8 @@ export function useCanvasViewport({
     zoomRef.current = 100;
     panRef.current = newPan;
     if (paintFrameRef.current) {
+      stopTransformAnimation();
+      if (canvasRef.current) setEditorViewportGesture(canvasRef.current, true);
       viewportLiveRef.current = true;
       promoteRef.current = true;
       paintedZoomRef.current = 100;
@@ -258,7 +300,7 @@ export function useCanvasViewport({
     triggerTransformAnimation();
     setZoom(100);
     setPan(newPan);
-  }, [triggerTransformAnimation, commitViewport]);
+  }, [triggerTransformAnimation, commitViewport, canvasRef, stopTransformAnimation]);
 
   const setZoomLevel = useCallback((level: number) => {
     zoomFromCenter(Math.max(Math.min(level, maxZoom), minZoom));
@@ -298,12 +340,14 @@ export function useCanvasViewport({
     if (e.button === 0 && !e.altKey && empty && onEmptyLeftClick?.(e)) return;
     if (e.button === 1 || e.button === 2 || (e.button === 0 && e.altKey) || (e.button === 0 && empty)) {
       e.preventDefault();
+      stopTransformAnimation();
+      if (canvasRef.current) setEditorViewportGesture(canvasRef.current, true);
       mousePanningRef.current = true;
       setIsPanning(true);
       setPanStart({ x: e.clientX, y: e.clientY });
       setLastPanPosition(panRef.current);
     }
-  }, [isEmptyTarget, onEmptyLeftClick]);
+  }, [isEmptyTarget, onEmptyLeftClick, canvasRef, stopTransformAnimation]);
 
   const handleMouseUp = useCallback(() => {
     mousePanningRef.current = false;
@@ -314,14 +358,6 @@ export function useCanvasViewport({
   const handleContextMenu = useCallback((e: ReactMouseEvent) => {
     if ((e.target as HTMLElement).closest('[data-canvas-node]')) return;
     e.preventDefault();
-  }, []);
-
-  /** Прерывает анимацию программного фокуса до прямого управления камерой пальцами. */
-  const stopTransformAnimation = useCallback(() => {
-    if (!animateTimerRef.current) return;
-    clearTimeout(animateTimerRef.current);
-    animateTimerRef.current = null;
-    setAnimateTransform(false);
   }, []);
 
   const { handleTouchStart, handleTouchMove, handleTouchEnd: endTouch, handleTouchCancel: cancelTouch } = useTouchGestures({
@@ -339,6 +375,7 @@ export function useCanvasViewport({
     isEmptyTarget,
     onInteract: stopTransformAnimation,
   });
+  cancelTouchRef.current = cancelTouch;
 
   /**
    * Завершает отменённый жест сразу: скрытая вкладка может не получить следующий RAF.

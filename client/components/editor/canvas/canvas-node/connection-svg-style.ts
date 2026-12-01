@@ -5,21 +5,20 @@
 import type { CSSProperties } from 'react';
 
 /**
- * Слой линий 1×1 с overflow: visible.
- * Бокс 20000×20000 не влезает в текстуру видеокарты, и панорамирование
- * холста начинает заново растеризоваться на каждом кадре.
+ * Ограниченный слой занимает только окно редактора; совместимый локальный вариант — 1×1.
  * @param zIndex - Порядок слоя среди узлов
+ * @param bounded - Ограничивать растеризацию рамкой видимой области.
  * @returns Inline-стили SVG
  */
-export function connectionSvgStyle(zIndex: number): CSSProperties {
+export function connectionSvgStyle(zIndex: number, bounded = false): CSSProperties {
   return {
     position: 'absolute',
     top: 0,
     left: 0,
-    width: 1,
-    height: 1,
+    width: bounded ? '100%' : 1,
+    height: bounded ? '100%' : 1,
     pointerEvents: 'none',
-    overflow: 'visible',
+    overflow: bounded ? 'hidden' : 'visible',
     zIndex,
   };
 }

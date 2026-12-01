@@ -44,14 +44,18 @@ function fixture() {
     } };
 }
 
-it('включает дешёвый DOM ниже 15%, возвращает подробности на границе и оставляет выбранную ноду полной', () => {
+it('переключает детализацию с гистерезисом 14–16% и оставляет выбранную ноду полной', () => {
   const view = fixture();
   expect(view.card()).toHaveAttribute('data-node-overview', 'true');
   expect(view.card().querySelector('img,video,source,svg')).toBeNull();
   view.update(15);
+  expect(view.card()).toHaveAttribute('data-node-overview', 'true');
+  view.update(16);
   expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
   expect(view.card().querySelector('img')).not.toBeNull();
   view.update(14);
+  expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
+  view.update(13.9);
   expect(view.card()).toHaveAttribute('data-node-overview', 'true');
   view.update(1, view.data.id);
   expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');

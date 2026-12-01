@@ -35,6 +35,7 @@ function applyCull(entry: TrackedCullElement, hide: boolean): void {
  * @param sizes - Последние ненулевые размеры узлов
  * @param keepIds - Идентификаторы, которые нельзя скрывать
  * @param signature - Отпечаток набора узлов, чтобы не сканировать DOM каждый кадр
+ * @param viewport - Размер видимой области, прочитанный до DOM-записей текущего кадра.
  */
 export function cullCanvasNodes(
   root: HTMLElement,
@@ -43,14 +44,17 @@ export function cullCanvasNodes(
   sizes: Map<string, CullNodeSize>,
   keepIds: ReadonlySet<string>,
   signature: string,
+  viewport?: { /** Ширина видимой области. */ width: number; /** Высота видимой области. */ height: number },
 ): void {
   const content = root.querySelector<HTMLElement>('[data-canvas-content]');
   if (!content) return;
-  const { nodes, portals, hovered } = getCanvasCullState(content, signature, CANVAS_CULLED_ATTR);
+  const { nodes, portals, hovered: retainedHover } = getCanvasCullState(content, signature, CANVAS_CULLED_ATTR);
+  /** Старый hover не удерживает удалённую карточку после начала перемещения камеры. */
+  const hovered = content.hasAttribute('data-viewport-gesture') ? null : retainedHover;
   const scale = zoom / 100;
   if (scale <= 0) return;
-  const viewW = root.clientWidth / scale;
-  const viewH = root.clientHeight / scale;
+  const viewW = (viewport?.width ?? root.clientWidth) / scale;
+  const viewH = (viewport?.height ?? root.clientHeight) / scale;
   const originX = -pan.x / scale;
   const originY = -pan.y / scale;
   const minX = originX - viewW;

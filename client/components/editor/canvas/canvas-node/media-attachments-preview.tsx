@@ -64,6 +64,7 @@ function getMediaTypeByUrl(url: string): string {
  * Компонент превью видео с поддержкой обложки.
  * Если задана обложка — показывает её с кнопкой Play.
  * При клике переключается на VideoPreview для воспроизведения.
+ * Обложка загружается лениво, сохраняя исходные пропорции и существующий fallback.
  * @param props - Свойства компонента
  * @returns JSX элемент
  */
@@ -84,6 +85,8 @@ function VideoWithThumbnail({ src, thumbnailUrl }: { src: string; thumbnailUrl?:
       onClick={() => setShowVideo(true)}
     >
       <img
+        loading="lazy"
+        decoding="async"
         src={thumbnailUrl}
         alt="обложка видео"
         className="w-full h-auto max-h-48 object-cover"
@@ -103,6 +106,7 @@ function VideoWithThumbnail({ src, thumbnailUrl }: { src: string; thumbnailUrl?:
 
 /**
  * Компонент превью нескольких медиафайлов
+ * Передаёт браузеру подсказки отложенной загрузки и асинхронного декодирования без изменения геометрии.
  * @param props - Свойства компонента
  * @returns JSX элемент или null если нет медиафайлов
  */
@@ -160,6 +164,8 @@ export function MediaAttachmentsPreview({ node, projectId }: MediaAttachmentsPre
                   <VideoPreview src={proxyUrl} />
                 ) : (
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={proxyUrl}
                     alt={`file_id ${mediaType}`}
                     className="w-full h-auto max-h-48 object-cover"
@@ -201,6 +207,8 @@ export function MediaAttachmentsPreview({ node, projectId }: MediaAttachmentsPre
           return (
             <div key={url + index} className="rounded-lg overflow-hidden border-2 border-emerald-200 dark:border-emerald-700/50">
               <img
+                loading="lazy"
+                decoding="async"
                 src={url}
                 alt={`Файл ${index + 1}`}
                 className="w-full h-auto max-h-48 object-cover"

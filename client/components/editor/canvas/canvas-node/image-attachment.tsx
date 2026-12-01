@@ -31,16 +31,25 @@ const ERROR_PLACEHOLDER =
  *
  * Если imageUrl является переменной-плейсхолдером — показывает бейдж с именем переменной.
  * Иначе — рендерит тег img с fallback при ошибке загрузки.
+ * Загрузка откладывается браузером, декодирование не блокирует кадр; пропорции берутся из самого изображения.
  *
  * @param props - Свойства компонента
  * @returns JSX элемент или null если нет URL
  */
 export function ImageAttachment({ node }: ImageAttachmentProps) {
-  const { imageUrl } = node.data;
+  const { imageUrl, attachedMedia, keyboardType } = node.data;
 
   if (!imageUrl) {
     return null;
   }
+
+  /** Совместимость двух форматов не должна повторно монтировать одно и то же видимое изображение. */
+  const canShowAttachedImage = isVariablePlaceholder(imageUrl)
+    || ((imageUrl.startsWith('/uploads/') || imageUrl.startsWith('http'))
+      && /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(imageUrl));
+  const duplicate = canShowAttachedImage && Array.isArray(attachedMedia) && (keyboardType === 'inline' || keyboardType === 'reply'
+    ? attachedMedia[0] === imageUrl : attachedMedia.includes(imageUrl));
+  if (duplicate) return null;
 
   // Переменная вида {var.path} — показываем бейдж вместо img
   if (isVariablePlaceholder(imageUrl)) {
@@ -55,6 +64,8 @@ export function ImageAttachment({ node }: ImageAttachmentProps) {
   return (
     <div className="mb-4 rounded-lg overflow-hidden border-2 border-amber-200 dark:border-amber-700/50">
       <img
+        loading="lazy"
+        decoding="async"
         src={imageUrl}
         alt="Attached"
         className="w-full h-auto max-h-48 object-cover"

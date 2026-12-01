@@ -1,0 +1,53 @@
+/** @fileoverview Изолированный пространственный снимок камеры без React-обновлений каждого кадра. */
+import { canvasViewportDetailIds } from './canvas-spatial-bounds';
+import type { CanvasSpatialCamera, CanvasSpatialNode, CanvasSpatialSize, CanvasSpatialStore } from './canvas-spatial-types';
+export type { CanvasSpatialStore } from './canvas-spatial-types';
+
+/**
+ * Создаёт канал одного холста с безопасной оценкой области до первого измерения DOM.
+ * @param initialViewport - Размер области для первого рендера; по умолчанию размер окна.
+ * @returns Камера и стабильные уведомления только при изменении состава подробных карточек.
+ */
+export function createCanvasSpatialStore(initialViewport?: { /** Ширина области. */ width: number; /** Высота области. */ height: number }): CanvasSpatialStore {
+  let camera: CanvasSpatialCamera = {
+    pan: { x: 0, y: 0 }, zoom: 100,
+    width: initialViewport?.width ?? (typeof window === 'undefined' ? 1024 : window.innerWidth),
+    height: initialViewport?.height ?? (typeof window === 'undefined' ? 768 : window.innerHeight),
+  };
+  let nodes: readonly CanvasSpatialNode[] = [];
+  let sizes: ReadonlyMap<string, CanvasSpatialSize> = new Map();
+  let snapshot: ReadonlySet<string> | null = null;
+  let live = false;
+  const listeners = new Set<() => void>();
+  /** Не уведомляет React, если все прежние карточки всё ещё в том же пространственном уровне. */
+  const update = () => {
+    const next = canvasViewportDetailIds(nodes, sizes, camera);
+    if (snapshot && snapshot.size === next.size && [...next].every(id => snapshot!.has(id))) return;
+    snapshot = next;
+    listeners.forEach(listener => listener());
+  };
+  /** Обновляет числовую камеру, сохраняя прежний набор до реального пересечения границ.
+   * @param pan - Смещение камеры.
+   * @param zoom - Масштаб в процентах.
+   * @param width - Ширина видимой области.
+   * @param height - Высота видимой области.
+   * @param isLive - Рисуется ли жест без React-коммита.
+   */
+  const publish = (pan: CanvasSpatialCamera['pan'], zoom: number, width: number, height: number, isLive: boolean) => {
+    live = isLive;
+    camera = { pan: { x: pan.x, y: pan.y }, zoom, width, height };
+    update();
+  };
+  return {
+    subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    getSnapshot: () => snapshot,
+    getCamera: () => camera,
+    isLive: () => live,
+    setGeometry: (nextNodes, nextSizes) => {
+      nodes = nextNodes; sizes = nextSizes; update();
+    },
+    isGeometryCurrent: (currentNodes, currentSizes) => nodes === currentNodes && sizes === currentSizes,
+    publishFrame: (pan, zoom, width, height) => publish(pan, zoom, width, height, true),
+    commitCamera: (pan, zoom, width, height) => publish(pan, zoom, width, height, false),
+  };
+}

@@ -13,6 +13,9 @@ it('уведомляет только при смене детализации, 
   expect(store.getSnapshot()).toBe(true);
   expect(store.isLive()).toBe(true);
   store.publishFrame(15);
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(store.getSnapshot()).toBe(true);
+  store.publishFrame(16);
   expect(listener).toHaveBeenCalledTimes(2);
   expect(store.getSnapshot()).toBe(false);
   store.commitZoom(100);
@@ -21,6 +24,21 @@ it('уведомляет только при смене детализации, 
   unsubscribe();
   store.commitZoom(1);
   expect(listener).toHaveBeenCalledTimes(2);
+});
+
+it('не перемонтирует карточки при колебаниях 14–16% и сохраняет уровень после завершения жеста', () => {
+  const store = createCanvasOverviewStore();
+  const listener = vi.fn(); store.subscribe(listener);
+  store.publishFrame(13);
+  for (const zoom of [14, 15, 15.9, 14.5, 15]) store.publishFrame(zoom);
+  store.commitZoom(15);
+  expect(store.getSnapshot()).toBe(true); expect(listener).toHaveBeenCalledOnce();
+  store.publishFrame(16);
+  for (const zoom of [15.9, 15, 14, 14.5]) store.publishFrame(zoom);
+  store.commitZoom(14.5);
+  expect(store.getSnapshot()).toBe(false); expect(listener).toHaveBeenCalledTimes(2);
+  store.publishFrame(13.9);
+  expect(store.getSnapshot()).toBe(true); expect(listener).toHaveBeenCalledTimes(3);
 });
 
 it('изолирует независимые холсты и не считает нулевой масштаб обзором', () => {
