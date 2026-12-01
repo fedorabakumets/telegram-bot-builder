@@ -1,3 +1,4 @@
+/** @fileoverview Определение мобильного интерфейса с сохранением режима телефона при повороте экрана. */
 import * as React from "react"
 
 const MOBILE_BREAKPOINT = 768
@@ -17,7 +18,7 @@ function getTelegramPlatform(): 'mobile' | 'desktop' | null {
 
 /**
  * Определяет мобильное устройство.
- * Приоритет: Telegram Mini App platform → ширина экрана.
+ * Приоритет: платформа Telegram, узкое окно, затем сенсорный телефон по короткой стороне физического экрана.
  * @returns true если мобильное устройство
  */
 export function getIsMobile() {
@@ -28,7 +29,10 @@ export function getIsMobile() {
   if (tgPlatform !== null) return tgPlatform === 'mobile';
 
   const effectiveWidth = Math.min(window.innerWidth, document.documentElement.clientWidth);
-  return effectiveWidth < MOBILE_BREAKPOINT;
+  const shortScreenSide = Math.min(window.screen.width, window.screen.height);
+  const touchPhone = shortScreenSide > 0 && shortScreenSide < MOBILE_BREAKPOINT
+    && window.matchMedia?.('(pointer: coarse)').matches;
+  return effectiveWidth < MOBILE_BREAKPOINT || Boolean(touchPhone);
 }
 
 /**
@@ -44,11 +48,20 @@ export function useIsMobile() {
     if (getTelegramPlatform() !== null) return;
 
     const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
+    const pointer = window.matchMedia('(pointer: coarse)');
     const onChange = () => setIsMobile(getIsMobile());
 
     setIsMobile(getIsMobile());
     mql.addEventListener("change", onChange)
-    return () => mql.removeEventListener("change", onChange)
+    pointer.addEventListener('change', onChange);
+    window.addEventListener('resize', onChange);
+    window.screen.orientation?.addEventListener('change', onChange);
+    return () => {
+      mql.removeEventListener("change", onChange);
+      pointer.removeEventListener('change', onChange);
+      window.removeEventListener('resize', onChange);
+      window.screen.orientation?.removeEventListener('change', onChange);
+    };
   }, [])
 
   return isMobile

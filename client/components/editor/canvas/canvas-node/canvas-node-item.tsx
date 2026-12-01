@@ -87,7 +87,7 @@ interface CanvasNodeItemProps {
   /** Hover по узлу (стабильный) */
   onHover?: (nodeId: string | null) => void;
   /** Монтирование порта кнопки (стабильный) */
-  onButtonPortMount?: (buttonId: string, offset: { x: number; y: number }) => void;
+  onButtonPortMount?: (nodeId: string, buttonId: string, offset: { x: number; y: number }) => void;
 }
 
 /**
@@ -130,6 +130,9 @@ function CanvasNodeItemComponent({
 }: CanvasNodeItemProps) {
   /** Стабильная привязка узла не пересоздаёт нативные drag-слушатели на каждом кадре предпросмотра. */
   const handleMove = useCallback((position: Node['position']) => onNodeMove(node.id, position), [node.id, onNodeMove]);
+  /** Привязывает измерение к исходному узлу, сохраняя callback при движениях камеры. */
+  const handleButtonPortMount = useCallback((buttonId: string, offset: { x: number; y: number }) =>
+    onButtonPortMount?.(node.id, buttonId, offset), [node.id, onButtonPortMount]);
   return (
     <CanvasNode
       node={node}
@@ -158,7 +161,7 @@ function CanvasNodeItemComponent({
       isHoveredByConnection={isHoveredByConnection}
       forceHover={forceHover}
       onHover={onHover}
-      onButtonPortMount={onButtonPortMount}
+      onButtonPortMount={onButtonPortMount ? handleButtonPortMount : undefined}
       sheets={sheets}
       onMoveToSheet={onMoveNodeToSheet ? (sheetId) => onMoveNodeToSheet(node.id, sheetId) : undefined}
       projectId={projectId}

@@ -1,0 +1,59 @@
+/** @fileoverview Прогрев не переносится между листами с одинаковыми ID и из глобального обзора. */
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { CanvasContent } from '../canvas/canvas-content';
+import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
+import { overviewTestNode, OverviewSizeObserver } from './node-overview-fixture';
+
+const media = vi.hoisted(() => vi.fn());
+vi.mock('../canvas-node/image-attachment', async original => {
+  const actual = await original<typeof import('../canvas-node/image-attachment')>();
+  return { ...actual,
+    /** Фиксирует каждый рендер настоящего медиа, включая промежуточный первый коммит. */
+    ImageAttachment(props: Parameters<typeof actual.ImageAttachment>[0]) {
+      media(props.node.id);
+      return <actual.ImageAttachment {...props} />;
+    },
+  };
+});
+
+beforeEach(() => { media.mockClear(); vi.stubGlobal('ResizeObserver', OverviewSizeObserver); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+/** Создаёт реальную карточку с общей для повторного листа идентичностью ID.
+ * @param x - Положение карточки.
+ * @returns Стабильные свойства и управляемый пространственный канал.
+ */
+function fixture(x: number) {
+  const nodes = [{ ...overviewTestNode(), id: 'reused', position: { x, y: 100 } }];
+  const pan = { x: 0, y: 0 };
+  const store = createCanvasSpatialStore({ width: 800, height: 600 });
+  const stable = { nodes, pan, panRef: { current: pan }, zoomRef: { current: 100 }, selectedNodeId: null,
+    onNodeSelect: vi.fn(), onNodeDelete: vi.fn(), onNodeMove: vi.fn(), onSizeChange: vi.fn(),
+    nodeSizes: new Map([['reused', { width: 100, height: 100 }]]), showPortals: false, spatialStore: store };
+  return { stable, store };
+}
+
+it('не монтирует старый тёплый ID ни на одном коммите нового проекта', () => {
+  const { stable, store } = fixture(100);
+  const view = render(<CanvasContent {...stable} projectId={28} zoom={100} />);
+  act(() => store.publishFrame({ x: 0, y: -700 }, 100, 800, 600));
+  expect(view.container.querySelector('img')).not.toBeNull();
+  media.mockClear();
+  view.rerender(<CanvasContent {...stable} projectId={29} zoom={100} />);
+  expect(view.container.querySelector('img')).toBeNull();
+  expect(media).not.toHaveBeenCalled();
+});
+
+it('первое раскрытие из обзора открывает только видимые карточки без ложного прогрева', () => {
+  const { stable, store } = fixture(1500);
+  const view = render(<CanvasContent {...stable} projectId={28} zoom={1} />);
+  act(() => store.publishFrame({ x: 0, y: 0 }, 1, 800, 600));
+  expect(store.getSnapshot()?.has('reused')).toBe(true);
+  expect(view.container.querySelector('img')).toBeNull();
+  media.mockClear();
+  act(() => store.publishFrame({ x: 0, y: 0 }, 100, 800, 600));
+  view.rerender(<CanvasContent {...stable} projectId={28} zoom={100} />);
+  expect(view.container.querySelector('img')).toBeNull();
+  expect(media).not.toHaveBeenCalled();
+});

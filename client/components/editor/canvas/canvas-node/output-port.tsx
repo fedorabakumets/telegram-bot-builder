@@ -12,6 +12,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { PORT_COLORS, PortType } from './port-colors';
 import type { PortStartHandler } from './port-start-event';
 import { usePortTouchStart } from './use-port-touch-start';
+import { observePortLayout } from './observe-port-layout';
 
 /**
  * Пропсы компонента OutputPort
@@ -74,22 +75,31 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
     const nodeInnerEl = portEl.closest<HTMLElement>('[data-canvas-node]');
     if (!nodeInnerEl) return;
 
-    // Суммируем offsetLeft/offsetTop по цепочке от порта до nodeInnerEl
-    let xOffset = portEl.offsetLeft + portEl.offsetWidth; // правый край порта
-    let yOffset = portEl.offsetTop + portEl.offsetHeight / 2; // центр порта по Y
-    let el: HTMLElement | null = portEl.offsetParent as HTMLElement | null;
+    let previous: { x: number; y: number } | undefined;
+    /** Читает layout без преобразований камеры и пропускает неизменившиеся координаты. */
+    const measure = () => {
+      // Суммируем offsetLeft/offsetTop по цепочке от порта до nodeInnerEl
+      let xOffset = portEl.offsetLeft + portEl.offsetWidth; // правый край порта
+      let yOffset = portEl.offsetTop + portEl.offsetHeight / 2; // центр порта по Y
+      let el: HTMLElement | null = portEl.offsetParent as HTMLElement | null;
 
-    while (el && el !== nodeInnerEl) {
-      xOffset += el.offsetLeft;
-      yOffset += el.offsetTop;
-      el = el.offsetParent as HTMLElement | null;
-    }
+      while (el && el !== nodeInnerEl) {
+        xOffset += el.offsetLeft;
+        yOffset += el.offsetTop;
+        el = el.offsetParent as HTMLElement | null;
+      }
 
-    // Добавляем смещение самого nodeInnerEl относительно wrapperEl
-    xOffset += nodeInnerEl.offsetLeft;
-    yOffset += nodeInnerEl.offsetTop;
+      // Добавляем смещение самого nodeInnerEl относительно wrapperEl
+      xOffset += nodeInnerEl.offsetLeft;
+      yOffset += nodeInnerEl.offsetTop;
 
-    onMount(buttonId, { x: xOffset, y: yOffset });
+      if (previous?.x === xOffset && previous.y === yOffset) return;
+      previous = { x: xOffset, y: yOffset };
+      const offset = previous;
+      return () => onMount(buttonId, offset);
+    };
+    measure()?.();
+    return observePortLayout(nodeInnerEl, measure);
   }, [buttonId, onMount, layoutKey]);
 
   const handleMouseDown = (e: React.MouseEvent) => {

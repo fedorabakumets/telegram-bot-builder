@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import type { Node } from '@/types/bot';
 import { ConnectionsLayer } from '../canvas-node/connections-layer';
 import { syncBoundedConnectionSvgs } from '../canvas-node/bounded-connections-viewport';
+import { buttonPortKey } from '../canvas-node/button-port-key';
 
 /**
  * Разбирает один фактически рисуемый кубический сегмент для независимой проверки его размеров.
@@ -31,7 +32,7 @@ export function clippedConnectionFixture(kind: 'cross' | 'curve' | 'button' | 'l
   Object.freeze(nodes);
   const original = JSON.stringify(nodes);
   const sizes = new Map(nodes.map(node => [node.id, { width: button ? 320 : 200, height: button ? 111.5 : 100 }]));
-  const offsets = button ? new Map([['exact-button', { x: 100.25, y: 140.5 }]]) : undefined;
+  const offsets = button ? new Map([[buttonPortKey('source', 'exact-button'), { x: 100.25, y: 140.5 }]]) : undefined;
   const remove = vi.fn();
   const view = render(<div data-canvas-drop-zone="" data-testid="clipped-viewport" ref={element => {
     if (element) Object.defineProperties(element, { clientWidth: { configurable: true, value: 800 }, clientHeight: { configurable: true, value: 600 } });

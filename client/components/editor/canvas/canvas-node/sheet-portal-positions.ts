@@ -9,6 +9,7 @@
 
 import { Node } from '@/types/bot';
 import { SheetPortal } from '../canvas/utils/collect-cross-sheet-links';
+import { createPortalLineKey } from './portal-line-key';
 
 /** Отступ от крайней правой ноды до столбца порталов */
 const PORTAL_OFFSET_X = 250;
@@ -92,6 +93,8 @@ export function computePortalLines(
   nodeSizes: Map<string, { width: number; height: number }>,
 ): PortalLine[] {
   const result: PortalLine[] = [];
+  /** Ключ учитывает оба конца и различает повторные кнопочные переходы. */
+  const lineKey = createPortalLineKey();
 
   for (const portal of portals) {
     const portalPos = portalPositions.get(portal.sheetId);
@@ -109,7 +112,7 @@ export function computePortalLines(
       const sourceH = sourceSize?.height ?? 120;
 
       result.push({
-        key: `${link.sourceNodeId}->${portal.sheetId}-${link.connectionType}`,
+        key: lineKey('outgoing', portal.sheetId, link),
         x1: sourceNode.position.x + sourceW,
         y1: sourceNode.position.y + sourceH / 2,
         x2: targetX,
@@ -177,6 +180,8 @@ export function computeIncomingPortalLines(
   nodeSizes: Map<string, { width: number; height: number }>,
 ): PortalLine[] {
   const result: PortalLine[] = [];
+  /** Ключ учитывает разные источники одного целевого узла. */
+  const lineKey = createPortalLineKey();
 
   for (const portal of portals) {
     const portalPos = portalPositions.get(portal.sheetId);
@@ -194,7 +199,7 @@ export function computeIncomingPortalLines(
       const targetH = nodeSizes.get(link.targetNodeId)?.height ?? 120;
 
       result.push({
-        key: `incoming-${portal.sheetId}->${link.targetNodeId}-${link.connectionType}`,
+        key: lineKey('incoming', portal.sheetId, link),
         x1: sourceX,
         y1: sourceY,
         x2: targetNode.position.x,

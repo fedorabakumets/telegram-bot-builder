@@ -11,7 +11,7 @@ export type { DraftConnection } from './connection-drag-types';
  * @param params - Актуальные узлы, камера и обработчик сохранения связи.
  * @returns Временная линия, подсветка цели и обработчик начала с порта.
  */
-export function useConnectionDrag({ nodes, zoom, pan, canvasRef, nodeSizes, onConnectionComplete,
+export function useConnectionDrag({ nodes, zoom, pan, zoomRef, panRef, canvasRef, nodeSizes, onConnectionComplete,
   scopeKey }: UseConnectionDragParams): UseConnectionDragResult {
   const [draftConnection, setDraftConnection] = useState<DraftConnection | null>(null);
   const [hoveredTargetNodeId, setHoveredTargetNodeId] = useState<string | null>(null);
@@ -20,8 +20,8 @@ export function useConnectionDrag({ nodes, zoom, pan, canvasRef, nodeSizes, onCo
   /** Нативные обработчики подключаются сразу, не ожидая рендера после touchstart. */
   const cleanupRef = useRef<(() => void) | null>(null);
   const draftScopeRef = useRef(scopeKey);
-  const latestRef = useRef({ nodes, zoom, pan, nodeSizes, onConnectionComplete, scopeKey });
-  latestRef.current = { nodes, zoom, pan, nodeSizes, onConnectionComplete, scopeKey };
+  const latestRef = useRef({ nodes, zoom, pan, zoomRef, panRef, nodeSizes, onConnectionComplete, scopeKey });
+  latestRef.current = { nodes, zoom, pan, zoomRef, panRef, nodeSizes, onConnectionComplete, scopeKey };
 
   /** Удаляет временную линию без создания или сохранения связи. */
   const cancel = useCallback(() => {
@@ -37,7 +37,10 @@ export function useConnectionDrag({ nodes, zoom, pan, canvasRef, nodeSizes, onCo
   const screenToCanvas = useCallback((x: number, y: number) => {
     const container = canvasRef.current?.parentElement ?? canvasRef.current;
     const viewport = getCanvasViewportMetrics(container);
-    return viewport ? screenPointToCanvasPoint(x, y, viewport, latestRef.current.pan, latestRef.current.zoom) : { x, y };
+    /** Нативный wheel/pinch уже мог изменить камеру, пока props ещё содержат предыдущий снимок. */
+    const current = latestRef.current;
+    return viewport ? screenPointToCanvasPoint(x, y, viewport,
+      current.panRef?.current ?? current.pan, current.zoomRef?.current ?? current.zoom) : { x, y };
   }, [canvasRef]);
 
   /** Находит цель по конечной геометрии, исключая исходный узел. */
@@ -73,13 +76,18 @@ export function useConnectionDrag({ nodes, zoom, pan, canvasRef, nodeSizes, onCo
     if (!draft) return;
     if (draftScopeRef.current !== latestRef.current.scopeKey
       || !latestRef.current.nodes.some(node => node.id === draft.fromNodeId)) { cancel(); return; }
+    /** Скрытая геометрия за viewport не должна становиться целью отпускания над соседней панелью. */
+    const viewport = (canvasRef.current?.parentElement ?? canvasRef.current)?.getBoundingClientRect();
+    if (!viewport || !Number.isFinite(screenX) || !Number.isFinite(screenY)
+      || screenX < viewport.left || screenY < viewport.top
+      || screenX > viewport.left + viewport.width || screenY > viewport.top + viewport.height) { cancel(); return; }
     const { x, y } = screenToCanvas(screenX, screenY);
     const targetId = findNodeAtPoint(x, y, draft.fromNodeId);
     cancel();
     if (targetId) latestRef.current.onConnectionComplete({
       sourceNodeId: draft.fromNodeId, targetNodeId: targetId, portType: draft.portType, buttonId: draft.buttonId,
     });
-  }, [cancel, screenToCanvas, findNodeAtPoint]);
+  }, [cancel, screenToCanvas, findNodeAtPoint, canvasRef]);
 
   useEffect(() => {
     const draft = draftRef.current;

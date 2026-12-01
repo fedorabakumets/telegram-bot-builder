@@ -228,11 +228,12 @@ export function useCanvasViewport({
   }, [canvasRef]);
 
   const getContainerDimensions = useCallback(() => {
-    if (canvasRef.current?.parentElement) {
-      const rect = canvasRef.current.parentElement.getBoundingClientRect();
-      return { width: rect.width - 64, height: rect.height - 64 };
+    /** Центр кнопочного зума принадлежит фактическому холсту, а не внешнему контейнеру с панелями. */
+    if (canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
     }
-    return { width: window.innerWidth - 64, height: window.innerHeight - 64 };
+    return { width: window.innerWidth, height: window.innerHeight };
   }, [canvasRef]);
 
   /**
@@ -243,6 +244,9 @@ export function useCanvasViewport({
    */
   const zoomFromCenter = useCallback((newZoom: number) => {
     if (newZoom === zoomRef.current) return;
+    /** Кнопочная команда забирает камеру у прежнего касания или мышиного pan без отката его последней точки. */
+    cancelTouchRef.current();
+    mousePanningRef.current = false; setIsPanning(false);
     const { width, height } = getContainerDimensions();
     const centerX = width / 2;
     const centerY = height / 2;
@@ -284,6 +288,9 @@ export function useCanvasViewport({
 
   const resetZoom = useCallback(() => {
     if (zoomRef.current === 100 && panRef.current.x === 0 && panRef.current.y === 0) return;
+    /** Старая опора touch-pan не должна восстанавливать масштаб после команды сброса. */
+    cancelTouchRef.current();
+    mousePanningRef.current = false; setIsPanning(false);
     const newPan = { x: 0, y: 0 };
     zoomRef.current = 100;
     panRef.current = newPan;
@@ -350,11 +357,19 @@ export function useCanvasViewport({
     }
   }, [isEmptyTarget, onEmptyLeftClick, canvasRef, stopTransformAnimation]);
 
-  const handleMouseUp = useCallback(() => {
+  /** Фиксирует собственную последнюю точку отпускания, которую браузер мог не прислать отдельным mousemove. */
+  const handleMouseUp = useCallback((event?: { /** Горизонтальная координата отпускания. */ clientX: number; /** Вертикальная координата отпускания. */ clientY: number }) => {
+    if (mousePanningRef.current && event) {
+      const next = { x: lastPanPosition.x + event.clientX - panStart.x, y: lastPanPosition.y + event.clientY - panStart.y };
+      if (next.x !== panRef.current.x || next.y !== panRef.current.y) {
+        panRef.current = next;
+        scheduleFlush(next, zoomRef.current);
+      }
+    }
     mousePanningRef.current = false;
     setIsPanning(false);
     if (paintFrameRef.current) commitViewport();
-  }, [commitViewport]);
+  }, [commitViewport, lastPanPosition, panStart, scheduleFlush]);
 
   const handleContextMenu = useCallback((e: ReactMouseEvent) => {
     if ((e.target as HTMLElement).closest('[data-canvas-node]')) return;
@@ -383,7 +398,9 @@ export function useCanvasViewport({
    * @param event - Системная отмена касания либо отсутствие события при потере окна.
    */
   const cancelViewportGesture = useCallback((event?: TouchEvent) => {
-    cancelTouch(event);
+    /** Системная отмена относится к камере лишь при владении её контактами; blur/resize отменяют безусловно. */
+    const owned = cancelTouch(event);
+    if (event && !owned) return;
     mousePanningRef.current = false;
     setIsPanning(false);
     stopTransformAnimation();
@@ -406,8 +423,9 @@ export function useCanvasViewport({
 
   /** После жеста пальцем фиксируем камеру в состоянии React */
   const handleTouchEnd = useCallback((e: TouchEvent) => {
-    endTouch(e);
-    if (e.touches.length === 0 && paintFrameRef.current) commitViewport();
+    /** Палец вне холста может оставаться на экране после завершения всех контактов камеры. */
+    const finished = endTouch(e);
+    if (finished && paintFrameRef.current) commitViewport();
   }, [endTouch, commitViewport]);
 
   useEffect(() => {
@@ -453,11 +471,8 @@ export function useCanvasViewport({
       panRef.current = newPan;
       scheduleFlush(newPan, zoomRef.current);
     };
-    const onUp = () => {
-      mousePanningRef.current = false;
-      setIsPanning(false);
-      if (paintFrameRef.current) commitViewport();
-    };
+    /** Внешнее отпускание использует тот же конечный экранный адрес, что и отпускание внутри холста. */
+    const onUp = (event: MouseEvent) => { if (mousePanningRef.current) handleMouseUp(event); };
     const preventPageZoom = (e: WheelEvent) => {
       if (e.ctrlKey) e.preventDefault();
     };
@@ -471,7 +486,7 @@ export function useCanvasViewport({
       document.removeEventListener('mouseup', onUp);
       document.removeEventListener('wheel', preventPageZoom);
     };
-  }, [isPanning, panStart, lastPanPosition, scheduleFlush, commitViewport]);
+  }, [isPanning, panStart, lastPanPosition, scheduleFlush, handleMouseUp]);
 
   return {
     pan,

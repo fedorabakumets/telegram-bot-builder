@@ -61,11 +61,12 @@ export function KeyboardShortcutsHelp() {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600 dark:text-gray-400">Дублировать:</span>
-                <code className="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">Ctrl + C / D</code>
+                {/** Дублирование отделено от обычного копирования в буфер. */}
+                <code className="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">Ctrl + D</code>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600 dark:text-gray-400">Копировать (буфер):</span>
-                <code className="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">Ctrl + Shift + C</code>
+                <code className="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">Ctrl + C / Ctrl + Shift + C</code>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-600 dark:text-gray-400">Вставить (буфер):</span>

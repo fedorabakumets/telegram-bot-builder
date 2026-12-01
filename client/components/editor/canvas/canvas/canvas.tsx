@@ -21,6 +21,7 @@ import { useCommittedConnectionsCamera } from './use-committed-connections-camer
 import { useEditorCullSync } from './use-editor-cull-sync';
 import { CANVAS_OVERVIEW_BOOTSTRAP_NODES, createCanvasOverviewStore } from './canvas-overview-store';
 import { createCanvasSpatialStore } from './canvas-spatial-store';
+import { useScopedNodeMeasurements } from './use-scoped-node-measurements';
 import { useCanvasAutoFit } from './use-canvas-auto-fit';
 import { CanvasToolbar } from './canvas-toolbar';
 import { EditorCanvasSideControls } from './editor-canvas-side-controls';
@@ -31,6 +32,7 @@ import { MobileCanvasFab } from './mobile-canvas-fab';
 import { useConnectionDrag } from './use-connection-drag';
 import { useCanvasViewHistory } from './use-canvas-view-history';
 import { hasCanvasShortcutBlocker } from './canvas-shortcut-scope';
+import { handleCanvasSelectionShortcut, isCanvasTextInput } from './canvas-selection-shortcuts';
 import { useMarqueeSelection } from './use-marquee-selection';
 import { useMoveNodesToSheet } from './use-move-nodes-to-sheet';
 import { useMoveNodesToProject } from './use-move-nodes-to-project';
@@ -121,6 +123,8 @@ interface CanvasProps {
   onNodeAdd: (node: Node) => void;
   /** Колбэк при удалении узла */
   onNodeDelete: (nodeId: string) => void;
+  /** Атомарное удаление группы с одним шагом отмены. */
+  onNodesDelete?: (nodeIds: string[]) => void;
   /** Колбэк при дублировании узла */
   onNodeDuplicate?: (nodeId: string, targetPosition?: { x: number; y: number }) => void;
   /** Колбэк при перемещении узла */
@@ -247,6 +251,7 @@ export function Canvas({
   onNodeAdd,
   onNodeDelete,
   onNodeDuplicate,
+  onNodesDelete,
   onNodeMove,
   onNodeMoveStart,
   onNodeMoveEnd,
@@ -321,8 +326,8 @@ export function Canvas({
   const [lastClickPosition, setLastClickPosition] = useState({ x: 100, y: 100 });
   const [clickTransform, setClickTransform] = useState({ pan: { x: 0, y: 0 }, zoom: 100 });
 
-  // Состояние для хранения реальных размеров узлов
-  const [nodeSizes, setNodeSizes] = useState<Map<string, { width: number; height: number }>>(new Map());
+  /** Реальные размеры не переходят между листами и не сохраняют удалённые узлы. */
+  const { nodeSizes, handleNodeSizeChange } = useScopedNodeMeasurements(`${projectId ?? ''}:${botData?.activeSheetId ?? ''}`, nodes);
   const nodeSizesRef = useRef(nodeSizes);
   nodeSizesRef.current = nodeSizes;
   /** Id, которые куллинг не скрывает. Обновляется в useEditorCullSync */
@@ -368,7 +373,7 @@ export function Canvas({
     finishMarquee,
     clearSelection,
     toggleNodeSelection,
-  } = useMarqueeSelection();
+  } = useMarqueeSelection(`${projectId ?? ''}:${botData?.activeSheetId ?? ''}`);
 
   /** Пустой фон сетки редактора — для pan / marquee */
   const isEditorEmptyTarget = useCallback((target: HTMLElement) => (
@@ -944,6 +949,9 @@ export function Canvas({
     nodes,
     zoom,
     pan,
+    /** Геометрия подтверждения связи читает кадр камеры до отложенного React-коммита. */
+    zoomRef,
+    panRef,
     canvasRef,
     nodeSizes,
     onConnectionComplete: handleConnectionComplete,
@@ -1061,26 +1069,10 @@ export function Canvas({
     return () => {};
   }, [isSelecting]);
 
-  // Обработчик изменения размеров узлов
-  /**
-   * Запоминает размер узла. Нулевые замеры (display:none при куллинге) не затирают прошлый.
-   * @param nodeId - Идентификатор узла
-   * @param size - Ширина и высота border-box
-   */
-  const handleNodeSizeChange = useCallback((nodeId: string, size: { width: number; height: number }) => {
-    if (size.width < 1 || size.height < 1) return;
-    setNodeSizes(prev => {
-      const current = prev.get(nodeId);
-      if (current && current.width === size.width && current.height === size.height) return prev;
-      const newMap = new Map(prev);
-      newMap.set(nodeId, size);
-      return newMap;
-    });
-  }, []);
-
   // Отдельный эффект для передачи размеров в родительский компонент
   useEffect(() => {
-    if (onNodeSizesChange && nodeSizes.size > 0) {
+    /** Пустой новый лист также сбрасывает геометрию, сохранённую родителем. */
+    if (onNodeSizesChange) {
       onNodeSizesChange(nodeSizes);
     }
   }, [nodeSizes, onNodeSizesChange]);
@@ -1293,16 +1285,15 @@ export function Canvas({
     const handleKeyDown = (e: KeyboardEvent) => {
       /** Редактор JSON и открытая история владеют вводом до команд фонового холста. */
       if (canvasView === 'json' || hasCanvasShortcutBlocker(document)) return;
+      /** Незавершённый ввод IME принадлежит редактору текста. */
+      if (e.isComposing) return;
+      /** Групповое выделение имеет приоритет над сохранённым одиночным узлом. */
+      if (handleCanvasSelectionShortcut(e, { selectedIds: selectedNodeIds, selectedId: selectedNodeId,
+        copy: onCopyToClipboard, remove: onNodeDelete, removeMany: onNodesDelete, clear: clearSelection })) return;
 
       // Проверяем, что фокус не находится на input или textarea
       const target = e.target as HTMLElement;
-      const isInputField =
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.contentEditable === 'true' ||
-        !!target.closest('[contenteditable="true"]') ||
-        !!target.closest('.monaco-editor') ||
-        !!target.closest('[data-properties-panel]');
+      const isInputField = isCanvasTextInput(target);
 
       if (!isInputField) {
         // Escape — сначала восстанавливает предыдущий вид, иначе снимает выделение
@@ -1333,7 +1324,7 @@ export function Canvas({
 
       if (e.ctrlKey || e.metaKey) {
         // Ctrl+F — открыть поиск узлов (e.code не зависит от раскладки клавиатуры)
-        if (e.code === 'KeyF' && !e.shiftKey) {
+        if (e.code === 'KeyF' && !e.shiftKey && !isInputField) {
           e.preventDefault();
           setSearchOpen(true);
           return;
@@ -1442,12 +1433,8 @@ export function Canvas({
           case 'С':
             e.preventDefault();
             e.stopPropagation();
-            // Ctrl+C без Shift - дублирование узла
-            if (selectedNodeId && onNodeDuplicate) {
-              const node = nodes.find(n => n.id === selectedNodeId);
-              addAction('duplicate', `Дублирован узел "${node?.type || 'Unknown'}"`);
-              onNodeDuplicate(selectedNodeId, getPastePosition());
-            }
+            /** Ctrl+C копирует; мгновенное дублирование остаётся на Ctrl+D. */
+            if (selectedNodeId) onCopyToClipboard?.([selectedNodeId]);
             break;
           case 'd':
           case 'D':
@@ -1495,7 +1482,7 @@ export function Canvas({
       document.removeEventListener('gesturechange', handleGesture);
       document.removeEventListener('gestureend', handleGesture);
     };
-  }, [zoomIn, zoomOut, resetZoom, fitToContent, onUndo, onRedo, canUndo, canRedo, onSave, isSaving, selectedNodeId, onNodeDelete, onNodeDuplicate, nodes, addAction, getPastePosition, onPasteFromClipboard, onCopyToClipboard, canvasView, clearSelection, selectedNodeIds, tool, setTool, canRestorePreviousView, restorePreviousView]);
+  }, [zoomIn, zoomOut, resetZoom, fitToContent, onUndo, onRedo, canUndo, canRedo, onSave, isSaving, selectedNodeId, onNodeDelete, onNodesDelete, onNodeDuplicate, nodes, addAction, getPastePosition, onPasteFromClipboard, onCopyToClipboard, canvasView, clearSelection, selectedNodeIds, tool, setTool, canRestorePreviousView, restorePreviousView]);
 
   // Глобальные обработчики рисования рамки выделения (marquee)
   useEffect(() => {
@@ -1785,9 +1772,11 @@ export function Canvas({
   const handleGroupDelete = useCallback(() => {
     if (selectedNodeIds.size === 0 || !onNodeDelete) return;
     addAction('delete', `Удалено узлов: ${selectedNodeIds.size}`);
-    selectedNodeIds.forEach(id => onNodeDelete(id));
+    /** Предпочитаем один снимок и одно обновление данных для всей группы. */
+    if (onNodesDelete) onNodesDelete([...selectedNodeIds]);
+    else selectedNodeIds.forEach(id => onNodeDelete(id));
     clearSelection();
-  }, [selectedNodeIds, onNodeDelete, addAction, clearSelection]);
+  }, [selectedNodeIds, onNodeDelete, onNodesDelete, addAction, clearSelection]);
 
   /** Групповое копирование выделенных узлов в буфер обмена */
   const handleGroupCopy = useCallback(() => {

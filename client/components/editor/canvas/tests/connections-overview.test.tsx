@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { Node } from '@/types/bot';
 import { ConnectionsLayer } from '../canvas-node/connections-layer';
+import { buttonPortKey } from '../canvas-node/button-port-key';
 
 /** Узлы с обычным переходом и отдельным выходом inline-кнопки. */
 const nodes = [
@@ -16,7 +17,7 @@ const nodes = [
 /** Измеренные размеры узлов не меняются при переключении детализации. */
 const nodeSizes = new Map(nodes.map(node => [node.id, { width: 320, height: 120 }]));
 /** Измеренный порт кнопки должен сохраняться и в обзорном режиме. */
-const buttonPortYOffsets = new Map([['button', { x: 310, y: 95 }]]);
+const buttonPortYOffsets = new Map([[buttonPortKey('from', 'button'), { x: 310, y: 95 }]]);
 
 /**
  * Читает геометрию, стиль и стрелки основных линий, исключая декоративные копии.

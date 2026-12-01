@@ -2,8 +2,9 @@
  * @fileoverview Хук управления узлами редактора бота и миграциями при загрузке.
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useLayoutEffect } from 'react';
 import { useNodeHistory } from './use-node-history';
+import { updateNodeReferencesInData } from '@/utils/sheets/sheet-node-references';
 import { Node, Button, BotData } from '@shared/schema';
 import { applyTemplateLayout } from '@/utils/hierarchical-layout';
 import { generateNewId } from './utils/extract-base-id';
@@ -34,6 +35,8 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
   const [nodes, setNodes] = useState<Node[]>(initialData?.nodes || []);
   /** ID выбранного в данный момент узла */
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  /** Совпадающий ID в другом проекте или листе не наследует прежнее одиночное выделение. */
+  useLayoutEffect(() => { setSelectedNodeId(null); }, [historyScope]);
 
   /** Флаг, указывающий на то, что узел в данный момент перетаскивается */
   const [isNodeBeingDragged, setIsNodeBeingDragged] = useState(false);
@@ -186,9 +189,9 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
 
   /**
    * Обновляет весь массив узлов
-   * @param newNodes - Новый массив узлов
+   * @param newNodes - Новый массив или преобразование последнего состояния для последовательных групповых команд.
    */
-  const updateNodes = useCallback((newNodes: Node[]) => {
+  const updateNodes = useCallback((newNodes: Node[] | ((previous: Node[]) => Node[])) => {
     setNodes(newNodes);
   }, []);
 
@@ -303,10 +306,15 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
   const duplicateNode = useCallback((nodeId: string, targetPosition?: { x: number; y: number }) => {
     const nodeToDuplicate = nodes.find(node => node.id === nodeId);
     if (!nodeToDuplicate) return;
+    /** Дублирование является одной отменяемой командой. */
+    saveToHistory();
 
+    /** Самоссылки одиночной копии остаются внутри копии, внешние переходы сохраняются. */
+    const newId = generateNewId(nodeId, 'copy');
     const duplicatedNode: Node = {
       ...JSON.parse(JSON.stringify(nodeToDuplicate)),
-      id: generateNewId(nodeId, 'copy'),
+      id: newId,
+      data: updateNodeReferencesInData(nodeToDuplicate.data, new Map([[nodeId, newId]])),
       position: targetPosition ?? {
         x: nodeToDuplicate.position.x,
         y: nodeToDuplicate.position.y
@@ -324,6 +332,8 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
   const duplicateNodes = useCallback((nodeIds: string[]) => {
     const nodesToDuplicate = nodes.filter(node => nodeIds.includes(node.id));
     if (nodesToDuplicate.length === 0) return;
+    /** Общий снимок сохраняет группу одним шагом отмены. */
+    saveToHistory();
 
     const idMapping: { [oldId: string]: string } = {};
     const duplicatedNodes: Node[] = [];
@@ -345,7 +355,11 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
       duplicatedNodes.push(duplicatedNode);
     });
 
-    setNodes(prev => [...prev, ...duplicatedNodes]);
+    /** Перенаправляем внутренние связи группы на копии после создания всех идентификаторов. */
+    const duplicatedWithLinks = duplicatedNodes.map(node => ({ ...node,
+      data: updateNodeReferencesInData(node.data, new Map(Object.entries(idMapping))),
+    }));
+    setNodes(prev => [...prev, ...duplicatedWithLinks]);
 
     // Выбираем первый скопированный узел
     if (duplicatedNodes.length > 0) {
@@ -395,7 +409,7 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
       const clipboardData = JSON.parse(clipboardDataStr);
 
       // Проверяем что данные корректны и не слишком старые (24 часа)
-      if (!clipboardData.nodes || !Array.isArray(clipboardData.nodes) ||
+      if (!clipboardData.nodes || !Array.isArray(clipboardData.nodes) || !clipboardData.nodes.length ||
         !clipboardData.timestamp || Date.now() - clipboardData.timestamp > 24 * 60 * 60 * 1000) {
         return false;
       }
@@ -434,8 +448,13 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
         pastedNodes.push(pastedNode);
       });
 
-      // Добавляем элементы на холст
-      setNodes(prev => [...prev, ...pastedNodes]);
+      /** Вставленная группа сохраняет внутренние связи независимо от исходного проекта. */
+      const pastedWithLinks = pastedNodes.map(node => ({ ...node,
+        data: updateNodeReferencesInData(node.data, new Map(Object.entries(idMapping))),
+      }));
+      /** Клавиатурная вставка вызывает хук напрямую и должна сама сохранять историю. */
+      saveToHistory();
+      setNodes(prev => [...prev, ...pastedWithLinks]);
 
       // Выбираем первый вставленный узел
       if (pastedNodes.length > 0) {
@@ -447,7 +466,7 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
       console.error('Ошибка при вставке из буфера обмена:', error);
       return false;
     }
-  }, []);
+  }, [saveToHistory]);
 
   /**
    * Проверяет наличие валидных данных в буфере обмена
