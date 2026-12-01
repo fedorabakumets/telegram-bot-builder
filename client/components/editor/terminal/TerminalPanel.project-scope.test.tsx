@@ -25,7 +25,7 @@ vi.mock('../database/user-database/components/header/project-selector', () => ({
 function Existing({ history = false }: { /** Открыть сохранённую историю вместо живого потока. */ history?: boolean }) {
   const { addTerminal, openHistoryTab } = useActiveTerminals();
   useEffect(() => {
-    if (history) openHistoryTab({ projectId: 12, tokenId: 8, botName: 'A', launchId: 5 });
+    if (history) openHistoryTab({ projectId: 12, tokenId: 8, botName: 'A', launchId: 5, launchStartedAt: null });
     else addTerminal({ projectId: 12, tokenId: 8, botName: 'A', isRunning: false });
   }, [addTerminal, openHistoryTab, history]);
   return null;

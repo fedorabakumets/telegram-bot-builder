@@ -27,7 +27,7 @@ it.each([true, false])('передаёт проект, список и callback 
   render(<ActiveTerminalsProvider><BotLayout projectId={35} projectName="Пустой"
     allProjects={[{ id: 35, name: 'Пустой' }, { id: 28, name: 'Тест' }]} onProjectChange={change} />
   </ActiveTerminalsProvider>);
-  if (!desktop) fireEvent.click(screen.getByRole('button', { name: 'Терминал', exact: true }));
+  if (!desktop) fireEvent.click(screen.getByRole('button', { name: 'Терминал' }));
   const scope = await screen.findByTestId('terminal-scope');
   expect(scope).toHaveTextContent('35');
   fireEvent.click(scope);
