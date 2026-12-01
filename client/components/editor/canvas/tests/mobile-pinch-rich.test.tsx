@@ -94,9 +94,12 @@ it('после zoom сохраняет 1↔2, отмену и следующий
   touch(view.root, 'touchcancel', [], [first]);
   expect(view.camera().viewportLiveRef.current).toBe(false);
   const before = { ...view.camera().panRef.current };
-  touch(view.root, 'touchstart', [{ ...finger(1, 150, 400), target: view.root }]);
-  touch(view.root, 'touchmove', [{ ...finger(1, 170, 430), target: view.root }]);
-  touch(view.root, 'touchend', [], [{ ...finger(1, 170, 430), target: view.root }]); finishMobileFrames();
+  /** Структурные контакты сохраняют нативную цель, не расширяя минимальный тип общего генератора касаний. */
+  const start = [{ ...finger(1, 150, 400), target: view.root }];
+  const end = [{ ...finger(1, 170, 430), target: view.root }];
+  touch(view.root, 'touchstart', start);
+  touch(view.root, 'touchmove', end);
+  touch(view.root, 'touchend', [], end); finishMobileFrames();
   expect(view.camera().panRef.current).toEqual({ x: before.x + 20, y: before.y + 30 });
   expect(view.edit).not.toHaveBeenCalled(); expect(JSON.stringify(view.nodes)).toBe(view.original);
 });
