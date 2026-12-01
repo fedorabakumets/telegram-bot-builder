@@ -10,6 +10,7 @@
 import { DraftConnection } from '../canvas/use-connection-drag';
 import { PORT_COLORS } from './port-colors';
 import { BoundedConnectionsSvg } from './bounded-connections-svg';
+import { connectionBoundsAttribute } from './connection-viewport-geometry';
 
 interface DraftConnectionLayerProps {
   /** Текущее временное соединение (null если не тянем) */
@@ -47,10 +48,12 @@ export function DraftConnectionLayer({ draftConnection }: DraftConnectionLayerPr
           <polygon points="0 0, 10 3.5, 0 7" fill={color} opacity={0.9} />
         </marker>
       </defs>
+      <g data-canvas-edge-bounds={connectionBoundsAttribute(d)} data-canvas-edge-path={d}>
       {/* Тень */}
-      <path d={d} fill="none" stroke={color} strokeWidth={4} strokeOpacity={0.15} strokeDasharray="8 5" />
+      <path data-canvas-edge-geometry="" d={d} fill="none" stroke={color} strokeWidth={4} strokeOpacity={0.15} strokeDasharray="8 5" />
       {/* Основная линия */}
       <path
+        data-canvas-edge-geometry="" data-canvas-edge-marker="draft-arrow"
         d={d}
         fill="none"
         stroke={color}
@@ -59,6 +62,7 @@ export function DraftConnectionLayer({ draftConnection }: DraftConnectionLayerPr
         strokeDasharray="8 5"
         markerEnd="url(#draft-arrow)"
       />
+      </g>
     </BoundedConnectionsSvg>
   );
 }

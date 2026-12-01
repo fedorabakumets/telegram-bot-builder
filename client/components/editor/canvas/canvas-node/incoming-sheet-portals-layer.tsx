@@ -63,9 +63,8 @@ function IncomingSheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavig
           const d = `M ${x1},${y1} C ${x1 + curve},${y1} ${x2 - curve},${y2} ${x2},${y2}`;
 
           return (
-            <path
-              key={key}
-              data-canvas-edge-bounds={connectionBoundsAttribute(d)}
+            <g key={key} data-canvas-edge-bounds={connectionBoundsAttribute(d)} data-canvas-edge-path={d}>
+            <path data-canvas-edge-geometry=""
               d={d}
               fill="none"
               stroke="#14b8a6"
@@ -73,6 +72,7 @@ function IncomingSheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavig
               strokeDasharray="6 4"
               strokeOpacity={0.5}
             />
+            </g>
           );
         })}
       </BoundedConnectionsSvg>
