@@ -10,6 +10,8 @@ export interface CanvasFitOptions {
 }
 /** Настройки автоматического вписывания листа. */
 interface UseCanvasAutoFitParams {
+  /** Область проекта и листа, различающая импортированные графы с одинаковыми ID. */
+  scopeKey?: string;
   /** Включено ли автоматическое вписывание. */
   autoFitOnLoad?: boolean;
   /** Запрещено ли двигать камеру при удалённой синхронизации. */
@@ -30,8 +32,9 @@ interface UseCanvasAutoFitParams {
  * @returns Готовность стартовой камеры, привязанная к составу конкретного листа.
  */
 export function useCanvasAutoFit(options: UseCanvasAutoFitParams): { /** Готова ли начальная камера текущего листа. */ initialViewportReady: boolean } {
-  const { autoFitOnLoad, suppressAutoFit, fitTrigger, nodes, nodeSizes, fitToContentRef } = options;
-  const key = buildNodesKey(nodes);
+  const { autoFitOnLoad, suppressAutoFit, fitTrigger, scopeKey, nodes, nodeSizes, fitToContentRef } = options;
+  /** Длина области исключает коллизии разделителей; новый запрос FIT создаёт самостоятельную стартовую камеру. */
+  const key = `${scopeKey?.length ?? 0}:${scopeKey ?? ''}:${fitTrigger ?? 0}:${buildNodesKey(nodes)}`;
   const latest = useRef({ key, autoFitOnLoad, suppressAutoFit });
   latest.current = { key, autoFitOnLoad, suppressAutoFit };
   const [readyKey, setReadyKey] = useState<string | null>(null);
