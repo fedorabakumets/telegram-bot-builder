@@ -1,6 +1,7 @@
 /** @fileoverview Узел редактора с локальным предпросмотром перемещения и отменой жестов. */
 
 import { Node } from '@/types/bot';
+import { CanvasNodeOverview } from './canvas-node-overview';
 import { snappedDragPosition } from './snapped-drag-position';
 import { useNodeTouchDrag } from './use-node-touch-drag';
 import { isNodeTouchTargetIgnored } from './node-touch-types';
@@ -95,6 +96,10 @@ import { getKeyboardNodeWidth } from '../utils/get-keyboard-node-width';
  */
 interface CanvasNodeProps {
   node: Node;
+  /** Обзорный масштаб: скрывает тяжёлые превью неактивных карточек. */
+  overview?: boolean;
+  /** Последний измеренный размер полного узла; сохраняет геометрию связей в обзоре. */
+  overviewSize?: { /** Ширина карточки. */ width: number; /** Высота карточки. */ height: number };
   allNodes?: Node[];
   isSelected?: boolean;
   /** Узел выделен рамкой (мульти-выделение) — отдельная индиго-подсветка */
@@ -176,7 +181,7 @@ interface CanvasNodeProps {
  * @param {CanvasNodeProps} props - Свойства компонента
  * @returns {JSX.Element} Компонент узла на холсте
  */
-export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClick, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
+export function CanvasNode({ node, overview = false, overviewSize, allNodes, isSelected, isMultiSelected, onClick, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   // Ref для dragOffset — позволяет читать актуальное значение в handleMouseMove
@@ -346,6 +351,15 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     return () => {};
   }, [isDragging, onMove]);
 
+  const isDragActive = isDragging || isTouchDragging;
+  const [isHovered, setIsHovered] = useState(false);
+  /** ����������� hover: ��������� ��� �������������� �� �������� */
+  const effectiveHover = isHovered || !!forceHover;
+
+  /** Выбранные, перемещаемые и редактируемые узлы сохраняют полное содержимое при любом масштабе. */
+  const isOverview = overview && !isSelected && !isMultiSelected && !isDragActive
+    && !isConnectionSource && !isConnectionTarget && !forceHover && !menu.visible;
+
   /**
    * ResizeObserver для измерения border-box размеров wrapper-div узла.
    *
@@ -355,13 +369,16 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
    * без каких-либо дополнительных смещений.
    */
   useEffect(() => {
-    if (!onSizeChange || !nodeRef.current) return;
+    /** Обзорный прямоугольник не заменяет точные размеры полного узла в кэше геометрии. */
+    if (isOverview || !onSizeChange || !nodeRef.current) return;
 
     // wrapper-div — родитель внутреннего div (nodeRef)
     const wrapperEl = nodeRef.current.parentElement;
     if (!wrapperEl) return;
 
     const resizeObserver = new ResizeObserver((entries) => {
+      /** Отложенное уведомление старого наблюдателя не должно подменять кэш обзорной геометрией. */
+      if (nodeRef.current?.dataset.nodeOverview === 'true') return;
       for (const entry of entries) {
         let width: number;
         let height: number;
@@ -387,18 +404,13 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     return () => {
       resizeObserver.disconnect();
     };
-  }, [node.id, onSizeChange]);
-
-  const isDragActive = isDragging || isTouchDragging;
-  const [isHovered, setIsHovered] = useState(false);
-  /** ����������� hover: ��������� ��� �������������� �� �������� */
-  const effectiveHover = isHovered || !!forceHover;
+  }, [node.id, onSizeChange, isOverview]);
 
   /** Динамическая ширина узла keyboard по числу колонок и длине текста кнопок */
   const keyboardNodeWidth = useMemo(() => {
-    if (node.type !== 'keyboard') return undefined;
+    if (isOverview || node.type !== 'keyboard') return undefined;
     return getKeyboardNodeWidth(node);
-  }, [node]);
+  }, [node, isOverview]);
 
   return (
     /**
@@ -421,6 +433,7 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
       onMouseEnter={() => { setIsHovered(true); onHover?.(node.id); }}
       onMouseLeave={() => { setIsHovered(false); onHover?.(null); }}
     >
+      {!isOverview && <>
       {/* Кнопки действий — снаружи основного div, позиционируются относительно wrapper */}
       <NodeActions onDuplicate={onDuplicateAtPosition ?? onDuplicate} onDelete={onDelete} isSelected={isSelected} />
 
@@ -434,12 +447,15 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
         <OutputPort portType={node.type === 'input' ? 'input-target' : 'auto-transition'} onPortMouseDown={handlePortMouseDown} isActive={isConnectionSource} />
       ) : null}
 
+      </>}
+
       {/* Основной div узла — только визуальное содержимое */}
       <div
         ref={nodeRef}
         data-canvas-node="true"
         data-node-type={node.type}
-        className={cn(
+        data-node-overview={isOverview ? 'true' : undefined}
+        className={isOverview ? 'relative select-none overflow-hidden rounded-xl border-2 border-border bg-card p-3 text-card-foreground' : cn(
           "bg-white/90 dark:bg-slate-900/90 rounded-2xl border-2 relative select-none",
           // Компактный размер для триггеров и утилит; счёт чуть шире под длинное имя
           (node.type as any) === 'send_invoice' || (node.type as any) === 'create_invoice_link' || (node.type as any) === 'edit_star_subscription'
@@ -488,8 +504,11 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
             : isHoveredByConnection
             ? '0 0 0 2px #8b5cf6, 0 0 20px 4px rgba(139, 92, 246, 0.5), 0 0 40px 8px rgba(139, 92, 246, 0.2)'
             : undefined,
+          ...(isOverview ? { width: overviewSize?.width ?? 320, height: overviewSize?.height ?? 200,
+            boxShadow: 'none', transform: 'none', overflow: 'hidden' } : {}),
         }}
       >
+        {isOverview ? <CanvasNodeOverview node={node} /> : <>
         {/** Компактные блоки показывают название типа над содержимым. */}
         {node.type !== 'command_trigger' && node.type !== 'text_trigger' && node.type !== 'incoming_message_trigger' && node.type !== 'group_message_trigger' && (node.type as any) !== 'member_trigger' && (node.type as any) !== 'callback_trigger' && (node.type as any) !== 'incoming_callback_trigger' && (node.type as any) !== 'outgoing_message_trigger' && (node.type as any) !== 'managed_bot_updated_trigger' && (node.type as any) !== 'successful_payment_trigger' && (node.type as any) !== 'schedule_trigger' && (node.type as any) !== 'api_trigger' && (node.type as any) !== 'userbot_edit_trigger' && (node.type as any) !== 'get_managed_bot_token' && (node.type as any) !== 'answer_callback_query' && (node.type as any) !== 'edit_message' && (node.type as any) !== 'set_variable' && node.type !== 'message' && node.type !== 'condition' && node.type !== 'keyboard' && node.type !== 'input' && (node.type as any) !== 'loop' && (node.type as any) !== 'delay' && (node.type as any) !== 'send_invoice' && (node.type as any) !== 'create_invoice_link' && (node.type as any) !== 'refund_stars' && (node.type as any) !== 'edit_star_subscription' && (node.type as any) !== 'get_star_balance' && (node.type as any) !== 'stop_processing' && (node.type as any) !== 'rate_counter' && (node.type as any) !== 'code' && (node.type as any) !== 'userbot_message' && (node.type as any) !== 'userbot_click_button' && (node.type as any) !== 'userbot_inline_query' && (node.type as any) !== 'parallel_split' && (node.type as any) !== 'comment' ? (
           <NodeHeader node={node} onMove={!!onMove} />
@@ -763,6 +782,7 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
             }] : undefined}
           />
         )}
+        </>}
       </div>
     </div>
   );

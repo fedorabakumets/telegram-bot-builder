@@ -15,13 +15,12 @@
  */
 
 import { useCallback, useMemo } from 'react';
-import { useQuery, useQueries } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { apiRequest } from '@/queryClient';
 import { type BotProject, BotToken } from '@shared/schema';
 import type { BotStatusResponse } from '../bot-types';
 import type { BotInfo } from '../bot-types';
-import { useTelegramAuth } from '@/components/editor/header/hooks/use-telegram-auth';
-import { isTelegramUser } from '@/types/telegram-user';
+import { useProjectsQuery } from '@/components/editor/sidebar/hooks/use-projects-query';
 import { botInfoQueryPolicy } from './bot-info-query-policy';
 import { projectBotStatusesQueryKey } from '../project-bot-statuses-query';
 import { combineStatusSnapshots, combineTokenSnapshots } from './bot-query-snapshots';
@@ -64,13 +63,8 @@ export interface UseBotQueriesOptions {
  */
 export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult {
   const includeBotInfo = options?.includeBotInfo !== false;
-  const { user } = useTelegramAuth();
-  const userId = user && isTelegramUser(user) ? user.id : 'anon';
-
-  const { data: projects = [], isLoading: projectsLoading } = useQuery<BotProject[]>({
-    queryKey: ['/api/projects', userId],
-    queryFn: ({ signal }) => apiRequest('GET', '/api/projects', undefined, { signal }),
-  });
+  /** Активные проекты имеют тот же серверный контракт, что GET без archived, и делят полный кэш редактора. */
+  const { projects, isLoading: projectsLoading } = useProjectsQuery(false);
 
   const allTokens = useQueries({
     queries: projects.map(project => ({

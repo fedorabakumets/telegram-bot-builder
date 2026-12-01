@@ -105,6 +105,9 @@ describe('сквозное обновление режима бота', () => {
     act(() => vi.advanceTimersByTime(3000));
     expect(TestSocket.instances).toHaveLength(2);
     act(() => TestSocket.instances[1].onopen?.());
+    expect(test.fetchMock).toHaveBeenCalledTimes(1);
+    /** Завершаем существующее окно объединения live-событий до переключения часов теста. */
+    await act(async () => { await vi.advanceTimersByTimeAsync(125); });
     vi.useRealTimers();
     await waitFor(() => expect(test.hook.result.current.query.data?.mode).toBe('ondemand'));
     expect(test.fetchMock).toHaveBeenCalledTimes(2);

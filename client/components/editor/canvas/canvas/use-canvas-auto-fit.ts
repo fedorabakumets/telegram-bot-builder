@@ -1,157 +1,107 @@
-/**
- * @fileoverview Хук авто-FIT вида камеры холста (автоуместить сценарий).
- *
- * Отвечает ТОЛЬКО за автоматическое вписывание камеры в границы узлов листа
- * (НЕ за перерасстановку нод — это отдельный Shift+A handleAutoLayout).
- *
- * Чинит нестабильность тогла «автоуместить»:
- *  1. Forced-fit (смена листа/шаблон) дожидается измерения размеров узлов,
- *     а не вписывает вслепую по fallback 320×200; при таймауте — graceful fit.
- *  2. Один путь срабатывания на триггер — нет двойного fit и мерцания.
- *  3. Remote/agent-правки подавляются через suppressAutoFit (вид не дёргается).
- *  4. Debounce на запуск fit — серия быстрых правок даёт одно вписывание.
- */
-
-import { useEffect, useRef, useCallback, MutableRefObject } from 'react';
-import { Node } from '@/types/bot';
+/** @fileoverview Авто-FIT с ранней облегчённой камерой больших листов и отменой устаревших таймеров. */
+import { useEffect, useLayoutEffect, useRef, useCallback, useState, type MutableRefObject } from 'react';
+import type { Node } from '@/types/bot';
 import { areNodeSizesReady, buildNodesKey } from './canvas-fit-readiness';
 
-/** Debounce запуска fit — гасит серию быстрых изменений (батч-правки) */
-const FIT_DEBOUNCE_MS = 180;
-
-/** Таймаут graceful-fallback: вписать по тому что есть, если размеры не пришли */
-const FIT_READY_FALLBACK_MS = 700;
-
-/**
- * Параметры хука авто-FIT камеры.
- */
+/** Настройки одного вызова камеры. */
+export interface CanvasFitOptions {
+  /** Разрешена ли анимация; стартовый обзор применяется до первого тяжёлого кадра без перехода. */
+  animate?: boolean;
+}
+/** Настройки автоматического вписывания листа. */
 interface UseCanvasAutoFitParams {
-  /** Включён ли авто-FIT при загрузке/смене набора узлов */
+  /** Включено ли автоматическое вписывание. */
   autoFitOnLoad?: boolean;
-  /** Подавить авто-FIT (JSON-режим, remote/agent-синхронизация) */
+  /** Запрещено ли двигать камеру при удалённой синхронизации. */
   suppressAutoFit?: boolean;
-  /** Инкремент извне — принудительный fit (смена листа, шаблон) */
+  /** Принудительный запрос, игнорирующий настройку смены листов. */
   fitTrigger?: number;
-  /** Узлы активного листа */
+  /** Узлы текущего листа. */
   nodes: Node[];
-  /** Карта измеренных размеров узлов (из ResizeObserver) */
-  nodeSizes: Map<string, { width: number; height: number }>;
-  /** Ref на актуальную функцию вписывания содержимого в экран */
-  fitToContentRef: MutableRefObject<() => void>;
+  /** Известные реальные размеры без подмены приблизительными значениями. */
+  nodeSizes: Map<string, { /** Ширина узла. */ width: number; /** Высота узла. */ height: number }>;
+  /** Последняя команда расчёта камеры с безопасным размером неизвестной карточки. */
+  fitToContentRef: MutableRefObject<(options?: CanvasFitOptions) => void>;
 }
 
 /**
- * Управляет автоматическим вписыванием камеры в содержимое листа.
- *
- * @param params - Параметры авто-FIT.
+ * Применяет стартовый FIT большого листа до тяжёлого кадра, сохраняя дальнейшую пользовательскую камеру.
+ * @param options - Текущий лист и политика камеры.
+ * @returns Готовность стартовой камеры, привязанная к составу конкретного листа.
  */
-export function useCanvasAutoFit({
-  autoFitOnLoad,
-  suppressAutoFit,
-  fitTrigger,
-  nodes,
-  nodeSizes,
-  fitToContentRef,
-}: UseCanvasAutoFitParams): void {
-  /** Ключ последнего вписанного набора узлов — fit только при смене состава */
-  const lastNodesKeyRef = useRef<string>('');
-  /** Первая загрузка — вписываем всегда, минуя проверку localStorage */
-  const isFirstFitRef = useRef(true);
-  /** Ожидается принудительный fit (минует localStorage, но ждёт размеры) */
-  const forcedFitRef = useRef(false);
-  /** Предыдущее значение fitTrigger — для детекции внешнего запроса */
-  const prevFitTriggerRef = useRef(fitTrigger);
-  /** Ключ набора, для которого взведён fallback-таймер ожидания размеров */
-  const pendingKeyRef = useRef<string | null>(null);
-  /** Таймер debounce запуска fit */
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Таймер graceful-fallback ожидания размеров */
-  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+export function useCanvasAutoFit(options: UseCanvasAutoFitParams): { /** Готова ли начальная камера текущего листа. */ initialViewportReady: boolean } {
+  const { autoFitOnLoad, suppressAutoFit, fitTrigger, nodes, nodeSizes, fitToContentRef } = options;
+  const key = buildNodesKey(nodes);
+  const latest = useRef({ key, autoFitOnLoad, suppressAutoFit });
+  latest.current = { key, autoFitOnLoad, suppressAutoFit };
+  const [readyKey, setReadyKey] = useState<string | null>(null);
+  const lastKey = useRef('');
+  const first = useRef(true);
+  const forced = useRef(false);
+  const previousTrigger = useRef(fitTrigger);
+  const pendingKey = useRef<string | null>(null);
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fallback = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /** Запускает вписывание с debounce — единственный путь вызова fit */
-  const scheduleFit = useCallback(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => {
-      debounceTimerRef.current = null;
-      fitToContentRef.current();
-    }, FIT_DEBOUNCE_MS);
-  }, [fitToContentRef]);
-
-  /** Снимает взведённый fallback-таймер ожидания размеров */
-  const clearFallback = useCallback(() => {
-    if (fallbackTimerRef.current) {
-      clearTimeout(fallbackTimerRef.current);
-      fallbackTimerRef.current = null;
-    }
-    pendingKeyRef.current = null;
+  /** Отменяет все отложенные команды прежнего листа или прежней политики камеры. */
+  const clearTimers = useCallback(() => {
+    if (debounce.current) clearTimeout(debounce.current);
+    if (fallback.current) clearTimeout(fallback.current);
+    debounce.current = null; fallback.current = null; pendingKey.current = null;
   }, []);
+  /** Проверяет актуальность команды непосредственно перед изменением камеры. */
+  const canFit = useCallback((scope: string) => latest.current.key === scope
+    && !!latest.current.autoFitOnLoad && !latest.current.suppressAutoFit, []);
+  /** Сохраняет возможность отключить вписывание при смене листа после первой загрузки. */
+  const allowSheetFit = useCallback(() => {
+    if (first.current || forced.current) return true;
+    try { return localStorage.getItem('canvas-auto-fit-sheet') !== 'false'; } catch { return true; }
+  }, []);
+  /** Планирует одну уточнённую команду и не допускает позднего срабатывания старой области. */
+  const scheduleFit = useCallback((scope: string) => {
+    clearTimers(); lastKey.current = scope; first.current = false; forced.current = false;
+    debounce.current = setTimeout(() => {
+      debounce.current = null;
+      if (canFit(scope)) fitToContentRef.current();
+    }, 180);
+  }, [clearTimers, canFit, fitToContentRef]);
 
-  /** Фиксирует факт вписывания набора и сбрасывает временные флаги */
-  const commitFit = useCallback((nodesKey: string) => {
-    clearFallback();
-    lastNodesKeyRef.current = nodesKey;
-    isFirstFitRef.current = false;
-    forcedFitRef.current = false;
-    scheduleFit();
-  }, [clearFallback, scheduleFit]);
+  useLayoutEffect(() => {
+    clearTimers();
+  }, [key, autoFitOnLoad, suppressAutoFit, fitTrigger, clearTimers]);
+
+  useLayoutEffect(() => {
+    if (fitTrigger !== previousTrigger.current) {
+      previousTrigger.current = fitTrigger;
+      if (fitTrigger) { forced.current = true; lastKey.current = ''; }
+    }
+    if (nodes.length < 80 || !autoFitOnLoad || suppressAutoFit) return;
+    if (!allowSheetFit()) { setReadyKey(key); return; }
+    if (readyKey === key) return;
+    /** Размеры неизвестных карточек оценивает команда FIT, не требуя монтировать весь граф. */
+    fitToContentRef.current({ animate: false });
+    lastKey.current = key; first.current = false; forced.current = false;
+    setReadyKey(key);
+  }, [key, nodes.length, autoFitOnLoad, suppressAutoFit, fitTrigger, allowSheetFit, fitToContentRef, readyKey]);
 
   useEffect(() => {
-    // Детектируем внешний принудительный триггер (смена листа / шаблон)
-    if (fitTrigger !== prevFitTriggerRef.current) {
-      prevFitTriggerRef.current = fitTrigger;
-      if (fitTrigger) {
-        forcedFitRef.current = true;
-        lastNodesKeyRef.current = '';
-        clearFallback();
-      }
-    }
-
-    if (!autoFitOnLoad || nodes.length === 0) return;
-
-    const nodesKey = buildNodesKey(nodes);
-
-    // Remote/agent-синхронизация: фиксируем ключ, но НЕ дёргаем камеру
-    if (suppressAutoFit) {
-      lastNodesKeyRef.current = nodesKey;
-      forcedFitRef.current = false;
-      clearFallback();
+    if (!autoFitOnLoad || !nodes.length || suppressAutoFit) {
+      clearTimers();
+      if (suppressAutoFit) { lastKey.current = key; forced.current = false; }
       return;
     }
+    /** Поздние измерения после ручного зума не должны возвращать большой лист в стартовый обзор. */
+    if (lastKey.current === key) return;
+    if (!allowSheetFit()) { lastKey.current = key; return; }
+    if (areNodeSizesReady(nodes, nodeSizes)) { scheduleFit(key); return; }
+    if (pendingKey.current === key) return;
+    pendingKey.current = key;
+    fallback.current = setTimeout(() => {
+      fallback.current = null; pendingKey.current = null;
+      if (canFit(key)) scheduleFit(key);
+    }, 700);
+  }, [autoFitOnLoad, suppressAutoFit, fitTrigger, key, nodes, nodeSizes, allowSheetFit, canFit, clearTimers, scheduleFit]);
+  useEffect(() => clearTimers, [clearTimers]);
 
-    if (nodesKey === lastNodesKeyRef.current) return;
-
-    // Смена листа без forced и не первая загрузка — уважаем тогл localStorage
-    if (!isFirstFitRef.current && !forcedFitRef.current) {
-      try {
-        if (localStorage.getItem('canvas-auto-fit-sheet') === 'false') {
-          lastNodesKeyRef.current = nodesKey;
-          return;
-        }
-      } catch { /* localStorage недоступен — разрешаем fit */ }
-    }
-
-    // Главный фикс: ждём, пока измерено ≥50% узлов, иначе границы неверные.
-    if (!areNodeSizesReady(nodes, nodeSizes)) {
-      // Эффект перезапустится при наполнении nodeSizes; заводим graceful-fallback
-      if (pendingKeyRef.current !== nodesKey) {
-        pendingKeyRef.current = nodesKey;
-        if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
-        fallbackTimerRef.current = setTimeout(() => {
-          fallbackTimerRef.current = null;
-          const key = pendingKeyRef.current;
-          pendingKeyRef.current = null;
-          if (key !== null) commitFit(key);
-        }, FIT_READY_FALLBACK_MS);
-      }
-      return;
-    }
-
-    commitFit(nodesKey);
-  }, [autoFitOnLoad, suppressAutoFit, fitTrigger, nodes, nodeSizes, commitFit, clearFallback]);
-
-  /** Очистка таймеров при размонтировании */
-  useEffect(() => () => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
-  }, []);
+  return { initialViewportReady: nodes.length < 80 || !autoFitOnLoad || !!suppressAutoFit || readyKey === key };
 }

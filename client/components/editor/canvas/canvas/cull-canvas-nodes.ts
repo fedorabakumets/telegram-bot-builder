@@ -1,6 +1,7 @@
 /**
  * @fileoverview Куллинг карточек холста: вне экрана не попадают в текстуру зума
  */
+import { getCanvasCullState, type TrackedCullElement } from './cull-canvas-state';
 
 /** Атрибут скрытия. React его не ставит, повторный style не сбрасывает куллинг */
 export const CANVAS_CULLED_ATTR = 'data-canvas-culled';
@@ -13,65 +14,12 @@ export interface CullNodeSize {
   height: number;
 }
 
-/** Запись элемента, видимость которого переключаем точечно */
-interface Tracked {
-  /** Элемент, который прячем */
-  el: HTMLElement;
-  /** Уже скрыт */
-  culled: boolean;
-  /** Кэш ширины портала в координатах холста */
-  w: number;
-  /** Кэш высоты портала в координатах холста */
-  h: number;
-}
-
-const nodes = new Map<string, Tracked>();
-const portals: Tracked[] = [];
-let sig = '';
-let childCount = -1;
-let hovered: HTMLElement | null = null;
-
-/**
- * Запоминает карточку под курсором, чтобы не прятать её во время жеста.
- * @param content - Слой `[data-canvas-content]`
- */
-function bindHover(content: HTMLElement): void {
-  if (content.dataset.cullHoverBound) return;
-  content.dataset.cullHoverBound = '1';
-  content.addEventListener('pointerover', (event) => {
-    const target = event.target as Element | null;
-    hovered = target?.closest('[data-canvas-node-wrap], [data-canvas-portal]') as HTMLElement | null;
-  });
-  content.addEventListener('pointerout', (event) => {
-    const next = event.relatedTarget as Node | null;
-    if (!next || !content.contains(next)) hovered = null;
-  });
-}
-
-/**
- * Собирает карту узлов и порталов один раз на смену набора, не на каждый кадр.
- * @param content - Слой узлов
- */
-function rebuild(content: HTMLElement): void {
-  nodes.clear();
-  portals.length = 0;
-  content.querySelectorAll<HTMLElement>('[data-canvas-node-wrap]').forEach((el) => {
-    const id = el.dataset.canvasNodeWrap;
-    if (!id) return;
-    nodes.set(id, { el, culled: el.hasAttribute(CANVAS_CULLED_ATTR), w: 0, h: 0 });
-  });
-  content.querySelectorAll<HTMLElement>('[data-canvas-portal]').forEach((el) => {
-    portals.push({ el, culled: el.hasAttribute(CANVAS_CULLED_ATTR), w: 0, h: 0 });
-  });
-  childCount = content.childElementCount;
-}
-
 /**
  * Меняет скрытие только если видимость реально сменилась.
  * @param entry - Запись карты
  * @param hide - Скрыть элемент
  */
-function applyCull(entry: Tracked, hide: boolean): void {
+function applyCull(entry: TrackedCullElement, hide: boolean): void {
   if (entry.culled === hide) return;
   entry.culled = hide;
   if (hide) entry.el.setAttribute(CANVAS_CULLED_ATTR, '');
@@ -98,13 +46,7 @@ export function cullCanvasNodes(
 ): void {
   const content = root.querySelector<HTMLElement>('[data-canvas-content]');
   if (!content) return;
-  bindHover(content);
-  const first = nodes.values().next().value as Tracked | undefined;
-  const stale = !!first && !first.el.isConnected;
-  if (signature !== sig || content.childElementCount !== childCount || stale) {
-    sig = signature;
-    rebuild(content);
-  }
+  const { nodes, portals, hovered } = getCanvasCullState(content, signature, CANVAS_CULLED_ATTR);
   const scale = zoom / 100;
   if (scale <= 0) return;
   const viewW = root.clientWidth / scale;
@@ -115,6 +57,14 @@ export function cullCanvasNodes(
   const minY = originY - viewH;
   const maxX = originX + viewW * 2;
   const maxY = originY + viewH * 2;
+
+  /** Все layout-чтения выполняются до display:none, чтобы не чередовать измерения и скрытие порталов. */
+  for (const entry of portals) {
+    if ((entry.w < 1 || entry.h < 1) && !entry.culled) {
+      entry.w = entry.el.offsetWidth;
+      entry.h = entry.el.offsetHeight;
+    }
+  }
 
   nodes.forEach((entry, id) => {
     if (keepIds.has(id) || entry.el === hovered) {
@@ -136,10 +86,6 @@ export function cullCanvasNodes(
     if (entry.el === hovered) {
       applyCull(entry, false);
       continue;
-    }
-    if ((entry.w < 1 || entry.h < 1) && !entry.culled) {
-      entry.w = entry.el.offsetWidth;
-      entry.h = entry.el.offsetHeight;
     }
     if (entry.w < 1 || entry.h < 1) continue;
     const x = parseFloat(entry.el.style.left) || 0;
