@@ -1,4 +1,4 @@
-/** @fileoverview Повторный длинный проход через 22 медиа-карточки не пересоздаёт прогретые изображения и порты. */
+/** @fileoverview Повторные проходы через 22 медиа-карточки и 27 пар сообщение-клавиатура сохраняют прогретый DOM. */
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { retentionMediaFixture } from './canvas-retention-media-fixture';
@@ -32,4 +32,29 @@ it('после прогрева сохраняет DOM и измерения п�
   expect(measures).toHaveBeenCalledTimes(count);
   expect(JSON.stringify(view.nodes)).toBe(view.original);
   expect(view.edit).not.toHaveBeenCalled();
-});
+}, 15000);
+
+it('удерживает рабочий набор из 27 пар сообщение-клавиатура на масштабе 33% после повторных проходов', () => {
+  const view = retentionMediaFixture(54, false, true, 33);
+  /** Маршрут повторяет экранные дельты реального memory-soak, а не число отдельных изображений. */
+  const cycle = () => {
+    for (let step = 0; step <= 32; step++) view.camera(-step * 120);
+    for (let step = 32; step >= 0; step--) view.camera(-step * 120);
+  };
+  cycle();
+  expect(view.spatialStore.getSnapshot()?.size).toBe(54);
+  const media = view.nodes.map((_, index) => index % 2 === 0 ? view.card(index).querySelector('img') : null);
+  expect(media.filter(Boolean)).toHaveLength(27);
+  const ports = view.nodes.map((_, index) => view.card(index).querySelector('[data-button-id]'));
+  for (let repetition = 0; repetition < 3; repetition++) {
+    cycle();
+    expect(view.spatialStore.getSnapshot()?.size).toBe(54);
+    view.nodes.forEach((_, index) => {
+      expect(view.card(index)).not.toHaveAttribute('data-node-overview', 'true');
+      if (index % 2 === 0) expect(view.card(index).querySelector('img')).toBe(media[index]);
+      expect(view.card(index).querySelector('[data-button-id]')).toBe(ports[index]);
+    });
+  }
+  expect(JSON.stringify(view.nodes)).toBe(view.original);
+  expect(view.edit).not.toHaveBeenCalled();
+}, 15000);
