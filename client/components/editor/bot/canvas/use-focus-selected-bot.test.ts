@@ -28,7 +28,7 @@ it('использует размеры наблюдателя и не двиг�
   const { rerender, unmount } = renderHook(({ positions, selectedTokenId }) => useFocusSelectedBot({
     ...options, positions, selectedTokenId,
   }), { initialProps: { positions: { 1: { left: 20, top: 30 }, 2: { left: 300, top: 40 } }, selectedTokenId: 1 } });
-  act(() => notify([{ target: element, contentRect: { width: 1000, height: 800 } } as ResizeObserverEntry], {} as ResizeObserver));
+  act(() => notify([{ target: element, contentRect: { width: 1000, height: 800 } } as unknown as ResizeObserverEntry], {} as ResizeObserver));
   expect(setPan).toHaveBeenCalledExactlyOnceWith({ x: 516, y: 322 });
   rerender({ positions: { 1: { left: 150, top: 50 }, 2: { left: 400, top: 40 } }, selectedTokenId: 1 });
   expect(setPan).toHaveBeenCalledOnce();

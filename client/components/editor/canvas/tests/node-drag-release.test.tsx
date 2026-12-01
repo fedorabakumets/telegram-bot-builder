@@ -10,7 +10,7 @@ import { CanvasNode } from '../canvas-node/canvas-node';
  */
 function fixture() {
   const onMove = vi.fn(); const onMoveEnd = vi.fn(); const onMoveCancel = vi.fn();
-  const node = { id: 'release-node', type: 'delay', position: { x: 20, y: 40 }, data: { buttons: [] } } as Node;
+  const node = { id: 'release-node', type: 'delay', position: { x: 20, y: 40 }, data: { buttons: [] } } as unknown as Node;
   const view = render(<div data-testid="viewport"><div><CanvasNode node={node}
     zoomRef={{ current: 50 }} panRef={{ current: { x: 10, y: 20 } }}
     onMove={onMove} onMoveEnd={onMoveEnd} onMoveCancel={onMoveCancel} /></div></div>);
