@@ -1273,6 +1273,16 @@
   will-change: transform;
 }
 
+/** Во время перемещения камеры hover карточек и портальных линий не создаёт лишние события; внешние контролы остаются доступны. */
+[data-canvas-content][data-viewport-gesture],
+[data-canvas-content][data-viewport-gesture] *,
+[data-bots-content][data-viewport-gesture],
+[data-bots-content][data-viewport-gesture] *,
+[data-viewport-gesture] [data-canvas-bounded-svg],
+[data-viewport-gesture] [data-canvas-bounded-svg] * {
+  pointer-events: none !important;
+}
+
 /* Куллинг вне экрана. Атрибут ставится из DOM и не входит в style React */
 [data-canvas-culled] {
   display: none !important;

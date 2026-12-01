@@ -1,7 +1,7 @@
 /** @fileoverview Проверка обзорных связей: меньше декоративных SVG-путей при неизменной геометрии и удалении. */
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { Node } from '@/types/bot';
 import { ConnectionsLayer } from '../canvas-node/connections-layer';
 
@@ -29,7 +29,7 @@ function mainLines(root: HTMLElement): Array<Array<string | null>> {
       .map(attribute => path.getAttribute(attribute)));
 }
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('оставляет те же кривые, порты и стрелки, сокращая три пути на связь до двух', () => {
   const props = { nodes, nodeSizes, buttonPortYOffsets };
@@ -47,23 +47,27 @@ it('оставляет те же кривые, порты и стрелки, с�
 });
 
 it('сохраняет активные стрелки без свечения и позволяет удалить связь через ту же область наведения', () => {
+  let paint!: FrameRequestCallback;
+  vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => { paint = callback; return 1; }));
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
   const onConnectionDelete = vi.fn();
   const onConnectionHover = vi.fn();
   const view = render(createElement(ConnectionsLayer, {
     nodes, nodeSizes, buttonPortYOffsets, overview: true,
     draggingNodeId: 'from', onConnectionDelete, onConnectionHover,
   }));
-  const svg = view.container.querySelector('svg')!;
-  Object.defineProperty(svg, 'createSVGPoint', { value: () => ({ x: 0, y: 0, matrixTransform: () => ({ x: 150, y: 70 }) }) });
-  Object.defineProperty(svg, 'getScreenCTM', { value: () => ({ inverse: () => ({}) }) });
+  const world = view.container.querySelector('[data-canvas-edge-world]')!;
+  Object.defineProperty(world, 'getScreenCTM', { value: () => ({ inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) }) });
   expect(view.container.querySelectorAll('path[filter]')).toHaveLength(0);
   expect(view.container.querySelector('path[marker-end]')?.getAttribute('marker-end')).toBe('url(#arrow-auto-active)');
   const hit = view.container.querySelector('path[stroke="transparent"]')!;
-  fireEvent.mouseOver(hit);
+  fireEvent.mouseOver(hit, { clientX: 150, clientY: 70, buttons: 0 });
   fireEvent.mouseMove(hit, { clientX: 150, clientY: 70 });
   expect(onConnectionHover).toHaveBeenCalledWith('from', 'to');
-  const remove = view.container.querySelector('g[transform]');
+  act(() => paint(0));
+  const remove = view.container.querySelector('[data-connection-delete]');
   expect(remove).not.toBeNull();
+  expect(remove?.getAttribute('transform')).toBe('translate(150, 70)');
   fireEvent.click(remove!);
   expect(onConnectionDelete).toHaveBeenCalledExactlyOnceWith('from', 'to', 'auto-transition');
 });

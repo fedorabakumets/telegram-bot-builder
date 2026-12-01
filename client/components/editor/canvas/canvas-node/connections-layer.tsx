@@ -18,9 +18,12 @@
  * @module ConnectionsLayer
  */
 
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
+import { BoundedConnectionsSvg } from './bounded-connections-svg';
+import { connectionBoundsAttribute } from './connection-viewport-geometry';
+import { ConnectionEdge } from './ConnectionEdge';
 import { hasActiveInput } from '@shared/active-input';
-import { connectionSvgStyle } from './connection-svg-style';
+
 import { Node } from '@/types/bot';
 import {
   KEYBOARD_LINK_PORT_TYPE,
@@ -560,11 +563,6 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
   /** border-box высота узла по умолчанию (до первого срабатывания ResizeObserver) */
   const DEFAULT_HEIGHT = 120;
 
-  /** Ключ соединения под курсором */
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  /** Позиция курсора на линии */
-  const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
-
   /** Наведение и перемещение камеры не пересобирают топологию и индекс всех узлов. */
   const connections = useMemo(() => collectConnections(nodes), [nodes]);
   const nodeById = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
@@ -576,13 +574,11 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
   if (renderableConnections.length === 0) return null;
 
   return (
-    <svg
-      data-canvas-connections
-      style={connectionSvgStyle(5)}
-    >
+    <BoundedConnectionsSvg zIndex={5} connections>
       <defs>
         {/* Фильтр свечения для подсветки активных соединений */}
-        {!overview && <filter id="connection-glow" x="-50%" y="-50%" width="200%" height="200%">
+        {!overview && <filter id="connection-glow" data-canvas-edge-filter="" filterUnits="userSpaceOnUse"
+          x="0" y="0" width="1" height="1">
           <feGaussianBlur stdDeviation="3" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
@@ -627,7 +623,8 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
         ))}
       </defs>
 
-      {renderableConnections.map(({ fromId, toId, type, buttonId }) => {
+      {renderableConnections.map((connection) => {
+        const { fromId, toId, type, buttonId } = connection;
         const fromNode = nodeById.get(fromId);
         const toNode = nodeById.get(toId);
         if (!fromNode || !toNode) return null;
@@ -648,84 +645,16 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
         const d = buildSmartPath(fromNode, toNode, fromW, fromH, toW, toH, fromPortOffset);
         const style = CONNECTION_STYLES[type];
         const connKey = `${fromId}->${toId}-${type}-${buttonId ?? 'default'}`;
-        const isHovered = hoveredKey === connKey;
         const isActive = draggingNodeId != null && (fromId === draggingNodeId || toId === draggingNodeId);
 
         return (
-          <g
-            key={connKey}
-            style={{ pointerEvents: 'all' }}
-            onMouseEnter={() => { setHoveredKey(connKey); onConnectionHover?.(fromId, toId); }}
-            onMouseLeave={() => { setHoveredKey(null); setMousePos(null); onConnectionHover?.(null, null); }}
-          >
-            {/* Тень для глубины */}
-            {!overview && <path
-              d={d}
-              fill="none"
-              stroke={style.color}
-              strokeWidth={style.strokeWidth + 2}
-              strokeOpacity={isActive ? 0.35 : 0.1}
-              strokeDasharray={style.dashArray || undefined}
-            />}
-            {/* Glow-слой при перетаскивании */}
-            {!overview && isActive && (
-              <path
-                d={d}
-                fill="none"
-                stroke={style.color}
-                strokeWidth={style.strokeWidth + 6}
-                strokeOpacity={0.25}
-                strokeDasharray={style.dashArray || undefined}
-                filter="url(#connection-glow)"
-              />
-            )}
-            {/* Основная линия */}
-            <path
-              d={d}
-              fill="none"
-              stroke={style.color}
-              strokeWidth={isActive ? style.strokeWidth + 2 : isHovered ? style.strokeWidth + 1 : style.strokeWidth}
-              strokeOpacity={isActive ? 1 : isHovered ? 1 : style.opacity}
-              strokeDasharray={style.dashArray || undefined}
-              markerEnd={`url(#${isActive ? `${style.markerId}-active` : style.markerId})`}
-              style={isActive ? { transition: 'stroke-opacity 0.2s, stroke-width 0.2s' } : undefined}
-            />
-            {/* Невидимая широкая зона для hover */}
-            <path
-              d={d}
-              fill="none"
-              stroke="transparent"
-              strokeWidth={16}
-              style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
-              onMouseMove={(e) => {
-                const svg = (e.currentTarget as SVGPathElement).ownerSVGElement;
-                if (!svg) return;
-                const pt = svg.createSVGPoint();
-                pt.x = e.clientX;
-                pt.y = e.clientY;
-                const svgPt = pt.matrixTransform(svg.getScreenCTM()!.inverse());
-                setMousePos({ x: svgPt.x, y: svgPt.y });
-              }}
-            />
-            {/* Кнопка удаления рядом с курсором */}
-            {isHovered && mousePos && onConnectionDelete && (
-              <g
-                transform={`translate(${mousePos.x}, ${mousePos.y})`}
-                style={{ pointerEvents: 'all', cursor: 'pointer' }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onConnectionDelete(fromId, toId, type);
-                }}
-              >
-                <circle r={10} fill="white" stroke={style.color} strokeWidth={1.5} />
-                <line x1={-4} y1={-4} x2={4} y2={4} stroke="#ef4444" strokeWidth={2} strokeLinecap="round" />
-                <line x1={4} y1={-4} x2={-4} y2={4} stroke="#ef4444" strokeWidth={2} strokeLinecap="round" />
-              </g>
-            )}
+          <g key={connKey} data-canvas-edge-bounds={connectionBoundsAttribute(d)}>
+            <ConnectionEdge connection={connection} d={d} appearance={style} active={isActive}
+              overview={overview} onConnectionHover={onConnectionHover} onConnectionDelete={onConnectionDelete} />
           </g>
         );
       })}
-    </svg>
+    </BoundedConnectionsSvg>
   );
 }
 

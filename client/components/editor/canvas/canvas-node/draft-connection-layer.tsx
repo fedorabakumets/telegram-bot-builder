@@ -9,7 +9,7 @@
 
 import { DraftConnection } from '../canvas/use-connection-drag';
 import { PORT_COLORS } from './port-colors';
-import { connectionSvgStyle } from './connection-svg-style';
+import { BoundedConnectionsSvg } from './bounded-connections-svg';
 
 interface DraftConnectionLayerProps {
   /** Текущее временное соединение (null если не тянем) */
@@ -34,9 +34,7 @@ export function DraftConnectionLayer({ draftConnection }: DraftConnectionLayerPr
   const d = `M ${startX},${startY} C ${startX + curve},${startY} ${currentX - curve},${currentY} ${currentX},${currentY}`;
 
   return (
-    <svg
-      style={connectionSvgStyle(50)}
-    >
+    <BoundedConnectionsSvg zIndex={50}>
       <defs>
         <marker
           id="draft-arrow"
@@ -61,6 +59,6 @@ export function DraftConnectionLayer({ draftConnection }: DraftConnectionLayerPr
         strokeDasharray="8 5"
         markerEnd="url(#draft-arrow)"
       />
-    </svg>
+    </BoundedConnectionsSvg>
   );
 }

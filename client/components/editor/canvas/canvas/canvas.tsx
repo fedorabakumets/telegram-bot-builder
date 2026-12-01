@@ -19,6 +19,7 @@ import { editorGridStep, paintEditorViewport } from './paint-editor-viewport';
 import { cullCanvasNodes } from './cull-canvas-nodes';
 import { useEditorCullSync } from './use-editor-cull-sync';
 import { CANVAS_OVERVIEW_BOOTSTRAP_NODES, createCanvasOverviewStore } from './canvas-overview-store';
+import { createCanvasSpatialStore } from './canvas-spatial-store';
 import { useCanvasAutoFit } from './use-canvas-auto-fit';
 import { CanvasToolbar } from './canvas-toolbar';
 import { EditorCanvasSideControls } from './editor-canvas-side-controls';
@@ -329,6 +330,9 @@ export function Canvas({
   const cullSigRef = useRef('');
   /** Только пересечение уровня детализации уведомляет содержимое во время живого жеста. */
   const [overviewStore] = useState(createCanvasOverviewStore);
+  /** Пространственный канал уведомляет содержимое только при смене набора подробных карточек. */
+  const [spatialStore] = useState(createCanvasSpatialStore);
+  const viewportSizeRef = useRef({ width: 0, height: 0 });
 
   // ID узла, который сейчас перетаскивается (для подсветки связанных узлов и линий)
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
@@ -400,7 +404,9 @@ export function Canvas({
   ) => {
     const root = canvasRef.current;
     if (!root) return;
-    paintEditorViewport(root, nextPan, nextZoom, promote);
+    /** Размер читается до записей transform; остальным слоям передаётся единый снимок кадра. */
+    const viewport = viewportSizeRef.current.width > 0 ? viewportSizeRef.current : { width: root.clientWidth, height: root.clientHeight };
+    paintEditorViewport(root, nextPan, nextZoom, promote, viewport);
     cullCanvasNodes(
       root,
       nextPan,
@@ -408,9 +414,12 @@ export function Canvas({
       nodeSizesRef.current,
       cullKeepRef.current,
       cullSigRef.current,
+      viewport,
     );
+    /** Пространственная видимость обновляется раньше общего LOD, исключая промежуточный полный DOM. */
+    spatialStore.publishFrame(nextPan, nextZoom, viewport.width, viewport.height);
     overviewStore.publishFrame(nextZoom);
-  }, [overviewStore]);
+  }, [overviewStore, spatialStore]);
 
   const {
     pan,
@@ -443,8 +452,28 @@ export function Canvas({
   const viewZoom = viewportLiveRef.current ? zoomRef.current : zoom;
   /** После жеста источник масштаба снова совпадает с завершённым снимком React. */
   useLayoutEffect(() => {
-    if (!viewportLiveRef.current) overviewStore.commitZoom(viewZoom);
-  }, [overviewStore, viewZoom, viewPan, viewportLiveRef]);
+    if (viewportLiveRef.current) return;
+    const root = canvasRef.current;
+    if (!root) return;
+    const viewport = { width: root.clientWidth, height: root.clientHeight };
+    viewportSizeRef.current = viewport;
+    spatialStore.commitCamera(viewPan, viewZoom, viewport.width, viewport.height);
+    overviewStore.commitZoom(viewZoom);
+  }, [overviewStore, spatialStore, viewZoom, viewPan, viewportLiveRef]);
+
+  /** Изменение размеров рабочей области обновляет пространственный канал без перерендера всего графа. */
+  useLayoutEffect(() => {
+    const root = canvasRef.current;
+    if (!root) return;
+    const observer = new ResizeObserver(() => {
+      const viewport = { width: root.clientWidth, height: root.clientHeight };
+      viewportSizeRef.current = viewport;
+      if (viewportLiveRef.current) spatialStore.publishFrame(panRef.current, zoomRef.current, viewport.width, viewport.height);
+      else spatialStore.commitCamera(panRef.current, zoomRef.current, viewport.width, viewport.height);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [spatialStore, panRef, zoomRef, viewportLiveRef]);
 
   /** Групповое перемещение выделенных узлов в листы */
   const { moveNodesToSheet, moveNodesToNewSheet } = useMoveNodesToSheet(botData, onBotDataUpdate);
@@ -1839,6 +1868,7 @@ export function Canvas({
           {/* Transformable Canvas Content */}
           <CanvasContent
             overviewStore={overviewStore}
+            spatialStore={spatialStore}
             initialOverview={nodes.length >= CANVAS_OVERVIEW_BOOTSTRAP_NODES && !initialViewportReady}
             botData={botData}
             nodes={nodes}
