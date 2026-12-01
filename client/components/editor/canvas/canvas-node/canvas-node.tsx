@@ -98,6 +98,8 @@ interface CanvasNodeProps {
   node: Node;
   /** Обзорный масштаб: скрывает тяжёлые превью неактивных карточек. */
   overview?: boolean;
+  /** Ограниченный внешний кэш сохраняет уже открытое содержимое скрытым в обзоре. */
+  retainDetails?: boolean;
   /** Последний измеренный размер полного узла; сохраняет геометрию связей в обзоре. */
   overviewSize?: { /** Ширина карточки. */ width: number; /** Высота карточки. */ height: number };
   allNodes?: Node[];
@@ -181,7 +183,7 @@ interface CanvasNodeProps {
  * @param {CanvasNodeProps} props - Свойства компонента
  * @returns {JSX.Element} Компонент узла на холсте
  */
-export function CanvasNode({ node, overview = false, overviewSize, allNodes, isSelected, isMultiSelected, onClick, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
+export function CanvasNode({ node, overview = false, retainDetails = false, overviewSize, allNodes, isSelected, isMultiSelected, onClick, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   // Ref для dragOffset — позволяет читать актуальное значение в handleMouseMove
@@ -359,6 +361,8 @@ export function CanvasNode({ node, overview = false, overviewSize, allNodes, isS
   /** Выбранные, перемещаемые и редактируемые узлы сохраняют полное содержимое при любом масштабе. */
   const isOverview = overview && !isSelected && !isMultiSelected && !isDragActive
     && !isConnectionSource && !isConnectionTarget && !forceHover && !menu.visible;
+  /** Холодный обзор не монтирует медиа; сохранение прогретого тела контролируется общим бюджетом холста. */
+  const mountDetails = !isOverview || retainDetails;
 
   /**
    * ResizeObserver для измерения border-box размеров wrapper-div узла.
@@ -433,7 +437,7 @@ export function CanvasNode({ node, overview = false, overviewSize, allNodes, isS
       onMouseEnter={() => { setIsHovered(true); onHover?.(node.id); }}
       onMouseLeave={() => { setIsHovered(false); onHover?.(null); }}
     >
-      {!isOverview && <>
+      {mountDetails && <div data-canvas-rich-actions aria-hidden={isOverview || undefined} style={{ display: isOverview ? 'none' : 'contents' }}>
       {/* Кнопки действий — снаружи основного div, позиционируются относительно wrapper */}
       <NodeActions onDuplicate={onDuplicateAtPosition ?? onDuplicate} onDelete={onDelete} isSelected={isSelected} />
 
@@ -447,7 +451,7 @@ export function CanvasNode({ node, overview = false, overviewSize, allNodes, isS
         <OutputPort portType={node.type === 'input' ? 'input-target' : 'auto-transition'} onPortMouseDown={handlePortMouseDown} isActive={isConnectionSource} />
       ) : null}
 
-      </>}
+      </div>}
 
       {/* Основной div узла — только визуальное содержимое */}
       <div
@@ -509,7 +513,11 @@ export function CanvasNode({ node, overview = false, overviewSize, allNodes, isS
             boxShadow: 'none', transform: 'none', overflow: 'hidden' } : {}),
         }}
       >
-        {isOverview ? <CanvasNodeOverview node={node} /> : <>
+        {/** Обе визуальные поверхности сохраняют DOM цели активного touch-жеста при смене уровня детализации. */}
+        <div data-canvas-overview-preview aria-hidden={!isOverview || undefined} style={{ display: isOverview ? 'contents' : 'none' }}>
+          <CanvasNodeOverview node={node} />
+        </div>
+        {mountDetails && <div data-canvas-rich-details aria-hidden={isOverview || undefined} style={{ display: isOverview ? 'none' : 'contents' }}>
         {/** Компактные блоки показывают название типа над содержимым. */}
         {node.type !== 'command_trigger' && node.type !== 'text_trigger' && node.type !== 'incoming_message_trigger' && node.type !== 'group_message_trigger' && (node.type as any) !== 'member_trigger' && (node.type as any) !== 'callback_trigger' && (node.type as any) !== 'incoming_callback_trigger' && (node.type as any) !== 'outgoing_message_trigger' && (node.type as any) !== 'managed_bot_updated_trigger' && (node.type as any) !== 'successful_payment_trigger' && (node.type as any) !== 'schedule_trigger' && (node.type as any) !== 'api_trigger' && (node.type as any) !== 'userbot_edit_trigger' && (node.type as any) !== 'get_managed_bot_token' && (node.type as any) !== 'answer_callback_query' && (node.type as any) !== 'edit_message' && (node.type as any) !== 'set_variable' && node.type !== 'message' && node.type !== 'condition' && node.type !== 'keyboard' && node.type !== 'input' && (node.type as any) !== 'loop' && (node.type as any) !== 'delay' && (node.type as any) !== 'send_invoice' && (node.type as any) !== 'create_invoice_link' && (node.type as any) !== 'refund_stars' && (node.type as any) !== 'edit_star_subscription' && (node.type as any) !== 'get_star_balance' && (node.type as any) !== 'stop_processing' && (node.type as any) !== 'rate_counter' && (node.type as any) !== 'code' && (node.type as any) !== 'userbot_message' && (node.type as any) !== 'userbot_click_button' && (node.type as any) !== 'userbot_inline_query' && (node.type as any) !== 'parallel_split' && (node.type as any) !== 'comment' ? (
           <NodeHeader node={node} onMove={!!onMove} />
@@ -783,7 +791,7 @@ export function CanvasNode({ node, overview = false, overviewSize, allNodes, isS
             }] : undefined}
           />
         )}
-        </>}
+        </div>}
       </div>
     </div>
   );

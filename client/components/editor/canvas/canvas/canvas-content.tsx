@@ -296,6 +296,7 @@ export function CanvasContent({
           key={node.id}
           node={node}
           overview={overview || !detailedNodeIds.has(node.id)}
+          retainDetails={detailedNodeIds.has(node.id)}
           overviewSize={renderNodeSizes.get(node.id)}
           allNodes={allNodes}
           isSelected={selectedNodeId === node.id}

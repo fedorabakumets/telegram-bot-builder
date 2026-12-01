@@ -79,6 +79,8 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
     let previous: { x: number; y: number } | undefined;
     /** Читает layout без преобразований камеры и пропускает неизменившиеся координаты. */
     const measure = () => {
+      /** Тёплый preview может быть скрыт, пока внешняя overview-карточка остаётся измеряемой. */
+      if (portEl.offsetWidth < 1 || portEl.offsetHeight < 1) return;
       /** Границы offsetParent и translateY порта учитываются до кеширования, без экранных DOMRect. */
       const { x: xOffset, y: yOffset } = readOutputPortLayout(portEl, nodeInnerEl);
 
@@ -88,7 +90,7 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
       return () => onMount(buttonId, offset);
     };
     measure()?.();
-    return observePortLayout(nodeInnerEl, measure);
+    return observePortLayout(nodeInnerEl, measure, portEl);
   }, [buttonId, onMount, layoutKey]);
 
   const handleMouseDown = (e: React.MouseEvent) => {

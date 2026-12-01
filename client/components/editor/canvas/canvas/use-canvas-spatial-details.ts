@@ -35,5 +35,6 @@ export function useCanvasSpatialDetails(store: CanvasSpatialStore | undefined, n
     pan: store && current.isLive() ? camera.pan : pan,
     zoom: store && current.isLive() ? camera.zoom : zoom,
     width: camera.width, height: camera.height,
-  }, store && contextCurrent && !context.overview ? snapshot : null), [usePublished, snapshot, nodes, sizes, store, current, camera, pan, zoom, contextCurrent, context.overview]);
+  }, store && current.isScopeCurrent(context.scopeKey) ? snapshot : null, context.overview),
+  [usePublished, snapshot, nodes, sizes, store, current, camera, pan, zoom, context.scopeKey, context.overview]);
 }

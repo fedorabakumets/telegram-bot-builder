@@ -269,7 +269,7 @@ export function useCanvasViewport({
       promoteRef.current = true;
       paintedZoomRef.current = newZoom;
       pendingUpdateRef.current = { pan: newPan, zoom: newZoom };
-      paintFrameRef.current(newPan, newZoom, true);
+      /** Коммит синхронно рисует pending-камеру один раз до двухкадрового освобождения слоя. */
       commitViewport();
       return;
     }
@@ -301,7 +301,7 @@ export function useCanvasViewport({
       promoteRef.current = true;
       paintedZoomRef.current = 100;
       pendingUpdateRef.current = { pan: newPan, zoom: 100 };
-      paintFrameRef.current(newPan, 100, true);
+      /** Сброс использует тот же единственный финальный кадр из pending-камеры. */
       commitViewport();
       return;
     }

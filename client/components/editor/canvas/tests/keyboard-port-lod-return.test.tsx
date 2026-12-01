@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('сохраняет снимок портов при реальном размонтировании клавиатуры глобальным overview и возврате', () => {
+it('сохраняет снимок портов при скрытии тёплой клавиатуры глобальным overview и возврате', () => {
   const view = keyboardPortLodFixture();
   const initialRenders = graphRenders.mock.calls.length;
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
@@ -36,12 +36,14 @@ it('сохраняет снимок портов при реальном раз�
     const oldPort = view.card().querySelector('[data-button-id="next"]');
     view.overview(10);
     expect(view.card()).toHaveAttribute('data-node-overview', 'true');
-    expect(view.card().querySelector('[data-button-id="next"]')).toBeNull();
-    expect(oldPort?.isConnected).toBe(false);
+    expect(view.card().querySelector('[data-button-id="next"]')).toBe(oldPort);
+    expect(oldPort?.isConnected).toBe(true);
+    expect(oldPort?.closest<HTMLElement>('[data-canvas-rich-details]')?.style.display).toBe('none');
     view.overview(100);
     expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
     expect(view.card().querySelector('[data-button-id="next"]')).not.toBeNull();
-    expect(view.card().querySelector('[data-button-id="next"]')).not.toBe(oldPort);
+    expect(view.card().querySelector('[data-button-id="next"]')).toBe(oldPort);
+    view.resizePort();
   }
   /** Смена визуального режима закономерно рендерит граф, но не должна менять карту одинаковых портов. */
   expect(graphRenders.mock.calls.slice(initialRenders).every(([snapshot]) => snapshot === offsets)).toBe(true);
@@ -59,6 +61,7 @@ it('при действительно изменившемся layout обнов
   view.overview(10);
   view.setPortLayout(300.5, 205.25);
   view.overview(100);
+  view.resizePort();
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
   expect(offsets).not.toBe(oldOffsets);
   /** Новый layout создаёт ровно один новый снимок независимо от перерисовок режима overview. */

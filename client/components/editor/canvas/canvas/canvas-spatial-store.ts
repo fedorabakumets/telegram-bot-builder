@@ -1,5 +1,6 @@
 /** @fileoverview Изолированный пространственный снимок камеры без React-обновлений каждого кадра. */
 import { canvasRetainedDetailIds } from './canvas-spatial-retention';
+import { isCanvasOverviewZoom } from './canvas-overview-store';
 import type { CanvasSpatialCamera, CanvasSpatialContext, CanvasSpatialNode, CanvasSpatialSize, CanvasSpatialStore } from './canvas-spatial-types';
 export type { CanvasSpatialStore } from './canvas-spatial-types';
 
@@ -22,7 +23,9 @@ export function createCanvasSpatialStore(initialViewport?: { /** Ширина о
   const listeners = new Set<() => void>();
   /** Не уведомляет React, если все прежние карточки всё ещё в том же пространственном уровне. */
   const update = () => {
-    const next = canvasRetainedDetailIds(nodes, sizes, camera, context.overview ? null : snapshot);
+    /** Нижняя граница защищает кадр до публикации визуального обзора соседним каналом. */
+    const overview = context.overview || isCanvasOverviewZoom(camera.zoom, false);
+    const next = canvasRetainedDetailIds(nodes, sizes, camera, snapshot, overview);
     if (snapshot && snapshot.size === next.size && [...next].every(id => snapshot!.has(id))) return;
     snapshot = next;
     listeners.forEach(listener => listener());
@@ -45,9 +48,10 @@ export function createCanvasSpatialStore(initialViewport?: { /** Ширина о
     getCamera: () => camera,
     isLive: () => live,
     isContextCurrent: next => context.scopeKey === next.scopeKey && context.overview === next.overview,
+    isScopeCurrent: scopeKey => context.scopeKey === scopeKey,
     setGeometry: (nextNodes, nextSizes, nextContext = context) => {
-      /** Новый лист и смена обзора не наследуют прогрев фактически закрытых карточек. */
-      if (context.scopeKey !== nextContext.scopeKey || context.overview !== nextContext.overview) snapshot = null;
+      /** Новый лист не наследует прогрев; визуальный обзор сохраняет только уже открытое содержимое. */
+      if (context.scopeKey !== nextContext.scopeKey) snapshot = null;
       context = nextContext;
       nodes = nextNodes; sizes = nextSizes; update();
     },

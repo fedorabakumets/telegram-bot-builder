@@ -5,6 +5,7 @@ import type { Node } from '@/types/bot';
 import { CanvasContent } from '../canvas/canvas-content';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
 import { createCanvasOverviewStore } from '../canvas/canvas-overview-store';
+import { OverviewSizeObserver } from './node-overview-fixture';
 
 /**
  * Монтирует настоящие layout-effect портов и позволяет менять только камеру либо измеренную позицию.
@@ -19,8 +20,10 @@ export function keyboardPortLodFixture() {
   vi.spyOn(HTMLElement.prototype, 'clientTop', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('[data-canvas-node]') ? 2 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? layout.left : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? layout.top : 0; });
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? 16 : 0; });
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? 16 : 0; });
+  /** Внешняя карточка сохраняет размер; только скрытый warm-preview теряет layout. */
+  const isHidden = (element: HTMLElement) => element.closest<HTMLElement>('[data-canvas-rich-details]')?.style.display === 'none';
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? isHidden(this) ? 0 : 16 : this.matches('[data-canvas-node]') ? 320 : 0; });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return isButtonPort(this) ? isHidden(this) ? 0 : 16 : this.matches('[data-canvas-node]') ? 300 : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
     return isButtonPort(this) ? this.closest<HTMLElement>('[data-canvas-node]') : null;
   });
@@ -56,6 +59,9 @@ export function keyboardPortLodFixture() {
       overviewStore.commitZoom(zoom);
     }),
     setPortLayout: (left: number, top: number) => { layout.left = left; layout.top = top; },
+    /** Доставляет только настоящее наблюдение порта: неизменный размер внешней карточки не даёт уведомления. */
+    resizePort: () => act(() => OverviewSizeObserver.instances.filter(observer => observer.target?.matches('[data-button-id="next"]'))
+      .forEach(observer => observer.measure(16, 16))),
     originalPath: () => view.container.querySelector('[data-canvas-edge-path]')!.getAttribute('data-canvas-edge-path')!,
   };
 }

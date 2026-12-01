@@ -11,10 +11,11 @@ export const CANVAS_WARM_DETAIL_LIMIT = 128;
  * @param sizes - Настоящие измерения карточек.
  * @param camera - Актуальная экранная камера.
  * @param previous - Предыдущий набор подробных карточек; при первом кадре отсутствует.
+ * @param overview - В обзоре сохраняются только уже прогретые карточки без новых обязательных.
  * @returns Все обязательные карточки и ограниченный набор дополнительных тёплых карточек.
  */
-export function canvasRetainedDetailIds(nodes: readonly CanvasSpatialNode[], sizes: ReadonlyMap<string, CanvasSpatialSize>, camera: CanvasSpatialCamera, previous: ReadonlySet<string> | null): ReadonlySet<string> {
-  const mandatory = canvasViewportDetailIds(nodes, sizes, camera);
+export function canvasRetainedDetailIds(nodes: readonly CanvasSpatialNode[], sizes: ReadonlyMap<string, CanvasSpatialSize>, camera: CanvasSpatialCamera, previous: ReadonlySet<string> | null, overview = false): ReadonlySet<string> {
+  const mandatory = overview ? new Set<string>() : canvasViewportDetailIds(nodes, sizes, camera);
   if (!previous?.size || camera.zoom <= 0 || camera.width <= 0 || camera.height <= 0) return mandatory;
   const scale = camera.zoom / 100;
   const candidates: { /** Идентификатор карточки. */ id: string; /** Расстояние от центра экрана. */ distance: number }[] = [];

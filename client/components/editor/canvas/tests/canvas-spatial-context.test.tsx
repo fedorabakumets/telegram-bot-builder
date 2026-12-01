@@ -49,7 +49,8 @@ it('первое раскрытие из обзора открывает тол�
   const { stable, store } = fixture(1500);
   const view = render(<CanvasContent {...stable} projectId={28} zoom={1} />);
   act(() => store.publishFrame({ x: 0, y: 0 }, 1, 800, 600));
-  expect(store.getSnapshot()?.has('reused')).toBe(true);
+  /** Видимость обзорного символа не означает, что тяжёлое содержимое уже гидратировано. */
+  expect(store.getSnapshot()?.has('reused')).toBe(false);
   expect(view.container.querySelector('img')).toBeNull();
   media.mockClear();
   act(() => store.publishFrame({ x: 0, y: 0 }, 100, 800, 600));

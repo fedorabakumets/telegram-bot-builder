@@ -10,6 +10,7 @@ it('обновляет точные координаты после загруз
   vi.stubGlobal('ResizeObserver', class {
     disconnect = vi.fn();
     observe = vi.fn();
+    unobserve = vi.fn();
     constructor(callback: ResizeObserverCallback) { observers.push({ callback, disconnect: this.disconnect }); }
   });
   let top = 24.5;
