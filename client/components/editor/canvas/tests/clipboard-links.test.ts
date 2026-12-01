@@ -11,7 +11,7 @@ function scenario(): BotData {
       buttons: [{ id: 'button', target: 'b' }], branches: [{ id: 'branch', target: 'b', operator: 'else' }],
       autoTransitionTo: 'b', keyboardNodeId: 'b', sourceMessageNodeId: 'b', fallbackTarget: 'external',
     } },
-    { id: 'b', type: 'delay', position: { x: 100, y: 200 }, data: { buttons: [], targetNodeId: 'a' } },
+    { id: 'b', type: 'delay', position: { x: 100, y: 200 }, data: { buttons: [], inputTargetNodeId: 'a' } },
   ] } as unknown as BotData;
 }
 
@@ -47,7 +47,7 @@ it('дублирует внутренние связи группы на нов�
   expect(first.data).toMatchObject({ autoTransitionTo: second.id, keyboardNodeId: second.id,
     sourceMessageNodeId: second.id, branches: [{ target: second.id }], buttons: [{ target: second.id }],
     fallbackTarget: 'external' });
-  expect(second.data.targetNodeId).toBe(first.id);
+  expect(second.data.inputTargetNodeId).toBe(first.id);
   expect(original.data).toEqual(scenario().nodes[0].data);
   const copied = result.current.nodes;
   act(() => result.current.undo());
@@ -64,7 +64,7 @@ it('вставляет межпроектную группу с внутренн
   const [first, second] = target.result.current.nodes;
   expect(first.data.autoTransitionTo).toBe(second.id);
   expect(first.data.branches?.[0].target).toBe(second.id);
-  expect(second.data.targetNodeId).toBe(first.id);
+  expect(second.data.inputTargetNodeId).toBe(first.id);
   expect(first.position).toEqual({ x: 450, y: 500 });
   expect(second.position).toEqual({ x: 550, y: 700 });
   expect(source.result.current.nodes).toEqual(scenario().nodes);

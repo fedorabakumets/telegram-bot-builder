@@ -16,7 +16,7 @@ it('первый рендер нового листа с тем же ID не п�
   }, { initialProps: { scope: '12:forums' } });
   const oldObserver = view.result.current.handleNodeSizeChange;
   act(() => oldObserver('start-message', { width: 900, height: 1900 }));
-  expect(observed.at(-1)).toBe(1900);
+  expect(observed[observed.length - 1]).toBe(1900);
   observed.length = 0;
   view.rerender({ scope: '28:new' });
   expect(observed.every(height => height === 200)).toBe(true);
