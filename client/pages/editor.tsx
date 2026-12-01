@@ -1,5 +1,5 @@
 /**
- * @fileoverview Редактор бота с общим подвижным питомцем на всех вкладках проекта.
+ * @fileoverview Редактор бота с адаптивными панелями и открытием свойств из меню узла.
  *
  * Этот компонент предоставляет основной интерфейс для создания и редактирования
  * телеграм-ботов с использованием визуального редактора узлов.
@@ -2464,6 +2464,7 @@ export default function Editor() {
                   sidebarVisible={flexibleLayoutConfig.elements.find(el => el.id === 'sidebar')?.visible ?? true}
                   propertiesVisible={flexibleLayoutConfig.elements.find(el => el.id === 'properties')?.visible ?? true}
                   canvasVisible={flexibleLayoutConfig.elements.find(el => el.id === 'canvas')?.visible ?? true}
+                  onOpenMobileProperties={handleOpenMobileProperties}
                   mobilePalette={isMobile ? mobileSidebar : undefined}
                   onOpenMobileSidebar={isMobile ? undefined : handleOpenMobileSidebar}
                   onActionLog={handleActionLog}

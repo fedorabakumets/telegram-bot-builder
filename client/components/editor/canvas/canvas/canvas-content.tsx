@@ -57,6 +57,8 @@ interface CanvasContentProps {
   selectedNodeIds?: Set<string>;
   /** Колбэк при выборе узла */
   onNodeSelect: (nodeId: string) => void;
+  /** Явно открывает свойства узла на текущем устройстве. */
+  onNodeEditProperties?: (nodeId: string) => void;
   /** Колбэк при Shift+клике по узлу — переключение в мульти-выделении */
   onShiftClick?: (nodeId: string) => void;
   /** Колбэк при удалении узла */
@@ -132,6 +134,7 @@ export function CanvasContent({
   selectedNodeId,
   selectedNodeIds,
   onNodeSelect,
+  onNodeEditProperties,
   onShiftClick,
   onNodeDelete,
   onNodeDuplicate,
@@ -306,6 +309,7 @@ export function CanvasContent({
           sheets={sheets}
           projectId={projectId}
           onNodeSelect={onNodeSelect}
+          onNodeEditProperties={onNodeEditProperties}
           onShiftClick={onShiftClick}
           onNodeDelete={onNodeDelete}
           onNodeDuplicate={onNodeDuplicate}

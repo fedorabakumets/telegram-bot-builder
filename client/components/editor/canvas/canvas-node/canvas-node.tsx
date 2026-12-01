@@ -107,6 +107,8 @@ interface CanvasNodeProps {
   /** Узел выделен рамкой (мульти-выделение) — отдельная индиго-подсветка */
   isMultiSelected?: boolean;
   onClick?: () => void;
+  /** Открывает свойства независимо от текущего выделения узла. */
+  onEditProperties?: () => void;
   /** Обработчик Shift+клика — добавляет/убирает узел из мульти-выделения */
   onShiftClick?: () => void;
   onDelete?: () => void;
@@ -183,7 +185,7 @@ interface CanvasNodeProps {
  * @param {CanvasNodeProps} props - Свойства компонента
  * @returns {JSX.Element} Компонент узла на холсте
  */
-export function CanvasNode({ node, overview = false, retainDetails = false, overviewSize, allNodes, isSelected, isMultiSelected, onClick, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
+export function CanvasNode({ node, overview = false, retainDetails = false, overviewSize, allNodes, isSelected, isMultiSelected, onClick, onEditProperties, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   // Ref для dragOffset — позволяет читать актуальное значение в handleMouseMove
@@ -754,6 +756,9 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
             position={menu.position}
             onClose={closeContextMenu}
             items={[
+              /** Настройки доступны тем же действием на компьютере и телефоне. */
+              { id: 'properties', label: 'Изменить свойства', icon: 'fas fa-sliders-h',
+                onClick: () => (onEditProperties ?? onClick)?.() },
               {
                 id: 'duplicate',
                 label: 'Дублировать',
