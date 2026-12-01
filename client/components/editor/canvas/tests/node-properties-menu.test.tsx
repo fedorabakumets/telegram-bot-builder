@@ -13,6 +13,7 @@ it('показывает действие, передаёт нужную нод�
     position: { x: 100, y: 100 }, data: { messageText: 'Настраиваемая нода' } }] });
   const open = vi.fn(); const edit = vi.fn();
   const view = render(<CanvasContent nodes={nodes} pan={{ x: 0, y: 0 }} zoom={100}
+    panRef={{ current: { x: 0, y: 0 } }} zoomRef={{ current: 100 }}
     selectedNodeId={null} onNodeSelect={vi.fn()} onNodeEditProperties={open}
     onNodeDelete={edit} onNodeMove={edit} onNodesUpdate={edit} onSizeChange={edit}
     nodeSizes={new Map()} showPortals={false} projectId={28} />);
