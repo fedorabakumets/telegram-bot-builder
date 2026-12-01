@@ -30,7 +30,15 @@ it('два порта используют один observer; отписка о�
   expect(observer.targets).toEqual(new Set([node, second]));
   expect(observer.disconnect).not.toHaveBeenCalled();
   readFirst.mockClear(); readSecond.mockClear();
-  observer.callback([{ target: second } as ResizeObserverEntry], {} as ResizeObserver);
+  /** Полная браузерная запись измерения сохраняет проверку DOM-контракта без небезопасного приведения. */
+  const entry: ResizeObserverEntry = {
+    target: second,
+    contentRect: new DOMRectReadOnly(0, 0, 16, 16),
+    borderBoxSize: [{ inlineSize: 16, blockSize: 16 }],
+    contentBoxSize: [{ inlineSize: 16, blockSize: 16 }],
+    devicePixelContentBoxSize: [{ inlineSize: 16, blockSize: 16 }],
+  };
+  observer.callback([entry], {} as ResizeObserver);
   expect(readFirst).not.toHaveBeenCalled(); expect(readSecond).toHaveBeenCalledOnce();
   releaseSecond();
   expect(observer.disconnect).toHaveBeenCalledOnce(); expect(observer.targets.size).toBe(0);

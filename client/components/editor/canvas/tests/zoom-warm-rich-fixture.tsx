@@ -2,7 +2,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { BotData } from '@shared/schema';
+import { botDataSchema, type BotDataWithSheets } from '@shared/schema';
 import type { Node } from '@/types/bot';
 import { CanvasContent } from '../canvas/canvas-content';
 import { useCanvasViewport } from '../canvas/use-canvas-viewport';
@@ -13,10 +13,10 @@ import { createCanvasOverviewStore } from '../canvas/canvas-overview-store';
 import { paintMobileFrame, finishMobileFrames } from './mobile-viewport-fixture';
 
 /** Неизменные исходные данные с изображением, видео, клавиатурой и связью. */
-const initial = { nodes: [
+const initial = botDataSchema.parse({ nodes: [
   { id: 'media', type: 'message', position: { x: 120.25, y: 120.5 }, data: { messageText: 'Изображение и видео', buttons: [], imageUrl: '/uploads/28/warm.jpg', attachedMedia: ['/uploads/28/warm.mp4'], keyboardType: 'none' } },
   { id: 'keyboard', type: 'keyboard', position: { x: 460.25, y: 120.5 }, data: { keyboardType: 'inline', buttons: [{ id: 'next', text: 'Продолжить', action: 'goto', target: 'media' }] } },
-] } as unknown as BotData;
+] });
 
 /**
  * Монтирует настоящие компоненты и управляет только публичными командами редактора/камеры.
@@ -51,6 +51,12 @@ export function zoomWarmRichFixture(startZoom = 33) {
       spatialStore.commitCamera(camera.pan, camera.zoom, 800, 600);
       overviewStore.commitZoom(camera.zoom);
     }, [camera.pan, camera.zoom]);
+    /** Полный формат текущего листа нужен CanvasContent; useBotEditor выше получает плоский legacy-снимок. */
+    const sheetData: BotDataWithSheets = {
+      activeSheetId: scope, version: 2,
+      sheets: [{ id: scope, name: 'Тестовый лист', nodes: editor.nodes,
+        viewState: { pan: camera.pan, zoom: camera.zoom } }],
+    };
     return <div ref={root} data-testid="warm-viewport" data-canvas-drop-zone="">
       {ready && <CanvasContent nodes={editor.nodes as Node[]} nodeSizes={sizes}
         pan={camera.viewportLiveRef.current ? camera.panRef.current : camera.pan}
@@ -59,7 +65,7 @@ export function zoomWarmRichFixture(startZoom = 33) {
         spatialStore={spatialStore} overviewStore={overviewStore}
         selectedNodeId={null} onNodeSelect={vi.fn()} onNodeMove={vi.fn()} onNodeDelete={editor.deleteNode}
         onSizeChange={sizeChange} projectId={28} showPortals={false}
-        botData={{ activeSheetId: scope, sheets: [] } as unknown as BotData} />}
+        botData={sheetData} />}
     </div>;
   }
   const view = render(<Scene scope="sheet-a" />);

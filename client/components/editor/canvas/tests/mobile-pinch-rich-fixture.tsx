@@ -26,7 +26,10 @@ export function mobilePinchRichFixture() {
   /** Связывает реальные хуки ровно так же, как корневой холст, включая завершённый снимок каналов. */
   function Scene() {
     const root = useRef<HTMLDivElement>(null);
-    camera = useCanvasViewport({ canvasRef: root, paintFrame: (pan, zoom, promote) => {
+    camera = useCanvasViewport({ canvasRef: root,
+      /** Фон камеры исключает реальные узлы, порты и управляющие элементы. */
+      isEmptyTarget: target => !target.closest('[data-canvas-node],[data-canvas-controls],[data-port-type]'),
+      paintFrame: (pan, zoom, promote) => {
       if (root.current) paintEditorViewport(root.current, pan, zoom, promote, { width: 390, height: 844 });
       spatialStore.publishFrame(pan, zoom, 390, 844); overviewStore.publishFrame(zoom);
     } });
