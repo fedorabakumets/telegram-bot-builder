@@ -8,6 +8,7 @@
  */
 
 import { useCodeGenerator as useCodeGeneratorServer } from '@/components/editor/code/hooks';
+import { useCodeWorkspaceActivity } from './editor/hooks/use-code-workspace-activity';
 import type { CodeFormat } from '@/components/editor/code/hooks';
 import { AppSidebar } from '@/components/editor/app-sidebar';
 import { StartPet } from '@/components/editor/no-projects/StartPet';
@@ -596,15 +597,17 @@ export default function Editor() {
     }
   }, [currentTab]);
 
-  // Использование хука генератора кода.
-  // Передаём botDataWithSheets вместо activeProject?.data, чтобы генератор
-  // видел актуальные данные после редактирования JSON через Monaco Editor.
+  /** Скрытые области не подключают генератор к изменениям большого графа проекта. */
+  const codeWorkspace = useCodeWorkspaceActivity({
+    currentTab, useFlexibleLayout, elements: flexibleLayoutConfig.elements, codePanelVisible, codeEditorVisible, hideSidePanels: isMobile,
+  }, (botDataWithSheets ?? activeProject?.data) as BotData | undefined);
   const { codeContent: generatedCodeContent, isLoading: isCodeLoading, loadContent, setCodeContent } = useCodeGeneratorServer({
-    botData: (botDataWithSheets ?? activeProject?.data) as BotData || { nodes: [] },
+    botData: codeWorkspace.botData,
     projectName: activeProject?.name || 'project',
     userDatabaseEnabled: activeProject?.userDatabaseEnabled === 1,
     projectId: activeProject?.id || null,
     mode: 'server',
+    enabled: codeWorkspace.enabled,
   });
 
   // Определение и отслеживание темы приложения
@@ -627,10 +630,10 @@ export default function Editor() {
 
   /** Загружает выбранный файл и при прямом открытии вкладки кода после получения проекта. */
   useEffect(() => {
-    if (activeProject?.id && (currentTab === 'export' || codePanelVisible || codeEditorVisible)) {
+    if (activeProject?.id && codeWorkspace.enabled) {
       loadContent(selectedFormat);
     }
-  }, [currentTab, activeProject?.id, codePanelVisible, codeEditorVisible, selectedFormat]);
+  }, [activeProject?.id, codeWorkspace.enabled, selectedFormat, loadContent]);
 
   // Получение текущего содержимого кода для выбранного формата
   const getCurrentContent = () => generatedCodeContent[selectedFormat] || '';
@@ -648,13 +651,13 @@ export default function Editor() {
    * Это гарантирует что редактор показывает применённые данные.
    */
   useEffect(() => {
-    if (editedJsonContent === '' && selectedFormat === 'json' && editorRef.current) {
+    if (codeWorkspace.enabled && editedJsonContent === '' && selectedFormat === 'json' && editorRef.current) {
       isResettingEditorRef.current = true;
       editorRef.current.setValue(displayContent);
       // Снимаем флаг после того как Monaco обработает setValue
       setTimeout(() => { isResettingEditorRef.current = false; }, 0);
     }
-  }, [editedJsonContent, selectedFormat, displayContent]);
+  }, [editedJsonContent, selectedFormat, displayContent, codeWorkspace.enabled]);
 
   // Статистика кода для отображения информации о структуре (считается от отображаемого контента)
   const codeStats = useMemo(() => {
@@ -696,8 +699,9 @@ export default function Editor() {
     isNodeBeingDragged,
     setIsNodeBeingDragged,
     saveToHistory,
+    cancelHistorySnapshot,
     undoSteps,
-  } = useBotEditor();
+  } = useBotEditor(undefined, `${activeProject?.id ?? 'loading'}:${botDataWithSheets?.activeSheetId ?? ''}`);
 
   // Вычисляем selectedNode из selectedNodeId и nodes
   const selectedNode = nodes.find(node => node.id === selectedNodeId) || null;
@@ -1091,6 +1095,7 @@ export default function Editor() {
     handleNodeIdChange,
     handleNodeMove,
     handleNodeMoveStart,
+    handleNodeMoveCancel,
     handleNodeMoveEnd
   } = useNodeHandlers({
     nodes,
@@ -1098,6 +1103,7 @@ export default function Editor() {
     updateNodeData,
     onActionLog: handleActionLog,
     saveToHistory,
+    cancelHistorySnapshot,
     botDataWithSheets,
     setBotDataWithSheets,
     selectedNodeId,
@@ -1713,7 +1719,7 @@ export default function Editor() {
   }, [activeProject?.id, unarchiveProject]);
 
   // Определяем содержимое панели кода
-  const codeContent = activeProject ? (
+  const codeContent = activeProject && codeWorkspace.enabled ? (
     <Suspense fallback={<LazyPanelFallback />}>
       <CodePanel
         botDataArray={[activeProject.data as BotData]}
@@ -1842,7 +1848,7 @@ export default function Editor() {
       />
     );
 
-    const canvasContent = codeEditorVisible ? (
+    const canvasContent = codeWorkspace.enabled && codeEditorVisible ? (
       // Показываем редактор кода поверх canvas
       <div className="h-full flex flex-col">
         {selectedFormat === 'readme' ? (
@@ -1973,6 +1979,7 @@ export default function Editor() {
                 onNodeMove={handleNodeMove}
                 onNodeMoveStart={handleNodeMoveStart}
                 onNodeMoveEnd={handleNodeMoveEnd}
+                onNodeMoveCancel={handleNodeMoveCancel}
                 onNodesUpdate={updateNodes}
                 onUndo={undo}
                 onUndoSteps={undoSteps}
@@ -2187,7 +2194,7 @@ export default function Editor() {
       </div>
     );
 
-    const sidebarContent = codePanelVisible ? (
+    const sidebarContent = codeWorkspace.enabled && codePanelVisible ? (
       // Показываем CodePanel поверх sidebar
       <div className="h-full border-r bg-background">
         <Suspense fallback={<LazyPanelFallback />}>
@@ -2287,7 +2294,7 @@ export default function Editor() {
             propertiesContent={propertiesContent}
             codeContent={codeContent}
             codeEditorContent={
-              activeProject ? (
+              activeProject && codeWorkspace.enabled ? (
                 <div className="h-full flex flex-col">
                   <Suspense fallback={<LazyPanelFallback />}>
                     <CodeEditorArea
@@ -2439,6 +2446,7 @@ export default function Editor() {
                   onNodeMove={handleNodeMove}
                   onNodeMoveStart={handleNodeMoveStart}
                   onNodeMoveEnd={handleNodeMoveEnd}
+                  onNodeMoveCancel={handleNodeMoveCancel}
                   onNodesUpdate={updateNodes}
                   onUndo={undo}
                   onRedo={redo}

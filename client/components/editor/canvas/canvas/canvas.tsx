@@ -126,6 +126,8 @@ interface CanvasProps {
   onNodeMoveStart?: (nodeId: string) => void;
   /** Колбэк в конце перемещения узла (для сохранения в историю) */
   onNodeMoveEnd?: (nodeId: string) => void;
+  /** Отбрасывает снимок истории для отменённого или неизменённого жеста. */
+  onNodeMoveCancel?: (nodeId: string) => void;
   /** Колбэк при обновлении узлов */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onNodesUpdate?: (nodes: Node[]) => void;
@@ -245,6 +247,7 @@ export function Canvas({
   onNodeMove,
   onNodeMoveStart,
   onNodeMoveEnd,
+  onNodeMoveCancel,
   onNodesUpdate,
   onUndo,
   onUndoSteps,
@@ -1732,6 +1735,12 @@ export function Canvas({
     onNodeMoveEnd?.(nodeId);
   }, [onNodeMoveEnd]);
 
+  /** Снимает подсветку отменённого жеста без журнала сохранённого перемещения. */
+  const handleNodeMoveCancel = useCallback((nodeId: string) => {
+    setDraggingNodeId(null);
+    onNodeMoveCancel?.(nodeId);
+  }, [onNodeMoveCancel]);
+
   /**
    * Стабильный обработчик Shift+клика по узлу.
    * Добавляет или убирает узел из мульти-выделения через toggleNodeSelection.
@@ -1847,6 +1856,8 @@ export function Canvas({
             onNodeDuplicate={onNodeDuplicate}
             onNodeDuplicateAtPosition={onNodeDuplicate ? handleNodeDuplicateAtPosition : undefined}
             onNodeMove={onNodeMove}
+            onNodesUpdate={onNodesUpdate}
+            onNodeMoveCancel={handleNodeMoveCancel}
             onNodeMoveStart={handleNodeMoveStart}
             onNodeMoveEnd={handleNodeMoveEnd}
             setIsNodeBeingDragged={setIsNodeBeingDragged}

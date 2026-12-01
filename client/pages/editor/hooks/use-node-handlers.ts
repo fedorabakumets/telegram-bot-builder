@@ -36,6 +36,8 @@ interface UseNodeHandlersResult {
   handleNodeMoveStart: (nodeId: string) => void;
   /** Обработчик окончания перемещения узла */
   handleNodeMoveEnd: (nodeId: string) => void;
+  /** Отмена жеста без добавления команды в историю. */
+  handleNodeMoveCancel: (nodeId: string) => void;
 }
 
 /** Параметры хука обработчиков узлов */
@@ -48,6 +50,8 @@ interface UseNodeHandlersOptions extends ActionLogger {
   updateNodeData: (nodeId: string, updates: any) => void;
   /** Функция сохранения в историю */
   saveToHistory: () => void;
+  /** Отбрасывает снимок жеста, который не изменил узлы. */
+  cancelHistorySnapshot?: () => void;
   /** Данные с листами */
   botDataWithSheets: BotDataWithSheets | null;
   /** Функция обновления данных листов */
@@ -70,6 +74,7 @@ export function useNodeHandlers({
   updateNodeData,
   onActionLog,
   saveToHistory,
+  cancelHistorySnapshot,
   botDataWithSheets,
   setBotDataWithSheets,
   selectedNodeId,
@@ -271,6 +276,11 @@ export function useNodeHandlers({
     saveToHistory();
   }, [saveToHistory]);
 
+  /** Отменённый жест не должен превращать последующий удалённый снимок в локальную команду. */
+  const handleNodeMoveCancel = useCallback((_nodeId: string) => {
+    cancelHistorySnapshot?.();
+  }, [cancelHistorySnapshot]);
+
   const handleNodeMoveEnd = useCallback((nodeId: string) => {
     const node = nodes.find(n => n.id === nodeId);
     if (node && onActionLog) {
@@ -285,6 +295,7 @@ export function useNodeHandlers({
     handleNodeIdChange,
     handleNodeMove,
     handleNodeMoveStart,
+    handleNodeMoveCancel,
     handleNodeMoveEnd
   };
 }

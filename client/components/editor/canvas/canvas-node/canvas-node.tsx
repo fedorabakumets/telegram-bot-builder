@@ -1,8 +1,7 @@
-/**
- * @fileoverview ������ ����� ������ ��������� � �� ������ �����.
- */
+/** @fileoverview Узел редактора с локальным предпросмотром перемещения и отменой жестов. */
 
 import { Node } from '@/types/bot';
+import { snappedDragPosition } from './snapped-drag-position';
 import { CANVAS_CULLED_ATTR } from '../canvas/cull-canvas-nodes';
 import { cn } from '@/utils/utils';
 import { useState, useRef, useEffect, useMemo } from 'react';
@@ -114,6 +113,8 @@ interface CanvasNodeProps {
   onMove?: (position: { x: number; y: number }) => void;
   onMoveStart?: () => void;
   onMoveEnd?: () => void;
+  /** Отмена локального перемещения без изменения проекта. */
+  onMoveCancel?: () => void;
   /**
    * Ref-зеркало масштаба. Передаётся вместо меняющегося `zoom`, чтобы drag-обработчики
    * читали актуальное значение по месту, а нода не ре-рендерилась на каждый кадр зума.
@@ -172,7 +173,7 @@ interface CanvasNodeProps {
  * @param {CanvasNodeProps} props - Свойства компонента
  * @returns {JSX.Element} Компонент узла на холсте
  */
-export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClick, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
+export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClick, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   // Ref для dragOffset — позволяет читать актуальное значение в handleMouseMove
@@ -180,6 +181,8 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
   // пересоздавались бы при каждом mousemove, вызывая пропуск событий).
   const dragOffsetRef = useRef(dragOffset);
   const nodeRef = useRef<HTMLDivElement>(null);
+  /** Геометрия viewport и исходная позиция фиксируются до записи любых стилей drag. */
+  const dragGeometryRef = useRef<{ /** Геометрия viewport. */ rect: DOMRect; /** Точная исходная позиция. */ original: Node['position'] } | null>(null);
   const { menu, open: openContextMenu, close: closeContextMenu } = useNodeContextMenu();
 
   /** Текущий масштаб из ref-зеркала (читается по месту в drag-обработчиках) */
@@ -250,6 +253,7 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
 
     if (canvas) {
       const canvasRect = canvas.getBoundingClientRect();
+      dragGeometryRef.current = { rect: canvasRect, original: { ...node.position } };
       const zoom = readZoom();
       const pan = readPan();
       const zoomFactor = zoom / 100;
@@ -291,38 +295,34 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     const canvas = transformedContainer?.parentElement;
 
     if (canvas && transformedContainer) {
-      const canvasRect = canvas.getBoundingClientRect();
-
-      // Получаем экранные координаты мыши относительно канваса
-      const screenX = e.clientX - canvasRect.left;
-      const screenY = e.clientY - canvasRect.top;
-
-      // Преобразуем экранные координаты в координаты канваса с учетом зума и панорамирования
-      const zoom = readZoom();
-      const pan = readPan();
-      const zoomFactor = zoom / 100;
-      const canvasX = (screenX - pan.x) / zoomFactor - dragOffsetRef.current.x;
-      const canvasY = (screenY - pan.y) / zoomFactor - dragOffsetRef.current.y;
-
-      // Привязка к сетке (20px grid в канвасных координатах)
-      const gridSize = 20;
-      const snappedX = Math.round(canvasX / gridSize) * gridSize;
-      const snappedY = Math.round(canvasY / gridSize) * gridSize;
-
-      onMove({ x: snappedX, y: snappedY });
+      const geometry = dragGeometryRef.current;
+      if (!geometry) return;
+      onMove(snappedDragPosition({ x: e.clientX, y: e.clientY }, geometry.rect,
+        readPan(), readZoom(), dragOffsetRef.current, geometry.original));
     }
   };
 
-  const handleMouseUp = () => {
+  const handleMouseUp = (event?: MouseEvent) => {
+    /** Последнее отпускание может прийти до очередного mousemove или кадра предпросмотра. */
+    if (isDragging && event) handleMouseMove(event);
     // Логируем перемещение только если узел реально перемещался
     if (isDragging && onMoveEnd) {
       onMoveEnd();
     }
+    dragGeometryRef.current = null;
     setIsDragging(false);
     // Уведомляем глобальное состояние об окончании перетаскивания
     if (setIsNodeBeingDragged) {
       setIsNodeBeingDragged(false);
     }
+  };
+
+  /** Отмена по потере окна или touchcancel не фиксирует незавершённый черновик. */
+  const handleDragCancel = () => {
+    dragGeometryRef.current = null;
+    onMoveCancel?.();
+    setIsDragging(false); setIsTouchDragging(false); setTouchMoved(false);
+    setIsNodeBeingDragged?.(false);
   };
 
   // Touch обработчики для мобильного перемещения элементов (нативные, для passive: false)
@@ -350,6 +350,7 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
 
       if (canvas) {
         const canvasRect = canvas.getBoundingClientRect();
+        dragGeometryRef.current = { rect: canvasRect, original: { ...node.position } };
         const zoom = readZoom();
         const pan = readPan();
         const zoomFactor = zoom / 100;
@@ -402,21 +403,10 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
 
     if (!canvas || !transformedContainer) return;
 
-    const canvasRect = canvas.getBoundingClientRect();
-    const screenX = touch.clientX - canvasRect.left;
-    const screenY = touch.clientY - canvasRect.top;
-
-    const zoom = readZoom();
-    const pan = readPan();
-    const zoomFactor = zoom / 100;
-    const canvasX = (screenX - pan.x) / zoomFactor - touchOffset.x;
-    const canvasY = (screenY - pan.y) / zoomFactor - touchOffset.y;
-
-    const gridSize = 20;
-    const snappedX = Math.round(canvasX / gridSize) * gridSize;
-    const snappedY = Math.round(canvasY / gridSize) * gridSize;
-
-    onMove({ x: snappedX, y: snappedY });
+    const geometry = dragGeometryRef.current;
+    if (!geometry) return;
+    onMove(snappedDragPosition({ x: touch.clientX, y: touch.clientY }, geometry.rect,
+      readPan(), readZoom(), touchOffset, geometry.original));
   };
 
   const handleNativeTouchEnd = (e: TouchEvent) => {
@@ -433,6 +423,11 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     }
 
     if (isTouchDragging && touchMoved && onMoveEnd) {
+      const finalTouch = e.changedTouches[0];
+      const geometry = dragGeometryRef.current;
+      if (finalTouch && geometry) onMove?.(snappedDragPosition(
+        { x: finalTouch.clientX, y: finalTouch.clientY }, geometry.rect,
+        readPan(), readZoom(), touchOffset, geometry.original));
       onMoveEnd();
     }
 
@@ -448,12 +443,14 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     if (isDragging) {
       document.addEventListener('mousemove', handleMouseMove);
       document.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('blur', handleDragCancel);
       document.body.style.cursor = 'grabbing';
       document.body.style.userSelect = 'none';
 
       return () => {
         document.removeEventListener('mousemove', handleMouseMove);
         document.removeEventListener('mouseup', handleMouseUp);
+        window.removeEventListener('blur', handleDragCancel);
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
       };
@@ -525,9 +522,12 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
   const touchStartRef = useRef(handleNativeTouchStart);
   const touchMoveRef = useRef(handleNativeTouchMove);
   const touchEndRef = useRef(handleNativeTouchEnd);
+  /** Нативная отмена использует актуальный обработчик без переподписок при каждом кадре. */
+  const touchCancelRef = useRef(handleDragCancel);
   touchStartRef.current = handleNativeTouchStart;
   touchMoveRef.current = handleNativeTouchMove;
   touchEndRef.current = handleNativeTouchEnd;
+  touchCancelRef.current = handleDragCancel;
 
   /**
    * Регистрация touch-обработчиков с { passive: false }
@@ -541,15 +541,19 @@ export function CanvasNode({ node, allNodes, isSelected, isMultiSelected, onClic
     const onStart = (e: TouchEvent) => touchStartRef.current(e);
     const onMove = (e: TouchEvent) => touchMoveRef.current(e);
     const onEnd = (e: TouchEvent) => touchEndRef.current(e);
+    /** Сбрасывает черновик при системной отмене касания. */
+    const onCancel = () => touchCancelRef.current();
 
     el.addEventListener('touchstart', onStart, opts);
     el.addEventListener('touchmove', onMove, opts);
     el.addEventListener('touchend', onEnd, opts);
+    el.addEventListener('touchcancel', onCancel, opts);
 
     return () => {
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
       el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', onCancel);
     };
   }, []);
 

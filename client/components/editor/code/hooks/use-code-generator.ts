@@ -1,225 +1,59 @@
-/**
- * @fileoverview Объединённый хук генерации кода бота
- * Поддерживает два режима: client (локальная генерация) и server (через API)
- */
-
-import { useState, useRef, useCallback, useEffect } from 'react';
-import { BotData } from '@shared/schema';
+/** @fileoverview Ленивый генератор файлов бота без сериализации сценария при рендере редактора. */
+import type { BotData } from '@shared/schema';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/queryClient';
+import { useLazyCodeCache } from './use-lazy-code-cache';
+import type { CodeGenerationInput, CodeGeneratorMode } from './code-generation-input';
+export type { CodeFormat, CodeGeneratorMode } from './code-generation-input';
 
-/** Типы форматов кода */
-export type CodeFormat = 'python' | 'json' | 'requirements' | 'readme' | 'dockerfile' | 'env';
+/** Стабильный пустой список не инвалидирует кэш при каждом рендере. */
+const EMPTY_ENV_VARS: CodeGenerationInput['customEnvVars'] = [];
 
-/** Режим генерации кода */
-export type CodeGeneratorMode = 'client' | 'server';
-
-/** Состояние генератора кода */
-type CodeGeneratorState = Record<CodeFormat, string>;
-
-/**
- * Параметры хука генерации кода
- */
+/** Параметры ленивого генератора файлов. */
 interface UseCodeGeneratorOptions {
-  /** Данные бота */
+  /** Неизменяемые данные сценария. */
   botData: BotData;
-  /** Название проекта */
+  /** Название экспортируемого проекта. */
   projectName: string;
-  /** Включена ли база данных пользователей */
+  /** Включена ли база данных пользователей. */
   userDatabaseEnabled?: boolean;
-  /** ID проекта */
+  /** Идентификатор проекта. */
   projectId?: number | null;
-  /** Режим генерации: 'client' или 'server' */
+  /** Локальная генерация либо серверный API. */
   mode?: CodeGeneratorMode;
+  /** Разрешена ли загрузка для реально видимой области кода. */
+  enabled?: boolean;
 }
 
 /**
- * Объединённый хук для генерации кода бота в различных форматах
- * @param options - Параметры хука
- * @returns Объект с состоянием и методами генерации кода
+ * Запрашивает метаданные видимого генератора и сохраняет ссылки на актуальный сценарий.
+ * @param options - Настройки проекта и видимости области кода.
+ * @returns Файлы, состояние загрузки и стабильные методы явной генерации.
  */
-export function useCodeGenerator({
-  botData,
-  projectName,
-  userDatabaseEnabled = false,
-  projectId = null,
-  mode = 'server',
-}: UseCodeGeneratorOptions) {
+export function useCodeGenerator({ botData, projectName, userDatabaseEnabled = false,
+  projectId = null, mode = 'server', enabled = true }: UseCodeGeneratorOptions) {
   const { data: tokenData } = useQuery({
     queryKey: [`/api/projects/${projectId}/tokens/first`],
-    queryFn: () => apiRequest('GET', `/api/projects/${projectId}/tokens/first`),
-    enabled: !!projectId,
+    queryFn: ({ signal }) => apiRequest('GET', `/api/projects/${projectId}/tokens/first`, undefined, { signal }),
+    enabled: enabled && !!projectId,
     staleTime: 60000,
   });
-
   const { data: adminIdsData } = useQuery({
     queryKey: [`/api/projects/${projectId}/admin-ids`],
-    queryFn: () => apiRequest('GET', `/api/projects/${projectId}/admin-ids`),
-    enabled: !!projectId,
+    queryFn: ({ signal }) => apiRequest('GET', `/api/projects/${projectId}/admin-ids`, undefined, { signal }),
+    enabled: enabled && !!projectId,
     staleTime: 60000,
   });
-
-  /** Кастомные env-переменные дефолтного токена (по id из /tokens/first) */
   const { data: envVarsData } = useQuery({
     queryKey: [`/api/projects/${projectId}/tokens/${tokenData?.id}/env-variables`],
-    queryFn: () =>
-      apiRequest(
-        'GET',
-        `/api/projects/${projectId}/tokens/${tokenData!.id}/env-variables`,
-      ),
-    enabled: !!projectId && typeof tokenData?.id === 'number',
+    queryFn: ({ signal }) => apiRequest('GET', `/api/projects/${projectId}/tokens/${tokenData!.id}/env-variables`, undefined, { signal }),
+    enabled: enabled && !!projectId && typeof tokenData?.id === 'number',
     staleTime: 60000,
   });
-
-  const defaultToken = tokenData?.hasToken && tokenData?.token ? tokenData.token : 'YOUR_BOT_TOKEN_HERE';
-  const defaultAdminIds = adminIdsData?.adminIds || '123456789';
-
-  const [codeContent, setCodeContent] = useState<CodeGeneratorState>({
-    python: '', json: '', requirements: '', readme: '', dockerfile: '', env: '',
-  });
-  const [isLoading, setIsLoading] = useState(false);
-  const loadedFormatsRef = useRef(new Set<CodeFormat>());
-  const codeContentRef = useRef<CodeGeneratorState>(codeContent);
-  const prevDataRef = useRef({
-    botDataStr: JSON.stringify(botData),
-    projectName,
-    userDatabaseEnabled,
-    tokenDataStr: JSON.stringify(tokenData),
-    adminIdsStr: JSON.stringify(adminIdsData),
-    envVarsStr: JSON.stringify(envVarsData),
-  });
-
-  useEffect(() => { codeContentRef.current = codeContent; }, [codeContent]);
-
-  /**
-   * Нормализует имя файла из названия проекта
-   * @param name - Название проекта
-   * @returns Нормализованное имя файла
-   */
-  const normalizeFileName = (name: string) =>
-    name.toLowerCase().trim()
-      .replace(/[^\p{L}\p{N}_\s-]/gu, '')
-      .replace(/\s+/g, '_')
-      .replace(/_{2,}/g, '_')
-      .replace(/^-+|-+$/g, '') || 'bot';
-
-  /**
-   * Конвертирует многолистовую структуру в простую
-   * @param data - Данные бота
-   * @returns Упрощённые данные бота
-   */
-  const convertToSimple = (data: any) => {
-    if (data.nodes) return data;
-    if (data.sheets && Array.isArray(data.sheets)) {
-      const allNodes: any[] = [];
-      data.sheets.forEach((sheet: any) => { if (sheet.nodes) allNodes.push(...sheet.nodes); });
-      return { nodes: allNodes };
-    }
-    return { nodes: [] };
-  };
-
-  /**
-   * Генерирует содержимое для выбранного формата
-   * @param format - Формат кода для генерации
-   * @returns Сгенерированное содержимое
-   */
-  const generateContent = useCallback(async (format: CodeFormat): Promise<string> => {
-    try {
-      // Python в server-режиме генерируется через API
-      if (format === 'python' && mode === 'server' && projectId) {
-        const data = await apiRequest('POST', `/api/projects/${projectId}/generate`, {
-          userDatabaseEnabled,
-          enableLogging: false,
-        });
-        return data.code;
-      }
-
-      // Python в client-режиме — локальная генерация
-      if (format === 'python' && mode === 'client') {
-        let botGenerator;
-        try {
-          botGenerator = await import('@lib/bot-generator');
-        } catch {
-          return '# Ошибка генерации\n# Модуль генератора недоступен в браузере';
-        }
-        return botGenerator.generatePythonCode(convertToSimple(botData) as any, {
-          botName: projectName,
-          groups: [],
-          userDatabaseEnabled,
-          projectId,
-          enableGroupHandlers: false,
-          enableLogging: false,
-        });
-      }
-
-      const botGenerator = await import('@lib/bot-generator');
-
-      switch (format) {
-        case 'json':
-          return JSON.stringify(botData, null, 2);
-        case 'requirements':
-          return botGenerator.generateRequirementsTxt();
-        case 'readme':
-          return botGenerator.generateReadme(botData, projectName, projectId || undefined, undefined, normalizeFileName(projectName));
-        case 'dockerfile':
-          return botGenerator.generateDockerfile();
-        case 'env':
-          return botGenerator.generateEnvFile(defaultToken, defaultAdminIds, projectId || 1, 'WARNING', 'redis://localhost:6379', null, null, false, false, 0, (envVarsData?.items ?? []).map((v: any) => ({ key: v.key, value: v.value })));
-        default:
-          return '';
-      }
-    } catch (error) {
-      return `# Ошибка генерации\n# ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`;
-    }
-  }, [botData, projectName, userDatabaseEnabled, projectId, mode, defaultToken, defaultAdminIds, envVarsData]);
-
-  /**
-   * Загружает содержимое для выбранного формата с кэшированием
-   * @param selectedFormat - Формат кода для загрузки
-   * @param force - Перегенерировать файл, даже если он уже находится в кэше
-   */
-  const loadContent = useCallback(async (selectedFormat: CodeFormat, force = false) => {
-    const prev = prevDataRef.current;
-    const currentBotDataStr = JSON.stringify(botData);
-    const currentTokenDataStr = JSON.stringify(tokenData);
-    const currentAdminIdsStr = JSON.stringify(adminIdsData);
-    const currentEnvVarsStr = JSON.stringify(envVarsData);
-
-    const dataChanged =
-      prev.botDataStr !== currentBotDataStr ||
-      prev.projectName !== projectName ||
-      prev.userDatabaseEnabled !== userDatabaseEnabled ||
-      prev.tokenDataStr !== currentTokenDataStr ||
-      prev.adminIdsStr !== currentAdminIdsStr ||
-      prev.envVarsStr !== currentEnvVarsStr;
-
-    if (dataChanged) {
-      setCodeContent({ python: '', json: '', requirements: '', readme: '', dockerfile: '', env: '' });
-      loadedFormatsRef.current.clear();
-      prevDataRef.current = { botDataStr: currentBotDataStr, projectName, userDatabaseEnabled, tokenDataStr: currentTokenDataStr, adminIdsStr: currentAdminIdsStr, envVarsStr: currentEnvVarsStr };
-    }
-
-    if (!botData) return;
-
-    const isEnvChanged = dataChanged && selectedFormat === 'env';
-    const isAlreadyLoaded = loadedFormatsRef.current.has(selectedFormat) && codeContentRef.current[selectedFormat] && !isEnvChanged;
-    if (isAlreadyLoaded && !force) return;
-
-    setIsLoading(true);
-    try {
-      const content = await generateContent(selectedFormat);
-      setCodeContent(prev => ({ ...prev, [selectedFormat]: content }));
-      codeContentRef.current[selectedFormat] = content;
-      loadedFormatsRef.current.add(selectedFormat);
-    } catch (error) {
-      const msg = `# Ошибка: ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`;
-      setCodeContent(prev => ({ ...prev, [selectedFormat]: msg }));
-      codeContentRef.current[selectedFormat] = msg;
-      loadedFormatsRef.current.add(selectedFormat);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [botData, projectName, userDatabaseEnabled, generateContent, tokenData, adminIdsData, envVarsData]);
-
-  return { codeContent, setCodeContent, isLoading, loadContent, generateContent, loadedFormatsRef };
+  return useLazyCodeCache({
+    botData, projectName, userDatabaseEnabled, projectId, mode,
+    defaultToken: tokenData?.hasToken && tokenData?.token ? tokenData.token : 'YOUR_BOT_TOKEN_HERE',
+    defaultAdminIds: adminIdsData?.adminIds || '123456789',
+    customEnvVars: envVarsData?.items ?? EMPTY_ENV_VARS,
+  }, enabled);
 }
