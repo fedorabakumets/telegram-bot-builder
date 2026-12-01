@@ -4,7 +4,6 @@
  * Объединяет заголовок, редактор текста и переключатель рассылки.
  */
 
-import { useState } from 'react';
 import { MessageTextSectionHeader } from './message-text-section-header';
 import { MessageTextSectionContent } from './message-text-section-content';
 import { MessageRecipientSection } from './message-recipient-section';
@@ -15,6 +14,9 @@ import { PropertyCheckbox } from '../common/property-checkbox';
 import type { ProjectVariable } from '../../utils/variables-utils';
 import type { Variable } from '../../../inline-rich/types';
 import type { Node } from '@shared/schema';
+
+/** Пустой снимок фильтров без новых ссылок при каждом рендере секции. */
+const EMPTY_FILTERS: Record<string, string> = {};
 
 /** Пропсы секции текста сообщения */
 interface MessageTextSectionProps {
@@ -55,10 +57,8 @@ export function MessageTextSection({
   // Проверяем, есть ли узлы рассылки
   const hasBroadcastNodes = allNodes.some(n => n.type === 'broadcast');
   
-  // Состояние фильтров переменных
-  const [variableFilters, setVariableFilters] = useState<Record<string, string>>(
-    selectedNode.data.variableFilters || {}
-  );
+  /** Источник фильтров — выбранная нода, включая внешние изменения и undo. */
+  const variableFilters = selectedNode.data.variableFilters || EMPTY_FILTERS;
 
   return (
     <div className="space-y-3 sm:space-y-4 bg-gradient-to-br from-blue-50/40 to-cyan-50/20 dark:from-blue-950/30 dark:to-cyan-900/20 rounded-xl p-3 sm:p-4 md:p-5 border border-blue-200/40 dark:border-blue-800/40 backdrop-blur-sm">
@@ -77,7 +77,6 @@ export function MessageTextSection({
             onNodeUpdate={onNodeUpdate}
             onMediaVariableSelect={onMediaVariableSelect}
             onFiltersChange={(filters) => {
-              setVariableFilters(filters);
               onNodeUpdate(selectedNode.id, { variableFilters: filters });
             }}
           />

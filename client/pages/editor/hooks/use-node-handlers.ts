@@ -82,7 +82,9 @@ export function useNodeHandlers({
 }: UseNodeHandlersOptions): UseNodeHandlersResult {
   const handleNodeUpdateWithSheets = useCallback((nodeId: string, updates: any) => {
     const node = nodes.find(n => n.id === nodeId);
-    const updatedFields = Object.keys(updates);
+    /** Удалённая карточка не должна создавать историю или менять данные другого листа. */
+    if (!node) return;
+    updates = { ...updates };
 
     // Миграция keyboardLayout если нужно
     if (updates.keyboardLayout || updates.buttons) {
@@ -91,6 +93,10 @@ export function useNodeHandlers({
       updates.keyboardLayout = migrateKeyboardLayout(buttons, currentLayout);
     }
 
+    /** Сравнение после миграции отсекает повторные эффекты свойств до истории и синхронизации. */
+    const updatedFields = Object.keys(updates).filter(key =>
+      JSON.stringify((node.data as any)[key]) !== JSON.stringify(updates[key]));
+    if (!updatedFields.length) return;
     // Логируем только если хотя бы одно поле реально изменилось
     if (node) {
       const changedFields = updatedFields.filter(key => {
@@ -133,11 +139,17 @@ export function useNodeHandlers({
 
   const handleNodeDataReplace = useCallback((nodeId: string, newData: Node['data']) => {
     const node = nodes.find(n => n.id === nodeId);
+    /** Поздний эффект снятой панели свойств не является пользовательской командой. */
+    if (!node) return;
     const data = { ...newData };
 
     if (data.keyboardLayout || data.buttons) {
       data.keyboardLayout = migrateKeyboardLayout(data.buttons || [], data.keyboardLayout);
     }
+    /** Полная замена теми же данными не вытесняет реальную вставку из ближайшего undo. */
+    if (Object.keys({ ...node.data, ...data }).every(key =>
+      JSON.stringify((node.data as Record<string, unknown>)[key]) ===
+      JSON.stringify((data as Record<string, unknown>)[key]))) return;
 
     if (node) {
       const changedFields = Object.keys({ ...node.data, ...data }).filter((key) => {

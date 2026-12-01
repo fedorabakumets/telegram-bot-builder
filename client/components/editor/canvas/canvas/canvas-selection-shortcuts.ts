@@ -14,6 +14,8 @@ export interface CanvasSelectionCommands {
   removeMany?: (ids: string[]) => void;
   /** Очищает групповое выделение после удаления. */
   clear: () => void;
+  /** Переключает инструмент рамки клавишей M вне полей ввода. */
+  toggleMarquee?: () => void;
 }
 
 /** Возвращает владельца текстового ввода, которому холст не должен перехватывать команды. */
@@ -29,6 +31,13 @@ export function isCanvasTextInput(target: EventTarget | null): boolean {
  */
 export function handleCanvasSelectionShortcut(event: KeyboardEvent, commands: CanvasSelectionCommands): boolean {
   if (isCanvasTextInput(event.target) || event.isComposing || event.altKey) return false;
+  /** Физическая клавиша M работает также в русской раскладке. */
+  if (!event.ctrlKey && !event.metaKey && !event.shiftKey &&
+    (event.code === 'KeyM' || /^[mь]$/i.test(event.key)) && commands.toggleMarquee) {
+    event.preventDefault();
+    commands.toggleMarquee();
+    return true;
+  }
   const copy = (event.ctrlKey || event.metaKey) && (event.code === 'KeyC' || /^[cс]$/i.test(event.key));
   const remove = event.key === 'Delete' && !event.ctrlKey && !event.metaKey;
   if (!copy && !remove) return false;

@@ -6,7 +6,7 @@ import type { CanvasSpatialCamera, CanvasSpatialNode, CanvasSpatialSize } from '
 export const CANVAS_WARM_DETAIL_LIMIT = 32;
 
 /**
- * Сохраняет ближайшие ранее открытые карточки в двух экранных областях от границ экрана.
+ * Сохраняет ближайшие ранее открытые карточки в общем бюджете даже после дальнего ухода камеры.
  * @param nodes - Геометрия актуального листа без содержимого карточек.
  * @param sizes - Настоящие измерения карточек.
  * @param camera - Актуальная экранная камера.
@@ -25,8 +25,6 @@ export function canvasRetainedDetailIds(nodes: readonly CanvasSpatialNode[], siz
     const height = (size && size.height > 0 ? size.height : 1024) * scale;
     const x = node.position.x * scale + camera.pan.x;
     const y = node.position.y * scale + camera.pan.y;
-    if (x > camera.width * 3 || x + width < -camera.width * 2
-      || y > camera.height * 3 || y + height < -camera.height * 2) continue;
     candidates.push({ id: node.id, distance: Math.hypot(x + width / 2 - camera.width / 2, y + height / 2 - camera.height / 2) });
   }
   candidates.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));

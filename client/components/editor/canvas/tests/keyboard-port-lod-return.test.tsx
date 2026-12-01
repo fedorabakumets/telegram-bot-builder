@@ -26,21 +26,25 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('не создаёт новый снимок портов и не рендерит весь ConnectionsLayer при одинаковом layout после возврата', () => {
+it('сохраняет снимок портов при реальном размонтировании клавиатуры глобальным overview и возврате', () => {
   const view = keyboardPortLodFixture();
   const initialRenders = graphRenders.mock.calls.length;
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
   expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 276.25, y: 148.5 });
   const originalPath = view.originalPath();
   for (let index = 0; index < 3; index++) {
-    view.camera(-10000);
+    const oldPort = view.card().querySelector('[data-button-id="next"]');
+    view.overview(10);
     expect(view.card()).toHaveAttribute('data-node-overview', 'true');
     expect(view.card().querySelector('[data-button-id="next"]')).toBeNull();
-    view.camera(0);
+    expect(oldPort?.isConnected).toBe(false);
+    view.overview(100);
     expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
     expect(view.card().querySelector('[data-button-id="next"]')).not.toBeNull();
+    expect(view.card().querySelector('[data-button-id="next"]')).not.toBe(oldPort);
   }
-  expect(graphRenders.mock.calls.length).toBe(initialRenders);
+  /** Смена визуального режима закономерно рендерит граф, но не должна менять карту одинаковых портов. */
+  expect(graphRenders.mock.calls.slice(initialRenders).every(([snapshot]) => snapshot === offsets)).toBe(true);
   expect(graphRenders.mock.lastCall?.[0]).toBe(offsets);
   expect(view.originalPath()).toBe(originalPath);
   expect(JSON.stringify(view.nodes)).toBe(view.original);
@@ -50,14 +54,17 @@ it('не создаёт новый снимок портов и не ренде�
 
 it('при действительно изменившемся layout обновляет карту и точный начальный порт SVG-связи', () => {
   const view = keyboardPortLodFixture();
-  const before = graphRenders.mock.calls.length;
   const oldOffsets = graphRenders.mock.lastCall?.[0];
-  view.camera(-10000);
+  const before = graphRenders.mock.calls.length;
+  view.overview(10);
   view.setPortLayout(300.5, 205.25);
-  view.camera(0);
-  expect(graphRenders.mock.calls.length).toBe(before + 1);
+  view.overview(100);
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
   expect(offsets).not.toBe(oldOffsets);
+  /** Новый layout создаёт ровно один новый снимок независимо от перерисовок режима overview. */
+  const snapshots = graphRenders.mock.calls.slice(before).map(([snapshot]) => snapshot);
+  expect(new Set(snapshots.filter(snapshot => snapshot !== oldOffsets))).toEqual(new Set([offsets]));
+  expect(snapshots.filter((snapshot, index) => snapshot !== (index ? snapshots[index - 1] : oldOffsets))).toEqual([offsets]);
   expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 316.5, y: 213.25 });
   const coordinates = view.originalPath().match(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)!.map(Number);
   expect(coordinates.slice(0, 2)).toEqual([436.5, 333.25]);

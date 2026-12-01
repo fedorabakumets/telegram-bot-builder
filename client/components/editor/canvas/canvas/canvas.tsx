@@ -34,6 +34,7 @@ import { useCanvasViewHistory } from './use-canvas-view-history';
 import { hasCanvasShortcutBlocker } from './canvas-shortcut-scope';
 import { handleCanvasSelectionShortcut, isCanvasTextInput } from './canvas-selection-shortcuts';
 import { useMarqueeSelection } from './use-marquee-selection';
+import { useCanvasPaste, type PasteCanvasNodes } from './use-canvas-paste';
 import { useMoveNodesToSheet } from './use-move-nodes-to-sheet';
 import { useMoveNodesToProject } from './use-move-nodes-to-project';
 import { MarqueeOverlay } from './marquee-overlay';
@@ -161,7 +162,7 @@ interface CanvasProps {
   /** Колбэк для копирования в буфер обмена */
   onCopyToClipboard?: (nodeIds: string[]) => void;
   /** Колбэк для вставки из буфера обмена */
-  onPasteFromClipboard?: (offsetX?: number, offsetY?: number) => void;
+  onPasteFromClipboard?: PasteCanvasNodes;
   /** Наличие данных в буфере обмена */
   hasClipboardData?: boolean;
 
@@ -367,6 +368,7 @@ export function Canvas({
     setTool,
     toggleTool,
     selectedNodeIds,
+    setSelectedNodeIds,
     marqueeRect,
     startMarquee,
     updateMarquee,
@@ -374,6 +376,8 @@ export function Canvas({
     clearSelection,
     toggleNodeSelection,
   } = useMarqueeSelection(`${projectId ?? ''}:${botData?.activeSheetId ?? ''}`);
+  /** Клавиатура и тулбар получают одну транзакционную политику выделения вставленных узлов. */
+  const handlePasteFromClipboard = useCanvasPaste(onPasteFromClipboard, clearSelection, setSelectedNodeIds);
 
   /** Пустой фон сетки редактора — для pan / marquee */
   const isEditorEmptyTarget = useCallback((target: HTMLElement) => (
@@ -1289,7 +1293,8 @@ export function Canvas({
       if (e.isComposing) return;
       /** Групповое выделение имеет приоритет над сохранённым одиночным узлом. */
       if (handleCanvasSelectionShortcut(e, { selectedIds: selectedNodeIds, selectedId: selectedNodeId,
-        copy: onCopyToClipboard, remove: onNodeDelete, removeMany: onNodesDelete, clear: clearSelection })) return;
+        copy: onCopyToClipboard, remove: onNodeDelete, removeMany: onNodesDelete, clear: clearSelection,
+        toggleMarquee: toggleTool })) return;
 
       // Проверяем, что фокус не находится на input или textarea
       const target = e.target as HTMLElement;
@@ -1362,7 +1367,7 @@ export function Canvas({
               e.stopPropagation();
               if (onPasteFromClipboard) {
                 const { x: targetX, y: targetY } = getPastePosition();
-                onPasteFromClipboard(targetX, targetY);
+                handlePasteFromClipboard(targetX, targetY);
               }
               return;
           }
@@ -1456,7 +1461,7 @@ export function Canvas({
             // Ctrl+V без Shift - вставка из буфера
             if (onPasteFromClipboard) {
               const { x: targetX, y: targetY } = getPastePosition();
-              onPasteFromClipboard(targetX, targetY);
+              handlePasteFromClipboard(targetX, targetY);
             }
             break;
         }
@@ -1482,7 +1487,7 @@ export function Canvas({
       document.removeEventListener('gesturechange', handleGesture);
       document.removeEventListener('gestureend', handleGesture);
     };
-  }, [zoomIn, zoomOut, resetZoom, fitToContent, onUndo, onRedo, canUndo, canRedo, onSave, isSaving, selectedNodeId, onNodeDelete, onNodesDelete, onNodeDuplicate, nodes, addAction, getPastePosition, onPasteFromClipboard, onCopyToClipboard, canvasView, clearSelection, selectedNodeIds, tool, setTool, canRestorePreviousView, restorePreviousView]);
+  }, [zoomIn, zoomOut, resetZoom, fitToContent, onUndo, onRedo, canUndo, canRedo, onSave, isSaving, selectedNodeId, onNodeDelete, onNodesDelete, onNodeDuplicate, nodes, addAction, getPastePosition, onPasteFromClipboard, handlePasteFromClipboard, onCopyToClipboard, canvasView, clearSelection, selectedNodeIds, tool, setTool, toggleTool, canRestorePreviousView, restorePreviousView]);
 
   // Глобальные обработчики рисования рамки выделения (marquee)
   useEffect(() => {
@@ -1954,7 +1959,7 @@ export function Canvas({
         onSaveWithNote={onSaveWithNote}
         onAutoLayout={onAutoLayout}
         onCopyToClipboard={onCopyToClipboard}
-        onPasteFromClipboard={onPasteFromClipboard}
+        onPasteFromClipboard={onPasteFromClipboard ? handlePasteFromClipboard : undefined}
         lastClickPosition={lastClickPosition}
         clickTransform={clickTransform}
         onToggleHeader={onToggleHeader}
