@@ -6,16 +6,17 @@
 
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useBotLogs } from '@/components/editor/bot/contexts/bot-logs-context';
+import { useBotLogActions } from '@/components/editor/bot/contexts/bot-logs-context';
 import { useActiveTerminals } from '@/components/editor/bot/contexts/ActiveTerminalsContext';
 import { resolveBotDisplayNameFromCache } from '@/components/editor/bot/contexts/bot-control-utils';
 import { subscribeSharedTerminalWs, onSharedTerminalWsReconnect } from '@/lib/shared-terminal-ws';
 import type { ProjectEvent, StartOfflineProgressPayload } from '@shared/project-sync/project-event';
 import { startOfflineProgressQueryKey } from '@/components/editor/bot/start-offline-progress-query';
-import { invalidateAllBotStatusQueries, invalidateBotStatusQueries } from '@/components/editor/bot/invalidate-bot-status-queries';
-import { invalidateProjectRuntimeDefaults, invalidateRuntimeSettingsAfterReconnect, invalidateTokenRuntimeSettings } from './invalidate-token-runtime-settings';
+import { invalidateBotStatusQueries } from '@/components/editor/bot/invalidate-bot-status-queries';
+import { invalidateProjectRuntimeDefaults, invalidateTokenRuntimeSettings } from './invalidate-token-runtime-settings';
 import { invalidateTokenMetadata } from './invalidate-token-metadata';
-import { invalidateBotLifecycle, invalidateLaunchHistories } from './invalidate-bot-lifecycle';
+import { invalidateBotLifecycle } from './invalidate-bot-lifecycle';
+import { recoverQueriesAfterReconnect } from './recover-queries-after-reconnect';
 
 /**
  * Структура события проекта, получаемого по WebSocket
@@ -106,7 +107,8 @@ function handleStartOfflineProgress(
 export function useAllProjectsEventsWs(options?: UseAllProjectsEventsWsOptions): void {
   const { onTokenCreated, onBotStarted } = options ?? {};
   const queryClient = useQueryClient();
-  const { addLog } = useBotLogs();
+  /** Стабильные команды не подписывают весь редактор на каждую строку логов. */
+  const { addLog } = useBotLogActions();
   const { terminals, addTerminal } = useActiveTerminals();
   const onTokenCreatedRef = useRef(onTokenCreated);
   onTokenCreatedRef.current = onTokenCreated;
@@ -122,12 +124,8 @@ export function useAllProjectsEventsWs(options?: UseAllProjectsEventsWsOptions):
 
   useEffect(() => {
     const unsubscribeReconnect = onSharedTerminalWsReconnect(() => {
-      invalidateAllBotStatusQueries(queryClient);
-      /** Возвращает актуальные причины отключения после пропущенных событий. */
-      invalidateTokenMetadata(queryClient);
-      invalidateRuntimeSettingsAfterReconnect(queryClient);
-      /** Восстанавливает завершённые запуски, чьи события пришлись на разрыв связи. */
-      invalidateLaunchHistories(queryClient);
+      /** Восстанавливает пропущенные снимки одной очередью без повторной отмены запросов. */
+      void recoverQueriesAfterReconnect(queryClient);
     });
 
     const unsubscribe = subscribeSharedTerminalWs((raw) => {

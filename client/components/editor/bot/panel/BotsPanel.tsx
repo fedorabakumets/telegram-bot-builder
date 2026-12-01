@@ -9,7 +9,7 @@
 
 import { useActiveTerminals } from '../contexts/ActiveTerminalsContext';
 import { BotControl } from '../bot-control';
-import { useBotLogs } from '../contexts/bot-logs-context';
+import { useBotLogActions } from '../contexts/bot-logs-context';
 import { clearBotLogsOnce } from '../contexts/clear-bot-logs-once';
 import { useEffect } from 'react';
 import { getBotDisplayName } from '../contexts/bot-control-utils';
@@ -29,7 +29,7 @@ interface BotsPanelProps {
  */
 export function BotsPanel({ projectId, projectName, allProjects, onProjectChange }: BotsPanelProps) {
   const { addTerminal, updateTerminalStatus, removeTerminal } = useActiveTerminals();
-  const { clearLogs } = useBotLogs();
+  const { clearLogs } = useBotLogActions();
 
   // Загружаем все токены всех проектов для инициализации терминалов
   const { allTokensFlat, allBotStatuses } = useBotQueries({ includeBotInfo: false });

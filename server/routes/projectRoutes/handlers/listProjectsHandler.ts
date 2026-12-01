@@ -13,6 +13,7 @@ import { getOwnerIdFromRequest } from "../../../telegram/auth-middleware";
 import { toProjectListItem, type ProjectListItem } from "../project-list-dto";
 import { parseArchivedQuery } from "../parse-archived-query";
 import { getProjectBotCounts } from '../project-bot-counts';
+import { sendTemporaryDatabaseError } from '../../../middleware/temporary-database-error';
 
 /**
  * Считает количество узлов и листов в data проекта
@@ -57,7 +58,8 @@ export async function listProjectsHandler(req: Request, res: Response): Promise<
             const counts = await getProjectBotCounts(projectsList.map(project => project.id));
             res.json(projectsList.map(project => ({ ...project, botCount: counts.get(project.id) ?? 0 })));
         } else res.json(projectsList);
-    } catch {
+    } catch (error) {
+        if (sendTemporaryDatabaseError(error, res)) return;
         res.status(500).json({ message: "Не удалось получить список проектов" });
     }
 }

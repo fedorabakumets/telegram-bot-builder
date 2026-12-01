@@ -12,6 +12,7 @@ import { resolveStoppedErrorMessage } from '../../../bots/resolveStoppedErrorMes
 import { isTokenPendingRestore } from '../../../bots/restoreState';
 import { isBotStarting } from '../../../bots/botStartState';
 import { isBotFrozen } from '../../../bots/frozenBotStatus';
+import { sendTemporaryDatabaseError } from '../../../middleware/temporary-database-error';
 
 /**
  * Запрещает кэш ответа со статусами
@@ -78,6 +79,7 @@ export async function handleBotProjectStatuses(req: Request, res: Response): Pro
       ).map((item) => ({ ...item, frozen: isBotFrozen(projectId, item.tokenId, tokenById.get(item.tokenId)?.token) })),
     });
   } catch (error) {
+    if (sendTemporaryDatabaseError(error, res)) return;
     console.error('[BotProjectStatuses] Ошибка:', error);
     res.status(500).json({ message: 'Не удалось получить статусы ботов' });
   }

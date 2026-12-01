@@ -12,7 +12,9 @@ import { streamTelegramFile } from './telegram-file-stream';
  * @returns Завершение передачи без сохранения файлового URL Telegram.
  */
 export async function getAvatarHandler(req: Request, res: Response): Promise<void> {
-  const input = parseTelegramFileRequest({ ...req, query: { ...req.query, fileId: 'avatar' } } as Request);
+  /** Передаёт только проверяемые поля, не подменяя полный объект Express-запроса. */
+  const input = parseTelegramFileRequest({ params: req.params, body: req.body,
+    query: { ...req.query, fileId: 'avatar' } });
   const userId = req.params.userId;
   if (!input || (userId !== 'bot' && !/^[1-9]\d{0,15}$/.test(userId))) {
     res.status(400).json({ message: 'Неверные параметры аватара' }); return;

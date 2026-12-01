@@ -11,6 +11,9 @@ import { useEffect, useRef } from "react";
 import { useBotLogs } from "@/components/editor/bot/contexts/bot-logs-context";
 import { TerminalLine } from "./terminalTypes";
 
+/** Стабильная пустая выборка для ещё не выбранной вкладки терминала. */
+const EMPTY_LINES: TerminalLine[] = [];
+
 /** Результат хука useTerminalLines */
 interface UseTerminalLinesResult {
   /** Строки терминала из контекста */
@@ -37,7 +40,7 @@ export function useTerminalLines(logKey: string | null, autoScroll = true): UseT
   const outputContainerRef = useRef<HTMLDivElement>(null);
 
   // Читаем строки напрямую из контекста — без промежуточного useState
-  const lines = logKey ? getLogs(logKey) : [];
+  const lines = logKey ? getLogs(logKey) : EMPTY_LINES;
 
   // Автопрокрутка к последней строке при изменении логов
   useEffect(() => {

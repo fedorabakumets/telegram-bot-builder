@@ -3,8 +3,9 @@
  * @module bot/canvas/use-focus-selected-bot
  */
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { NodePos } from './use-bot-node-layout';
+import { useCanvasSize } from './use-canvas-size';
 
 /** Фактическая ширина ноды BotServiceNode */
 const NODE_W = 240;
@@ -45,29 +46,26 @@ export function useFocusSelectedBot({
   triggerTransformAnimation,
   overlayPanelWidth = 0,
 }: UseFocusSelectedBotOptions) {
+  const { width, height } = useCanvasSize(canvasRef);
+  /** Изменение раскладки не должно возвращать камеру к выбранной карточке во время drag. */
+  const positionsRef = useRef(positions);
+  positionsRef.current = positions;
+  const hasSelection = selectedTokenId !== null && !!positions[selectedTokenId];
   useEffect(() => {
-    if (selectedTokenId == null) return;
-    const pos = positions[selectedTokenId];
-    if (!pos) return;
-
-    let cancelled = false;
-
-    const run = () => {
-      if (cancelled) return;
-      const el = canvasRef.current;
-      if (!el) return;
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      if (w < 40 || h < 40) return;
+    if (selectedTokenId == null || !hasSelection || width < 40 || height < 40) return;
+    /** Согласует фокус с очередным кадром, не измеряя DOM внутри таймеров. */
+    const frame = requestAnimationFrame(() => {
+      const pos = positionsRef.current[selectedTokenId];
+      if (!pos) return;
 
       const scale = zoomRef.current / 100;
       // Учитываем фактическую ширину overlay. Старый лимит в 55% занижал
       // широкую панель, поэтому выбранная нода частично оставалась под ней.
-      const panel = Math.min(overlayPanelWidth, Math.max(0, w - 32));
-      const visibleRight = w - panel;
+      const panel = Math.min(overlayPanelWidth, Math.max(0, width - 32));
+      const visibleRight = width - panel;
       const gap = 24;
       const targetScreenX = Math.max(16, visibleRight - gap - NODE_W * scale);
-      const targetScreenY = h / 2 - (NODE_H * scale) / 2;
+      const targetScreenY = height / 2 - (NODE_H * scale) / 2;
       const newPan = {
         x: targetScreenX - pos.left * scale,
         y: targetScreenY - pos.top * scale,
@@ -75,20 +73,13 @@ export function useFocusSelectedBot({
       triggerTransformAnimation();
       panRef.current = newPan;
       setPan(newPan);
-    };
-
-    const t1 = window.setTimeout(run, 40);
-    const t2 = window.setTimeout(run, 180);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
+    });
+    return () => cancelAnimationFrame(frame);
   }, [
     selectedTokenId,
-    positions,
-    canvasRef,
+    hasSelection,
+    width,
+    height,
     zoomRef,
     panRef,
     setPan,

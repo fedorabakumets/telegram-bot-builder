@@ -236,6 +236,7 @@ export function BotsCanvas({
                   selected={selectedTokenId === token.id}
                   onSelect={() => onSelectToken(token.id)}
                   position={pos}
+                  minimumTop={PROJECT_ROW_HEIGHT}
                   scale={scale}
                   onMove={(next, persist) => setNodePos(
                     token.id, { ...next, top: next.top - PROJECT_ROW_HEIGHT }, persist,

@@ -12,6 +12,7 @@ import {
   getErrorStatusCode,
 } from "../../../../utils/telegram-error-handler";
 import { getRequestTokenId } from "../../../utils/resolve-request-token";
+import { sendTemporaryDatabaseError } from '../../../../middleware/temporary-database-error';
 
 /**
  * Возвращает getMe (+ наличие фото) для токена проекта.
@@ -74,6 +75,12 @@ export async function getBotInfoHandler(req: Request, res: Response): Promise<vo
 
     const result = await response.json();
     if (!response.ok) {
+      /** Отказ внешнего API не означает неверный токен и допускает отложенное повторение. */
+      if (response.status === 429 || response.status >= 500) {
+        res.set('Retry-After', '5');
+        res.status(response.status === 429 ? 503 : 502).json({ message: 'Telegram временно недоступен. Повторите запрос позже.' });
+        return;
+      }
       res.status(400).json({
         message: "Не удалось получить информацию о боте",
         error: result.description || "Неизвестная ошибка",
@@ -93,6 +100,8 @@ export async function getBotInfoHandler(req: Request, res: Response): Promise<vo
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user_id: botInfo.id, limit: 1 }),
+            /** Дополнительная проверка фото ограничена тем же сроком, что и getMe. */
+            signal: AbortSignal.timeout(10000),
           },
         );
         const photoData = await photoResp.json();
@@ -112,6 +121,7 @@ export async function getBotInfoHandler(req: Request, res: Response): Promise<vo
       tokenId: botToken.id,
     });
   } catch (error) {
+    if (sendTemporaryDatabaseError(error, res)) return;
     const errorInfo = analyzeTelegramError(error);
     console.error("Ошибка получения информации о боте:", { type: errorInfo.type });
     const statusCode = getErrorStatusCode(errorInfo.type);

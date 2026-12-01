@@ -9,7 +9,7 @@
  * @module useTerminalMethods
  */
 
-import { useBotLogs } from '@/components/editor/bot/contexts/bot-logs-context';
+import { useBotLogActions } from '@/components/editor/bot/contexts/bot-logs-context';
 import { TerminalLine, TerminalHandle } from './terminalTypes';
 
 /** Счётчик для генерации уникальных id строк терминала */
@@ -43,7 +43,7 @@ export function useTerminalMethods({
   tokenId,
   setLines
 }: UseTerminalMethodsParams): TerminalHandle & { clearTerminal: () => void } {
-  const { addLog, clearLogs } = useBotLogs();
+  const { addLog, clearLogs } = useBotLogActions();
 
   /**
    * Отправить строку на сервер

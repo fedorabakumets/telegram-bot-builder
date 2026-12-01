@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TerminalHandle } from './Terminal';
-import { useBotLogs } from '../bot/contexts/bot-logs-context';
+import { useBotLogActions } from '../bot/contexts/bot-logs-context';
 
 /** Счётчик для генерации id строк при отсутствии logId с сервера */
 let wsLineIdCounter = 0;
@@ -82,7 +82,7 @@ export const useTerminalWebSocket = ({ terminalRef, projectId, tokenId }: UseTer
   const wsRef = useRef<WebSocket | null>(null);
   /** Ключ для реестра соединений */
   const connectionKeyRef = useRef<string | null>(null);
-  const { addLog } = useBotLogs();
+  const { addLog } = useBotLogActions();
 
   // Используем ref для хранения актуальных значений чтобы избежать пересоздания connect
   const projectIdRef = useRef(projectId);

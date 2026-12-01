@@ -9,7 +9,7 @@ import { apiRequest } from '@/queryClient';
 import type { BotLog } from '@shared/schema';
 import { getLogIdFromUrl, clearLogFromUrl } from './terminal-log-permalink';
 import { botLogToTerminalLine } from './bot-log-utils';
-import { useBotLogs } from '@/components/editor/bot/contexts/bot-logs-context';
+import { useBotLogActions } from '@/components/editor/bot/contexts/bot-logs-context';
 import type { TerminalLine } from './terminalTypes';
 
 /** Параметры хука */
@@ -38,7 +38,7 @@ export function useTerminalLogUrl({
   setSelectedLineId,
   outputContainerRef,
 }: UseTerminalLogUrlParams) {
-  const { hydrateLogs } = useBotLogs();
+  const { hydrateLogs } = useBotLogActions();
   const urlLogId = getLogIdFromUrl();
   const missingInMemory = urlLogId && !lines.some(l => l.id === urlLogId);
 

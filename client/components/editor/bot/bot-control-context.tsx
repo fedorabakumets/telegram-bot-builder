@@ -19,8 +19,6 @@ interface BotControlContextValue {
   allBotStatuses: BotStatusResponse[];
   /** Информация о ботах из Telegram API */
   allBotInfos: BotInfo[];
-  /** Текущее время работы ботов в секундах (ключ — tokenId) */
-  currentElapsedSeconds: Record<number, number>;
 
   /** Редактируемое поле */
   editingField: EditingField | null;

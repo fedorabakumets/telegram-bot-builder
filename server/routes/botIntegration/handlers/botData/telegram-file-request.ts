@@ -23,10 +23,10 @@ function parseId(raw: unknown): number | null {
 }
 
 /** Проверяет параметры до обращения к Telegram.
- * @param req - Входящий запрос.
+ * @param req - Параметры, строка запроса и тело без зависимости от остальных методов Express.
  * @returns Проверенные параметры либо null.
  */
-export function parseTelegramFileRequest(req: Request): TelegramFileRequest | null {
+export function parseTelegramFileRequest(req: Pick<Request, 'params' | 'query' | 'body'>): TelegramFileRequest | null {
   const projectId = parseId(req.params.projectId);
   const fileId = req.query.fileId;
   const rawToken = req.query.tokenId ?? req.body?.tokenId ?? req.params.tokenId;

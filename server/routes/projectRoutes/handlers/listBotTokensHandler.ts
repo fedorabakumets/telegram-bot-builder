@@ -6,6 +6,7 @@
 import type { Request, Response } from "express";
 import { storage } from "../../../storages/storage";
 import { toBotTokenListItem } from "../bot-token-list-dto";
+import { sendTemporaryDatabaseError } from '../../../middleware/temporary-database-error';
 
 /**
  * Обрабатывает GET /api/projects/:id/tokens/list
@@ -30,6 +31,7 @@ export async function listBotTokensHandler(req: Request, res: Response): Promise
         const tokens = await storage.getBotTokensByProject(projectId);
         res.json(tokens.map(toBotTokenListItem));
     } catch (err) {
+        if (sendTemporaryDatabaseError(err, res)) return;
         console.error("[listBotTokensHandler] Ошибка получения токенов:", err);
         res.status(500).json({ error: "Ошибка получения списка токенов" });
     }

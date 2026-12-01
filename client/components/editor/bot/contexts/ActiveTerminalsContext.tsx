@@ -6,7 +6,7 @@
  * @module bot/ActiveTerminalsContext
  */
 
-import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react';
 
 /** Тип вкладки терминала */
 export type TerminalTabType = 'live' | 'history';
@@ -116,6 +116,8 @@ export function ActiveTerminalsProvider({ children }: { children: ReactNode }) {
         t => t.projectId === info.projectId && t.tokenId === info.tokenId && t.tabType !== 'history',
       );
       if (idx === -1) return [...prev, info];
+      /** Повторный снимок статуса не должен будить все терминалы и редактор. */
+      if (Object.keys(info).every(key => info[key as keyof TerminalInfo] === prev[idx][key as keyof TerminalInfo])) return prev;
       const next = [...prev];
       next[idx] = { ...next[idx], ...info };
       return next;
@@ -151,9 +153,13 @@ export function ActiveTerminalsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateTerminalStatus = useCallback((projectId: number, tokenId: number, isRunning: boolean) => {
-    setTerminals(prev => prev.map(t =>
-      (t.projectId === projectId && t.tokenId === tokenId) ? { ...t, isRunning } : t
-    ));
+    setTerminals(prev => {
+      /** Сохраняет прежний снимок, если статус отсутствует или уже подтверждён. */
+      const changed = prev.some(t => t.projectId === projectId && t.tokenId === tokenId && t.isRunning !== isRunning);
+      return changed ? prev.map(t =>
+        t.projectId === projectId && t.tokenId === tokenId ? { ...t, isRunning } : t,
+      ) : prev;
+    });
   }, []);
 
   const setActiveTerminal = useCallback((projectId: number, tokenId: number) => {
@@ -175,14 +181,19 @@ export function ActiveTerminalsProvider({ children }: { children: ReactNode }) {
     setActiveTerminalId(tabId);
   }, []);
 
-  return (
-    <ActiveTerminalsContext.Provider value={{
+  /** Изменения родителя не создают новую подписку при прежнем содержимом вкладок. */
+  const value = useMemo(() => ({
       terminals, activeTerminalId,
       addTerminal, removeTerminal, removeTerminalById,
       updateTerminalStatus, setActiveTerminal, setActiveTerminalById, openHistoryTab,
       getTabScale, adjustTabScale,
       terminalScale, adjustTerminalScale,
-    }}>
+    }), [terminals, activeTerminalId, addTerminal, removeTerminal, removeTerminalById,
+      updateTerminalStatus, setActiveTerminal, setActiveTerminalById, openHistoryTab,
+      getTabScale, adjustTabScale, terminalScale, adjustTerminalScale]);
+
+  return (
+    <ActiveTerminalsContext.Provider value={value}>
       {children}
     </ActiveTerminalsContext.Provider>
   );

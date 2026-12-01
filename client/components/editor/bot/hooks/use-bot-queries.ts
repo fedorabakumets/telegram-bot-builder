@@ -14,7 +14,7 @@
  * @module use-bot-queries
  */
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { apiRequest } from '@/queryClient';
 import { type BotProject, BotToken } from '@shared/schema';
@@ -24,6 +24,7 @@ import { useTelegramAuth } from '@/components/editor/header/hooks/use-telegram-a
 import { isTelegramUser } from '@/types/telegram-user';
 import { botInfoQueryPolicy } from './bot-info-query-policy';
 import { projectBotStatusesQueryKey } from '../project-bot-statuses-query';
+import { combineStatusSnapshots, combineTokenSnapshots } from './bot-query-snapshots';
 
 /**
  * Результат хука запросов ботов
@@ -68,28 +69,21 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
 
   const { data: projects = [], isLoading: projectsLoading } = useQuery<BotProject[]>({
     queryKey: ['/api/projects', userId],
-    queryFn: () => apiRequest('GET', '/api/projects'),
+    queryFn: ({ signal }) => apiRequest('GET', '/api/projects', undefined, { signal }),
   });
 
-  const tokensResults = useQueries({
+  const allTokens = useQueries({
     queries: projects.map(project => ({
       queryKey: [`/api/projects/${project.id}/tokens`],
-      queryFn: () => apiRequest('GET', `/api/projects/${project.id}/tokens`),
+      queryFn: ({ signal }) => apiRequest('GET', `/api/projects/${project.id}/tokens`, undefined, { signal }),
       enabled: projects.length > 0,
-      staleTime: 0,
+      /** Открытие ещё одного терминала использует уже загруженный снимок токенов. */
+      staleTime: 30000,
     })),
+    combine: combineTokenSnapshots,
   });
 
-  /**
-   * Токены по каждому проекту — индекс совпадает с projects.
-   * Фильтрация пустых массивов убрана намеренно: она сдвигала индексы
-   * и приводила к тому, что токены одного проекта отображались под другим,
-   * а поля (botUsername и др.) не совпадали с нужным проектом.
-   */
-  const allTokens: BotToken[][] = tokensResults.map(q =>
-    Array.isArray(q.data) ? (q.data as BotToken[]) : [],
-  );
-
+  /** Снимок сохраняет порядок проектов, включая проекты без токенов. */
   const allTokensFlat = useMemo(
     () =>
       allTokens.flatMap((tokens, idx) =>
@@ -101,18 +95,20 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
   const statusResults = useQueries({
     queries: projects.map((project) => ({
       queryKey: projectBotStatusesQueryKey(project.id),
-      queryFn: () =>
-        apiRequest('GET', `/api/projects/${project.id}/bot/statuses`) as Promise<{
+      queryFn: ({ signal }) =>
+        apiRequest('GET', `/api/projects/${project.id}/bot/statuses`, undefined, { signal }) as Promise<{
           statuses: BotStatusResponse[];
         }>,
       enabled: projects.length > 0,
-      staleTime: 0,
+      /** Несколько панелей делят один свежий снимок, не перезапуская загрузку при монтировании. */
+      staleTime: 10000,
       refetchInterval: 15000,
       refetchIntervalInBackground: false,
     })),
+    combine: combineStatusSnapshots,
   });
 
-  const allBotStatuses = statusResults.flatMap((q) => q.data?.statuses ?? []);
+  const allBotStatuses = statusResults.statuses;
 
   const botInfoResults = useQueries({
     queries: projects.map((project, idx) => {
@@ -120,7 +116,7 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
       const policy = botInfoQueryPolicy(allTokens[idx], allBotStatuses, includeBotInfo);
       return {
         queryKey: [`/api/projects/${project.id}/bot/info`, policy.tokenId],
-        queryFn: () => apiRequest('GET', `/api/projects/${project.id}/bot/info?tokenId=${policy.tokenId}`),
+        queryFn: ({ signal }) => apiRequest('GET', `/api/projects/${project.id}/bot/info?tokenId=${policy.tokenId}`, undefined, { signal }),
         enabled: policy.enabled,
         refetchInterval: policy.refetchInterval,
         retry: false,
@@ -135,9 +131,10 @@ export function useBotQueries(options?: UseBotQueriesOptions): BotQueriesResult 
   // Не фильтруем undefined — сохраняем индексы в соответствии с projects
   const allBotInfos = botInfoResults.map(q => q.data ?? undefined) as (BotInfo | undefined)[];
 
-  const refetchStatuses = () => {
-    statusResults.forEach(q => q.refetch());
-  };
+  /** Возврат на вкладку не отменяет загрузку, которую уже начал другой наблюдатель. */
+  const refetchStatuses = useCallback(() => {
+    statusResults.refetch.forEach(refetch => { void refetch({ cancelRefetch: false }); });
+  }, [statusResults.refetch]);
 
   return {
     projects,

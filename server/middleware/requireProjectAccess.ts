@@ -12,6 +12,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { storage } from "../storages/storage";
 import { getOwnerIdFromRequest } from "../telegram/auth-middleware";
+import { sendTemporaryDatabaseError } from './temporary-database-error';
 
 /**
  * Извлекает projectId из параметров запроса.
@@ -39,35 +40,40 @@ export async function requireProjectAccess(
     res: Response,
     next: NextFunction
 ): Promise<void> {
-    const projectId = extractProjectId(req);
+    try {
+        const projectId = extractProjectId(req);
 
-    if (isNaN(projectId)) {
-        next();
-        return;
-    }
-
-    if (req.isAdminRequest) {
-        const project = await storage.getBotProject(projectId);
-        if (!project) {
-            res.status(404).json({ message: "Проект не найден" });
+        if (isNaN(projectId)) {
+            next();
             return;
         }
-        req.adminProjectOwnerId = project.ownerId ?? null;
+
+        if (req.isAdminRequest) {
+            const project = await storage.getBotProject(projectId);
+            if (!project) {
+                res.status(404).json({ message: "Проект не найден" });
+                return;
+            }
+            req.adminProjectOwnerId = project.ownerId ?? null;
+            next();
+            return;
+        }
+
+        const ownerId = getOwnerIdFromRequest(req);
+        if (ownerId === null) {
+            res.status(403).json({ message: "Нет прав доступа к проекту" });
+            return;
+        }
+
+        const hasAccess = await storage.hasProjectAccess(projectId, ownerId);
+        if (!hasAccess) {
+            res.status(403).json({ message: "Нет прав доступа к проекту" });
+            return;
+        }
+
         next();
-        return;
+    } catch (error) {
+        /** Ошибка проверки доступа никогда не превращается в разрешение запроса. */
+        if (!sendTemporaryDatabaseError(error, res)) next(error);
     }
-
-    const ownerId = getOwnerIdFromRequest(req);
-    if (ownerId === null) {
-        res.status(403).json({ message: "Нет прав доступа к проекту" });
-        return;
-    }
-
-    const hasAccess = await storage.hasProjectAccess(projectId, ownerId);
-    if (!hasAccess) {
-        res.status(403).json({ message: "Нет прав доступа к проекту" });
-        return;
-    }
-
-    next();
 }
