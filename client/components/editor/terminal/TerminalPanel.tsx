@@ -9,7 +9,7 @@
  * @module terminal/TerminalPanel
  */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { Terminal as TerminalIcon } from 'lucide-react';
 import { TabHeader } from '@/components/ui/tab-header';
 import { WorkspaceTabActions } from '@/components/ui/workspace-tab-actions';
@@ -19,20 +19,8 @@ import { LaunchHistoryViewer } from './LaunchHistoryViewer';
 import { TerminalTabs } from './TerminalTabs';
 import { useActiveTerminals } from '../bot/contexts/ActiveTerminalsContext';
 import type { TerminalInfo } from '../bot/contexts/ActiveTerminalsContext';
-import { useBotQueries } from '../bot/hooks/use-bot-queries';
-import { getBotDisplayName } from '../bot/contexts/bot-control-utils';
+import { projectTerminalKey as getTabKey, useProjectTerminalSelection } from './use-project-terminal-selection';
 import { ProjectSelector } from '../database/user-database/components/header/project-selector';
-
-/**
- * Возвращает строковый ключ вкладки терминала
- * @param terminal - Информация о терминале
- * @returns Строковый ключ
- */
-function getTabKey(terminal: TerminalInfo): string {
-  return terminal.tabType === 'history'
-    ? `history_${terminal.launchId}`
-    : `${terminal.projectId}_${terminal.tokenId}`;
-}
 
 /** Пропсы панели терминалов */
 interface TerminalPanelProps {
@@ -51,12 +39,13 @@ interface TerminalPanelProps {
  */
 export function TerminalPanel({ allProjects, currentProjectId, onProjectChange }: TerminalPanelProps) {
   const queryClient = useQueryClient();
-  const { activeTerminalId, terminals, addTerminal } = useActiveTerminals();
+  const { activeTerminalId, terminals } = useActiveTerminals();
   /** Активная запись должна относиться к проекту, открытому в шапке. */
-  const active = terminals.find(terminal => getTabKey(terminal) === activeTerminalId &&
-    (currentProjectId == null || terminal.projectId === currentProjectId));
+  const { active, allBotStatuses } = useProjectTerminalSelection(currentProjectId);
   /** Перечитывает сохранённые запуски и записи, уже открытые в терминале. */
   const refresh = () => {
+    /** Пустой проект не обновляет историю чужих терминалов по общему префиксу кеша. */
+    if (!active) return;
     void queryClient.invalidateQueries({ queryKey: ['launch-history', active?.tokenId].filter(id => id != null) });
     if (active?.launchId != null) void queryClient.invalidateQueries({ queryKey: ['launch-logs', active.launchId] });
     else if (active) void queryClient.invalidateQueries({
@@ -64,33 +53,6 @@ export function TerminalPanel({ allProjects, currentProjectId, onProjectChange }
     });
   };
   const actions = <WorkspaceTabActions docsPath="interface/terminal" section="Терминал" onRefresh={refresh} />;
-  const { allTokensFlat, allBotStatuses } = useBotQueries({ includeBotInfo: false });
-
-  /** Автоматический выбор применяется только в пустом терминале проекта. */
-  useEffect(() => {
-    if (activeTerminalId || allTokensFlat.length === 0 || allBotStatuses.length === 0) return;
-
-    const token = allTokensFlat.find(candidate =>
-      (currentProjectId == null || candidate.projectId === currentProjectId) &&
-      allBotStatuses.some(status => status.tokenId === candidate.id && status.status === 'running'),
-    );
-    if (token) {
-      const statusEntry = allBotStatuses.find(s => s.tokenId === token.id);
-      if (statusEntry?.status === 'running') {
-        addTerminal({
-          projectId: token.projectId,
-          tokenId: token.id,
-          botName: getBotDisplayName(token, `Bot #${token.id}`),
-          isRunning: true,
-        });
-      }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    JSON.stringify(allTokensFlat.map(t => t.id)),
-    JSON.stringify(allBotStatuses.map(s => ({ id: s.tokenId, status: s.status }))),
-  ]);
-
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => {
     const initial = new Set<string>();
     if (activeTerminalId) initial.add(activeTerminalId);
@@ -152,6 +114,8 @@ export function TerminalPanel({ allProjects, currentProjectId, onProjectChange }
 
       <div className="flex-1 overflow-hidden p-2">
         {terminals.map((terminal: TerminalInfo) => {
+          /** Чужие проекты сохраняют записи вкладок, но не монтируют журнал в текущей рабочей области. */
+          if (currentProjectId != null && terminal.projectId !== currentProjectId) return null;
           const key = getTabKey(terminal);
           const isActive = key === activeTerminalId;
           const isHistory = terminal.tabType === 'history';

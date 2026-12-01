@@ -33,10 +33,10 @@ export function installTerminalGeometry() {
   vi.stubGlobal('ResizeObserver', TestObserver);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => terminalSize.height);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => terminalSize.width);
-  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function () {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
     return Number.parseFloat((this.firstElementChild as HTMLElement | null)?.style.height ?? '0') || 0;
   });
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return { x: 0, y: 0, top: 0, left: 0, right: terminalSize.width, bottom: 0, width: terminalSize.width,
       height: this.dataset.lineId ? (rowHeights.get(this.dataset.lineId) ?? 36) : terminalSize.height } as DOMRect;
   });

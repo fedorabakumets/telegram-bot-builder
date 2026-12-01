@@ -92,7 +92,7 @@ it('два незавершённых getMe не блокируют повтор
     if (url.endsWith('/bot/statuses')) return { statuses: [{ tokenId: id, status: 'running' }] };
     activeInfo++;
     try {
-      await new Promise((_resolve, reject) => options.signal.addEventListener('abort',
+      return await new Promise<never>((_resolve, reject) => options.signal.addEventListener('abort',
         () => reject(new DOMException('Отмена', 'AbortError')), { once: true }));
     } finally { activeInfo--; }
   });
