@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import type { Node } from '@/types/bot';
 import { CanvasContent } from '../canvas/canvas-content';
 import { createCanvasSpatialStore } from '../canvas/canvas-spatial-store';
+import { createCanvasOverviewStore } from '../canvas/canvas-overview-store';
 
 /**
  * Монтирует настоящие layout-effect портов и позволяет менять только камеру либо измеренную позицию.
@@ -32,14 +33,25 @@ export function keyboardPortLodFixture() {
   const originalSizes = JSON.stringify([...sizes]);
   const pan = { x: 0, y: 0 };
   const spatialStore = createCanvasSpatialStore({ width: 800, height: 600 });
+  const overviewStore = createCanvasOverviewStore();
+  const zoomRef = { current: 100 };
   const edit = vi.fn();
-  const view = render(<div><CanvasContent nodes={nodes} pan={pan} panRef={{ current: pan }} zoom={100}
-    zoomRef={{ current: 100 }} selectedNodeId={null} onNodeSelect={vi.fn()} onNodeDelete={edit}
-    onNodeMove={edit} onNodesUpdate={edit} onSizeChange={vi.fn()} nodeSizes={sizes}
-    spatialStore={spatialStore} showPortals={false} projectId={28} /></div>);
+  const select = vi.fn(); const sizeChange = vi.fn(); const panRef = { current: pan };
+  /** Меняет масштаб в том же экземпляре холста, сохраняя реальные кэши портов и геометрии. */
+  const content = (zoom: number) => <div><CanvasContent nodes={nodes} pan={pan} panRef={panRef} zoom={zoom}
+    zoomRef={zoomRef} selectedNodeId={null} onNodeSelect={select} onNodeDelete={edit}
+    onNodeMove={edit} onNodesUpdate={edit} onSizeChange={sizeChange} nodeSizes={sizes}
+    spatialStore={spatialStore} overviewStore={overviewStore} showPortals={false} projectId={28} /></div>;
+  const view = render(content(100));
   return { ...view, nodes, original, sizes, originalSizes, edit,
     card: () => view.container.querySelector<HTMLElement>('[data-canvas-node-wrap="keyboard"] [data-canvas-node]')!,
-    camera: (y: number) => act(() => spatialStore.publishFrame({ x: 0, y }, 100, 800, 600)),
+    overview: (zoom: number) => act(() => {
+      zoomRef.current = zoom;
+      overviewStore.publishFrame(zoom);
+      spatialStore.publishFrame(pan, zoom, 800, 600);
+      view.rerender(content(zoom));
+      overviewStore.commitZoom(zoom);
+    }),
     setPortLayout: (left: number, top: number) => { layout.left = left; layout.top = top; },
     originalPath: () => view.container.querySelector('[data-canvas-edge-path]')!.getAttribute('data-canvas-edge-path')!,
   };

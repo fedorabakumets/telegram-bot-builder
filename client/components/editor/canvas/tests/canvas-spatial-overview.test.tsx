@@ -35,22 +35,21 @@ it('сразу оставляет далёкую ноду дешёвой, не �
   expect(view.edit).not.toHaveBeenCalled();
 });
 
-it('монтирует подробности при входе в экран и убирает их при выходе, сохраняя DOM и измеренный размер', () => {
+it('монтирует подробности при входе в экран и сохраняет их для дальнего возврата в пределах бюджета', () => {
   const view = spatialFixture();
   const far = view.card('far');
   expect(far.style.width).toBe('360px'); expect(far.style.height).toBe('480px');
   view.moveCamera(-9900);
-  expect([...view.spatialStore.getSnapshot()!]).toEqual(['far']);
+  expect(view.spatialStore.getSnapshot()).toEqual(new Set(['near', 'far']));
   expect(view.card('far')).toBe(far);
   expect(far).not.toHaveAttribute('data-node-overview', 'true');
   expect(far.querySelector('img[src="/uploads/28/far.jpg"]')).not.toBeNull();
-  expect(view.card('near')).toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('near')).not.toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(0);
-  expect([...view.spatialStore.getSnapshot()!]).toEqual(['near']);
+  expect(view.spatialStore.getSnapshot()).toEqual(new Set(['near', 'far']));
   expect(view.card('far')).toBe(far);
-  expect(far).toHaveAttribute('data-node-overview', 'true');
-  expect(far.querySelector('img')).toBeNull();
-  expect(far.style.width).toBe('360px'); expect(far.style.height).toBe('480px');
+  expect(far).not.toHaveAttribute('data-node-overview', 'true');
+  expect(far.querySelector('img')).not.toBeNull();
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(JSON.stringify(view.originals)).toBe(view.original);
   expect(view.edit).not.toHaveBeenCalled();
@@ -63,7 +62,7 @@ it('не перерисовывает карточки на каждом кад�
   expect(view.dataReads()).toBe(reads);
   expect(previews.image.mock.calls.length).toBe(images);
   view.moveCamera(-9900);
-  expect([...view.spatialStore.getSnapshot()!]).toEqual(['far']);
+  expect(view.spatialStore.getSnapshot()).toEqual(new Set(['near', 'far']));
   expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   const nextReads = view.dataReads(); const nextImages = previews.image.mock.calls.length;
   for (const x of [-9890, -9880, -9870]) view.moveCamera(x);
@@ -75,13 +74,13 @@ it('не перерисовывает карточки на каждом кад�
 it('определяет пересечение с запасом видимости по измеренной ширине карточки, а не только её начальной точке', () => {
   const view = spatialFixture();
   view.moveCamera(-10604);
-  expect([...view.spatialStore.getSnapshot()!]).toEqual(['far']);
+  expect(view.spatialStore.getSnapshot()).toEqual(new Set(['near', 'far']));
   expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(-10624);
-  /** Короткий выход сохраняет прогретую карточку, дальний выход освобождает её содержимое. */
+  /** Бюджет сохраняет прогретую карточку и после дальнего ухода камеры. */
   expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   view.moveCamera(-13000);
-  expect(view.card('far')).toHaveAttribute('data-node-overview', 'true');
+  expect(view.card('far')).not.toHaveAttribute('data-node-overview', 'true');
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();
 });

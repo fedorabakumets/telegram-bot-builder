@@ -401,7 +401,8 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
    * @param targetY - Целевая позиция Y на холсте (по умолчанию 100)
    * @returns true если вставка прошла успешно, false в противном случае
    */
-  const pasteFromClipboard = useCallback((targetX: number = 100, targetY: number = 100) => {
+  const pasteFromClipboard = useCallback((targetX: number = 100, targetY: number = 100,
+    onInserted?: (ids: string[]) => void) => {
     try {
       const clipboardDataStr = localStorage.getItem('bot-clipboard');
       if (!clipboardDataStr) return false;
@@ -460,6 +461,8 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
       if (pastedNodes.length > 0) {
         setSelectedNodeId(pastedNodes[0].id);
       }
+      /** Передаём точные идентификаторы одной транзакции, не вычисляя разность с удалёнными добавлениями. */
+      onInserted?.(pastedNodes.map(node => node.id));
 
       return true;
     } catch (error) {

@@ -17,6 +17,8 @@ export function observePortLayout(node: HTMLElement, measure: MeasurePort): () =
   if (!entry) {
     const ports = new Set<MeasurePort>();
     const observer = new ResizeObserver(() => {
+      // Скрытая удерживаемая карточка не имеет layout: сохраняем последние реальные координаты.
+      if (node.offsetWidth < 1 || node.offsetHeight < 1) return;
       const notifications = [...ports].map(read => read());
       notifications.forEach(notify => notify?.());
     });

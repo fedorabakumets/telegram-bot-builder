@@ -38,6 +38,8 @@ export function MarqueeSelectButton({ active, onToggle }: MarqueeSelectButtonPro
   return (
     <button
       onClick={onToggle}
+      aria-pressed={active}
+      aria-label="Рамочное выделение нескольких узлов (M)"
       className={`${buttonBaseClasses} ${active ? activeClasses : inactiveClasses}`}
       title="Рамочное выделение нескольких узлов (M)"
     >

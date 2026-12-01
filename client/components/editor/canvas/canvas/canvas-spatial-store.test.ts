@@ -17,7 +17,7 @@ it('публикует только изменения состава подро
   expect([...snapshot!]).toEqual(['near']);
   store.publishFrame({ x: -9400, y: 0 }, 100, 800, 600);
   expect(listener).toHaveBeenCalledTimes(1);
-  expect([...store.getSnapshot()!]).toEqual(['far']);
+  expect(store.getSnapshot()).toEqual(new Set(['near', 'far']));
   store.commitCamera({ x: -9400, y: 0 }, 100, 800, 600);
   expect(store.isLive()).toBe(false);
   expect(listener).toHaveBeenCalledTimes(1);

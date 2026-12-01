@@ -1,4 +1,4 @@
-/** @fileoverview Тёплые карточки ограничены по количеству и расстоянию без потери видимых узлов. */
+/** @fileoverview Тёплые карточки ограничены по количеству и переживают дальний возврат без потери видимых узлов. */
 import { expect, it } from 'vitest';
 import { canvasRetainedDetailIds } from './canvas-spatial-retention';
 import { createCanvasSpatialStore } from './canvas-spatial-store';
@@ -18,12 +18,12 @@ it('не открывает удалённые карточки впервые �
   store.publishFrame({ x: 0, y: 0 }, 100, 800, 600);
   expect(store.getSnapshot()).toBe(warm);
   store.publishFrame({ x: 0, y: -5000 }, 100, 800, 600);
-  expect(store.getSnapshot()?.size).toBe(0);
+  expect([...store.getSnapshot()!]).toEqual(['card']);
 });
 
 it('ограничивает только дополнительные карточки и предпочитает ближайшие', () => {
   const visible = Array.from({ length: 12 }, (_, i) => ({ id: `visible-${i}`, position: { x: 10, y: 10 } }));
-  const extras = Array.from({ length: 50 }, (_, i) => ({ id: `warm-${i}`, position: { x: 100, y: 900 + i * 10 } }));
+  const extras = Array.from({ length: 50 }, (_, i) => ({ id: `warm-${i}`, position: { x: 100, y: 9000 + i * 10 } }));
   const nodes = [...visible, ...extras];
   const sizes = new Map(nodes.map(node => [node.id, { width: 100, height: 100 }]));
   const result = canvasRetainedDetailIds(nodes, sizes, camera, new Set(nodes.map(node => node.id)));

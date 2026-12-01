@@ -34,13 +34,14 @@ it('короткий вертикальный выход и возврат не 
   }
   expect(portMeasure).toHaveBeenCalledTimes(measurements);
   view.camera(-10000);
-  expect(view.card(0).querySelector('img,[data-button-id="port-0"]')).toBeNull();
+  expect(view.card(0).querySelector('img')).toBe(image);
+  expect(view.card(0).querySelector('[data-button-id="port-0"]')).toBe(port);
   expect(JSON.stringify(view.nodes)).toBe(view.original);
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();
 });
 
-it('оставляет все видимые карточки, ограничивает прежние подробности числом 32 и удаляет дальние', () => {
+it('оставляет все видимые карточки и ограничивает прогретые подробности числом 32 после дальнего ухода', () => {
   const view = retentionMediaFixture(42, true);
   expect(view.container.querySelectorAll('img')).toHaveLength(42);
   view.camera(-1000);
@@ -51,8 +52,8 @@ it('оставляет все видимые карточки, ограничи�
   expect(view.spatialStore.getSnapshot()?.size).toBe(42);
   expect(view.container.querySelectorAll('img')).toHaveLength(42);
   view.camera(-10000);
-  expect(view.spatialStore.getSnapshot()?.size).toBe(0);
-  expect(view.container.querySelectorAll('img')).toHaveLength(0);
+  expect(view.spatialStore.getSnapshot()?.size).toBe(32);
+  expect(view.container.querySelectorAll('img')).toHaveLength(32);
   expect(JSON.stringify(view.nodes)).toBe(view.original);
   expect(JSON.stringify([...view.sizes])).toBe(view.originalSizes);
   expect(view.edit).not.toHaveBeenCalled();

@@ -3,9 +3,12 @@
  * @module hooks/useVariableFilters
  */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Node } from '@shared/schema';
 import { extractVariables, type VariableInfo } from '../utils/extract-variables';
+
+/** Пустой внешний снимок сохраняет ссылку между рендерами без заданных фильтров. */
+const EMPTY_FILTERS: Record<string, string> = {};
 
 /**
  * Параметры хука useVariableFilters
@@ -41,24 +44,21 @@ export interface UseVariableFiltersReturn {
 export function useVariableFilters({
   value,
   allNodes = [],
-  initialFilters = {},
+  initialFilters = EMPTY_FILTERS,
   onFiltersChange
 }: UseVariableFiltersOptions): UseVariableFiltersReturn {
   const [variableFilters, setVariableFilters] = useState<Record<string, string>>(initialFilters);
 
-  // Синхронизируем с внешним состоянием
-  useEffect(() => {
-    if (initialFilters && Object.keys(initialFilters).length > 0) {
-      setVariableFilters(initialFilters);
-    }
-  }, [initialFilters]);
+  const filtersRef = useRef(variableFilters);
 
-  // Уведомляем об изменении фильтров
+  /** Внешние изменения, включая пустой снимок, не являются пользовательским редактированием. */
   useEffect(() => {
-    if (onFiltersChange) {
-      onFiltersChange(variableFilters);
-    }
-  }, [variableFilters, onFiltersChange]);
+    const previous = filtersRef.current;
+    const keys = Object.keys(initialFilters);
+    if (keys.length === Object.keys(previous).length && keys.every(key => previous[key] === initialFilters[key])) return;
+    filtersRef.current = initialFilters;
+    setVariableFilters(initialFilters);
+  }, [initialFilters]);
 
   const variables = useMemo(
     () => extractVariables(value || '', allNodes),
@@ -71,16 +71,16 @@ export function useVariableFilters({
    * @param filter - Строка фильтра (пустая строка — удалить фильтр)
    */
   const handleApplyFilter = useCallback((variableName: string, filter: string) => {
-    setVariableFilters(prev => {
-      const updated = { ...prev };
-      if (filter === '') {
-        delete updated[variableName];
-      } else {
-        updated[variableName] = filter;
-      }
-      return updated;
-    });
-  }, []);
+    const previous = filtersRef.current;
+    if (filter === '' ? !(variableName in previous) : previous[variableName] === filter) return;
+    const updated = { ...previous };
+    if (filter === '') delete updated[variableName];
+    else updated[variableName] = filter;
+    filtersRef.current = updated;
+    setVariableFilters(updated);
+    // Уведомляем только из события, вне повторяемого React обновления состояния.
+    onFiltersChange?.(updated);
+  }, [onFiltersChange]);
 
   return { variables, variableFilters, handleApplyFilter };
 }
