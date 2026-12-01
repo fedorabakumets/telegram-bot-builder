@@ -42,6 +42,11 @@ export async function streamTelegramFile(req: Request, res: Response, input: Tel
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ file_id: input.fileId }), signal: controller.signal, redirect: 'error',
     });
+    /** Недействительный file_id или недоступный бот означают отсутствие файла, а не сбой шлюза. */
+    if ([400, 401, 403, 404].includes(metadata.status)) {
+      await metadata.body?.cancel();
+      res.status(404).json({ message: 'Файл недоступен для выбранного бота' }); return;
+    }
     const path = await readTelegramFilePath(metadata, controller.signal);
     clearTimeout(metadataTimer);
     const headers: Record<string, string> = {};

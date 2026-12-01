@@ -28,6 +28,13 @@ afterEach(async () => {
   transport.mockReset();
 });
 describe('потоковый Telegram-прокси', () => {
+  it.each([400, 401, 403, 404])('не маскирует недоступный файл ответом 502 при Telegram %s', async status => {
+    transport.mockResolvedValueOnce(Response.json({ ok: false }, { status }));
+    const response = await fetch(await start());
+    expect(response.status).toBe(404);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(await response.text()).not.toContain(token);
+  });
   it('сохраняет 206, Range и приватный кэш без буферизации файла', async () => {
     transport.mockResolvedValueOnce(Response.json({ ok: true, result: { file_path: 'videos/file.mp4' } }))
       .mockResolvedValueOnce(new Response('abc', { status: 206, headers: { 'content-range': 'bytes 0-2/9', 'content-length': '3' } }));

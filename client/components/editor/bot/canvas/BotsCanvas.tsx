@@ -11,6 +11,7 @@ import { useCanvasFullscreen } from './use-canvas-fullscreen';
 import { useBotNodeLayout } from './use-bot-node-layout';
 import { useFocusSelectedBot } from './use-focus-selected-bot';
 import { useCanvasViewport } from '@/components/editor/canvas/canvas/use-canvas-viewport';
+import { paintBotsViewport } from './paint-bots-viewport';
 import type { BotServiceFailure } from './bot-service-failure';
 import type { BotToken } from '@shared/schema';
 import { BotAccountCanvasCard } from '../accounts/BotAccountCanvasCard';
@@ -112,6 +113,11 @@ export function BotsCanvas({
     !target.closest('[data-canvas-node]') && !target.closest('[data-canvas-controls]')
   ), []);
 
+  /** Применяет кадр жеста к DOM, сохраняя React для итогового положения камеры. */
+  const paintFrame = useCallback((nextPan: Parameters<typeof paintBotsViewport>[1], nextZoom: number) => {
+    paintBotsViewport(canvasRef.current, nextPan, nextZoom);
+  }, []);
+
   const {
     pan,
     zoom,
@@ -131,6 +137,7 @@ export function BotsCanvas({
   } = useCanvasViewport({
     canvasRef,
     isEmptyTarget,
+    paintFrame,
   });
 
   useFocusSelectedBot({
@@ -193,6 +200,7 @@ export function BotsCanvas({
         onContextMenu={handleContextMenu}
       >
         <div
+          data-bots-content
           className="origin-top-left"
           style={{
             width: accounts.length ? Math.max(contentSize.width, accountRight) : contentSize.width,

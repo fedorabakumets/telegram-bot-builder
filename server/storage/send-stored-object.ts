@@ -37,6 +37,7 @@ function isNotFound(err: unknown): boolean {
  * @param backend - Бэкенд, из которого читается объект
  * @param key - Ключ объекта
  * @param cache - Режим Cache-Control; по умолчанию публичные сутки
+ * @param onMissing - Резервная выдача уже авторизованного файла при отсутствии объекта.
  * @returns Promise, который завершается после отправки ответа
  */
 export async function sendStoredObject(
@@ -45,12 +46,14 @@ export async function sendStoredObject(
   backend: StorageBackend,
   key: string,
   cache: StoredObjectCacheMode = "public",
+  onMissing?: () => Promise<void>,
 ): Promise<void> {
   let stream: NodeJS.ReadableStream;
   try {
     stream = await backend.get(key);
   } catch (err) {
     if (isNotFound(err)) {
+      if (onMissing) { await onMissing(); return; }
       res.status(404).end();
       return;
     }
