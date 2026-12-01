@@ -1,4 +1,4 @@
-/** @fileoverview Возврат настоящей клавиатуры из overview не инвалидирует весь граф при прежних координатах порта. */
+/** @fileoverview Видимая клавиатура сохраняет точные порты при масштабе6%; offscreen скрывается независимо от масштаба. */
 import { cleanup } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -26,26 +26,27 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('сохраняет снимок портов при скрытии тёплой клавиатуры глобальным overview и возврате', () => {
+it('сохраняет видимые порты, DOM и снимок геометрии при масштабировании6↔100%', () => {
   const view = keyboardPortLodFixture();
   const initialRenders = graphRenders.mock.calls.length;
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
   expect(offsets.get(buttonPortKey('keyboard', 'next'))).toEqual({ x: 278.25, y: 142.5 });
   const originalPath = view.originalPath();
   for (let index = 0; index < 3; index++) {
-    const oldPort = view.card().querySelector('[data-button-id="next"]');
-    view.overview(10);
-    expect(view.card()).toHaveAttribute('data-node-overview', 'true');
+    const oldPort = view.card().querySelector<HTMLElement>('[data-button-id="next"]');
+    view.overview(6);
+    expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
     expect(view.card().querySelector('[data-button-id="next"]')).toBe(oldPort);
     expect(oldPort?.isConnected).toBe(true);
-    expect(oldPort?.closest<HTMLElement>('[data-canvas-rich-details]')?.style.display).toBe('none');
+    expect(oldPort?.closest<HTMLElement>('[data-canvas-rich-details]')?.style.display).not.toBe('none');
+    expect(oldPort?.offsetWidth).toBe(16);
     view.overview(100);
     expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
     expect(view.card().querySelector('[data-button-id="next"]')).not.toBeNull();
     expect(view.card().querySelector('[data-button-id="next"]')).toBe(oldPort);
     view.resizePort();
   }
-  /** Смена визуального режима закономерно рендерит граф, но не должна менять карту одинаковых портов. */
+  /** Пересечение прежнего LOD-порога не должно менять карту одинаковых видимых портов. */
   expect(graphRenders.mock.calls.slice(initialRenders).every(([snapshot]) => snapshot === offsets)).toBe(true);
   expect(graphRenders.mock.lastCall?.[0]).toBe(offsets);
   expect(view.originalPath()).toBe(originalPath);
@@ -54,14 +55,18 @@ it('сохраняет снимок портов при скрытии тёпл�
   expect(view.edit).not.toHaveBeenCalled();
 });
 
-it('при действительно изменившемся layout обновляет карту и точный начальный порт SVG-связи', () => {
+it('после изменения layout скрытой клавиатуры возвращает точный порт6% ровно одним новым снимком', () => {
   const view = keyboardPortLodFixture();
   const oldOffsets = graphRenders.mock.lastCall?.[0];
   const before = graphRenders.mock.calls.length;
-  view.overview(10);
+  view.overview(6);
+  expect(view.card()).not.toHaveAttribute('data-node-overview', 'true');
+  view.camera(-10000);
+  expect(view.card()).toHaveAttribute('data-node-overview', 'true');
   view.setPortLayout(300.5, 205.25);
-  view.overview(100);
+  view.camera(0);
   view.resizePort();
+  view.overview(100);
   const offsets = graphRenders.mock.lastCall?.[0] as Map<string, { x: number; y: number }>;
   expect(offsets).not.toBe(oldOffsets);
   /** Новый layout создаёт ровно один новый снимок независимо от перерисовок режима overview. */

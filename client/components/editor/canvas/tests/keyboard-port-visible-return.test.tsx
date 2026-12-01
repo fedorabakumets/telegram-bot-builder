@@ -6,8 +6,9 @@ import { OverviewSizeObserver } from './node-overview-fixture';
 beforeEach(() => { OverviewSizeObserver.instances = []; vi.stubGlobal('ResizeObserver', OverviewSizeObserver); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('offscreen→visible сохраняет DOM порта и пересчитывает дробную геометрию даже при постоянном размере внешней карточки', () => {
+it.each([6, 100])('offscreen→visible при%s%% сохраняет DOM и дробную геометрию при постоянном размере карточки', zoom => {
   const view = keyboardPortLodFixture();
+  view.overview(zoom);
   const originalPath = view.originalPath();
   const port = view.card().querySelector<HTMLElement>('[data-button-id="next"]')!;
   const rich = port.closest<HTMLElement>('[data-canvas-rich-details]')!;

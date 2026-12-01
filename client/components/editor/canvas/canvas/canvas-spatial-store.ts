@@ -1,7 +1,6 @@
 /** @fileoverview Изолированный пространственный снимок камеры без React-обновлений каждого кадра. */
 import { canvasRetainedDetailIds } from './canvas-spatial-retention';
 import { canvasViewportDetailIds } from './canvas-spatial-bounds';
-import { isCanvasOverviewZoom } from './canvas-overview-store';
 import type { CanvasSpatialCamera, CanvasSpatialContext, CanvasSpatialNode, CanvasSpatialSize, CanvasSpatialStore } from './canvas-spatial-types';
 export type { CanvasSpatialStore } from './canvas-spatial-types';
 
@@ -26,12 +25,11 @@ export function createCanvasSpatialStore(initialViewport?: { /** Ширина о
   const visibleListeners = new Set<() => void>();
   /** Не уведомляет React, если все прежние карточки всё ещё в том же пространственном уровне. */
   const update = () => {
-    /** Нижняя граница защищает кадр до публикации визуального обзора соседним каналом. */
-    const overview = context.overview || isCanvasOverviewZoom(camera.zoom, false);
-    const visible = overview ? new Set<string>() : canvasViewportDetailIds(nodes, sizes, camera);
+    /** Видимые карточки сохраняют полное содержимое при любом масштабе. */
+    const visible = canvasViewportDetailIds(nodes, sizes, camera);
     /** Видимость публикуется независимо от прогрева: pan не раскрывает весь накопленный кэш. */
     const visibleChanged = !visibleSnapshot || visibleSnapshot.size !== visible.size || [...visible].some(id => !visibleSnapshot!.has(id));
-    const next = canvasRetainedDetailIds(nodes, sizes, camera, snapshot, overview);
+    const next = canvasRetainedDetailIds(nodes, sizes, camera, snapshot);
     const retainedChanged = !snapshot || snapshot.size !== next.size || [...next].some(id => !snapshot!.has(id));
     /** Оба снимка присваиваются до уведомлений, исключая промежуточный несовместимый React-коммит. */
     if (visibleChanged) visibleSnapshot = visible;
@@ -58,10 +56,10 @@ export function createCanvasSpatialStore(initialViewport?: { /** Ширина о
     getVisibleSnapshot: () => visibleSnapshot,
     getCamera: () => camera,
     isLive: () => live,
-    isContextCurrent: next => context.scopeKey === next.scopeKey && context.overview === next.overview,
+    isContextCurrent: next => context.scopeKey === next.scopeKey,
     isScopeCurrent: scopeKey => context.scopeKey === scopeKey,
     setGeometry: (nextNodes, nextSizes, nextContext = context) => {
-      /** Новый лист не наследует прогрев; визуальный обзор сохраняет только уже открытое содержимое. */
+      /** Новый лист не наследует прогрев; масштаб не меняет обязательность видимых карточек. */
       if (context.scopeKey !== nextContext.scopeKey) { snapshot = null; visibleSnapshot = null; }
       context = nextContext;
       nodes = nextNodes; sizes = nextSizes; update();

@@ -33,11 +33,14 @@ it('трижды проходит 33→6→33 с постоянным миров
       expect(current.zoomRef.current).toBeCloseTo(zoom);
       expect((195 - current.panRef.current.x) / scale).toBeCloseTo(world.x);
       expect((400 - current.panRef.current.y) / scale).toBeCloseTo(world.y);
+      /** Видимые карточки сохраняют содержимое даже на 6%; обзор допустим только за экраном. */
+      expect(view.card('overview-message')).not.toHaveAttribute('data-node-overview', 'true');
+      const details = view.card('overview-message').querySelector<HTMLElement>('[data-canvas-rich-details]')!;
+      expect(details.style.display).toBe('contents');
+      expect(details).not.toHaveAttribute('aria-hidden', 'true');
       if (zoom === 6) {
-        expect(view.card('overview-message')).toHaveAttribute('data-node-overview', 'true');
-        const hidden = view.card('overview-message').querySelector<HTMLElement>('[data-canvas-rich-details]')!;
-        expect(hidden.style.display).toBe('none');
-        expect(hidden).toHaveAttribute('aria-hidden', 'true');
+        expect(view.card('keyboard')).not.toHaveAttribute('data-node-overview', 'true');
+        expect(view.card('keyboard').querySelector('[data-button-id="next"]')).not.toBeNull();
       }
     }
     touch(target, 'touchend', [], pair(target, 110)); finishMobileFrames();
@@ -47,20 +50,22 @@ it('трижды проходит 33→6→33 с постоянным миров
   expect(JSON.stringify(view.nodes)).toBe(view.original); expect(view.edit).not.toHaveBeenCalled();
 });
 
-it('доставляет move и end на исходный дочерний glyph при 6→33→6 без потери всплытия после скрытия', () => {
+it('доставляет move и end исходному rich-элементу при 6→33→6 без замены видимой карточки на glyph', () => {
   const view = mobilePinchRichFixture();
   touch(view.root, 'touchstart', pair(view.root, 110));
   touch(view.root, 'touchmove', pair(view.root, 20)); paintMobileFrame();
   touch(view.root, 'touchend', [], pair(view.root, 20)); finishMobileFrames();
-  const target = view.card('overview-message').querySelector<HTMLElement>('[data-canvas-overview-preview] div')!;
+  const target = view.card('overview-message').querySelector<HTMLElement>('[data-canvas-rich-details] [data-block-label]')!;
   expect(target).not.toBeNull();
   const initial = view.camera().panRef.current, base = view.camera().zoomRef.current;
   const world = { x: (195 - initial.x) / (base / 100), y: (400 - initial.y) / (base / 100) };
   touch(target, 'touchstart', pair(target, 20));
   for (const zoom of [13, 17, 25, 33, 17, 13, 6]) {
     expect(target.isConnected).toBe(true);
+    expect(view.card('overview-message')).not.toHaveAttribute('data-node-overview', 'true');
     touch(target, 'touchmove', pair(target, 20 * zoom / base)); paintMobileFrame();
     expect(target.isConnected).toBe(true);
+    expect(view.card('overview-message').querySelector<HTMLElement>('[data-canvas-rich-details]')!.style.display).toBe('contents');
     const current = view.camera(), scale = current.zoomRef.current / 100;
     expect(current.zoomRef.current).toBeCloseTo(zoom);
     expect((195 - current.panRef.current.x) / scale).toBeCloseTo(world.x);

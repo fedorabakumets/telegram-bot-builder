@@ -29,7 +29,7 @@ export interface CanvasSpatialCamera {
 export interface CanvasSpatialContext {
   /** Проект и лист, которым принадлежат идентификаторы карточек. */
   scopeKey: string;
-  /** Глобальный обзор не прогревает тяжёлое содержимое карточек. */
+  /** Совместимый признак прежнего обзора; видимые карточки всегда отображаются полностью. */
   overview: boolean;
 }
 /** Канал уведомлений только при смене набора подробных карточек. */
@@ -40,7 +40,7 @@ export interface CanvasSpatialStore {
   getSnapshot: () => ReadonlySet<string> | null;
   /** Подписка на свежий состав карточек в видимой области без тёплого кэша. */
   subscribeVisible: (listener: () => void) => () => void;
-  /** Стабильный набор визуально подробных карточек; в глобальном обзоре пуст. */
+  /** Стабильный набор визуально подробных карточек при любом масштабе. */
   getVisibleSnapshot: () => ReadonlySet<string> | null;
   /** Последняя камера, включая кадры живого жеста. */
   getCamera: () => CanvasSpatialCamera;

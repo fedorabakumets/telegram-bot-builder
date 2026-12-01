@@ -45,16 +45,16 @@ it('не монтирует старый тёплый ID ни на одном к
   expect(media).not.toHaveBeenCalled();
 });
 
-it('первое раскрытие из обзора открывает только видимые карточки без ложного прогрева', () => {
+it('показывает действительно видимую карточку при 1% и сохраняет её скрытый DOM после ухода с экрана', () => {
   const { stable, store } = fixture(1500);
   const view = render(<CanvasContent {...stable} projectId={28} zoom={1} />);
   act(() => store.publishFrame({ x: 0, y: 0 }, 1, 800, 600));
-  /** Видимость обзорного символа не означает, что тяжёлое содержимое уже гидратировано. */
-  expect(store.getSnapshot()?.has('reused')).toBe(false);
-  expect(view.container.querySelector('img')).toBeNull();
-  media.mockClear();
+  expect(store.getSnapshot()?.has('reused')).toBe(true);
+  const image = view.container.querySelector('img');
+  expect(image).not.toBeNull();
+  expect(view.container.querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'contents' });
   act(() => store.publishFrame({ x: 0, y: 0 }, 100, 800, 600));
   view.rerender(<CanvasContent {...stable} projectId={28} zoom={100} />);
-  expect(view.container.querySelector('img')).toBeNull();
-  expect(media).not.toHaveBeenCalled();
+  expect(view.container.querySelector('img')).toBe(image);
+  expect(view.container.querySelector('[data-canvas-rich-details]')).toHaveStyle({ display: 'none' });
 });
