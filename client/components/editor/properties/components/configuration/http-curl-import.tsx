@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Terminal } from 'lucide-react';
-import { pairsToJson } from '../common/key-value-editor';
 
 /** Пропсы компонента импорта cURL */
 interface HttpCurlImportProps {
@@ -31,7 +30,6 @@ function parseCurl(curl: string): Partial<Node['data']> {
   let method = 'GET';
   let url = '';
   const headers: Record<string, string> = {};
-  const queryPairs: { key: string; value: string }[] = [];
   let body = '';
 
   for (let i = 0; i < tokens.length; i++) {
@@ -50,24 +48,16 @@ function parseCurl(curl: string): Partial<Node['data']> {
     }
   }
 
-  // Извлекаем query params из URL
-  try {
-    const parsed = new URL(url);
-    parsed.searchParams.forEach((v, k) => queryPairs.push({ key: k, value: v }));
-    updates.httpRequestUrl = parsed.origin + parsed.pathname;
-  } catch {
+  // Общий редактор сам покажет пары адреса, сохранив повторы, кодировку и фрагмент команды cURL.
+  if (url) {
     updates.httpRequestUrl = url;
+    updates.httpRequestQueryParams = '';
   }
 
   updates.httpRequestMethod = method as Node['data']['httpRequestMethod'];
   if (body) updates.httpRequestBody = body;
   if (Object.keys(headers).length) {
     updates.httpRequestHeaders = JSON.stringify(headers);
-  }
-  if (queryPairs.length) {
-    updates.httpRequestQueryParams = pairsToJson(
-      queryPairs.map((p, i) => ({ id: String(i), ...p }))
-    );
   }
 
   return updates;

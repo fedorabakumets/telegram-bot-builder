@@ -5,6 +5,7 @@
 
 import { nanoid } from 'nanoid';
 import type { BotDataWithSheets, Node } from '@shared/schema';
+import { clearDeletedHttpTargets } from '../../shared/sheets/node-references.ts';
 import { collectAllNodes } from './collect-nodes.ts';
 import { minimizeNode } from './minimize-node-data.ts';
 import { hoistMessageKeyboards } from './hoist-keyboard.ts';
@@ -199,9 +200,10 @@ export function removeNodeFromProject(
   if (idx < 0) return { error: `Нода не найдена: ${nodeId}` };
 
   const sheets = [...(project.sheets ?? [])];
+  const deleted = new Set([nodeId]);
   sheets[idx] = {
     ...sheets[idx],
-    nodes: (sheets[idx]?.nodes ?? []).filter((n) => n.id !== nodeId),
+    nodes: (sheets[idx]?.nodes ?? []).filter(n => n.id !== nodeId).map(n => clearDeletedHttpTargets(n, deleted)),
   };
 
   const updated = { ...project, sheets };

@@ -9,6 +9,7 @@
 import { BotData, BotDataWithSheets, Node } from '@shared/schema';
 import { migrateAnimationNodesToMedia } from './migrate-animation-to-media';
 import { hasActiveInput } from '@shared/active-input';
+import { getHttpErrorRouting } from './http-error-routing';
 
 type GraphConnection = {
   id: string;
@@ -111,6 +112,8 @@ function mergeConnections(primary: GraphConnection[], fallback: GraphConnection[
   for (const connection of [...primary, ...fallback]) {
     const source = nodes.find(node => node.id === connection.source);
     if (connection.sourceHandle === 'input-target' && source && !hasActiveInput(source)) continue;
+    /** Сохранённое ребро ошибки может остаться после смены режима или переподключения. */
+    if (connection.sourceHandle === 'http_error' && (!source || getHttpErrorRouting(source)?.target !== connection.target)) continue;
     const key = buildConnectionKey(connection);
     if (seen.has(key)) {
       continue;
@@ -159,6 +162,7 @@ function synthesizeConnectionsFromNodes(nodes: Node[]): GraphConnection[] {
     if (!data) continue;
 
     pushConnection(node.id, data.autoTransitionTo, { sourceHandle: 'auto-transition' });
+    pushConnection(node.id, getHttpErrorRouting(node)?.target, { sourceHandle: 'http_error' });
     /** Оставшаяся ссылка выключенного ввода не создаёт исполняемое ребро. */
     if (hasActiveInput(node)) pushConnection(node.id, data.inputTargetNodeId, { sourceHandle: 'input-target' });
     pushConnection(node.id, data.keyboardNodeId, { sourceHandle: 'keyboard-link' });

@@ -8,23 +8,7 @@
  * options, branches, parallelBranches) и вложенный inputConfig.next_node_id.
  * @module lib/bot-tools/sheet-node-references
  */
-
-/** Простые поля data, значение которых — id ноды (подлежат ремапу) */
-const NODE_REF_FIELDS = [
-  'inputTargetNodeId',
-  'targetNodeId',
-  'next_node_id',
-  'nextNodeId',
-  'autoNavigateTarget',
-  'fallbackTarget',
-  'autoTransitionTo',
-  'sourceNodeId',
-  'keyboardNodeId',
-  'sourceMessageNodeId',
-  'refundEmptyTarget',
-  'refundNotFoundTarget',
-  'refundAlreadyRefundedTarget',
-] as const;
+import { SHEET_NODE_REFERENCE_FIELDS } from '../../shared/sheets/node-references.ts';
 
 /**
  * Ремаппит значение target элемента массива по карте id нод (иммутабельно).
@@ -54,7 +38,7 @@ export function updateNodeReferencesInData(data: any, nodeIdMap: Map<string, str
   const updatedData = JSON.parse(JSON.stringify(data));
 
   // Простые ссылки на ноды
-  for (const field of NODE_REF_FIELDS) {
+  for (const field of SHEET_NODE_REFERENCE_FIELDS) {
     if (updatedData?.[field] && nodeIdMap.has(updatedData[field])) {
       updatedData[field] = nodeIdMap.get(updatedData[field]);
     }

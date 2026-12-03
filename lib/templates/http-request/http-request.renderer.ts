@@ -4,7 +4,9 @@
  */
 
 import type { Node } from '@shared/schema';
+import { getHttpErrorRouting } from '../../bot-generator/core/http-error-routing';
 import type { HttpRequestTemplateParams, HttpRequestMethod } from './http-request.params';
+import { boundHttpPath } from './http-request-path';
 import { httpRequestParamsSchema, httpRequestMethodSchema } from './http-request.schema';
 import { renderPartialTemplate } from '../template-renderer';
 
@@ -37,11 +39,13 @@ export function nodeToHttpRequestParams(node: Node, context?: HttpRequestNodeCon
   const autoTransitionTargetExists = autoTransitionTo
     ? (context?.allNodes ?? []).some((n) => n.id === autoTransitionTo)
     : false;
+  const errorRouting = getHttpErrorRouting(node);
 
   return {
     nodeId: node.id,
     safeName: node.id.replace(/[^a-zA-Z0-9_]/g, '_'),
     url: typeof data?.httpRequestUrl === 'string' ? data.httpRequestUrl : '',
+    boundPath: boundHttpPath(node.data),
     method: isHttpRequestMethod(data?.httpRequestMethod) ? data.httpRequestMethod : 'GET',
     headers: typeof data?.httpRequestHeaders === 'string' ? data.httpRequestHeaders : '',
     body: typeof data?.httpRequestBody === 'string' ? data.httpRequestBody : '',
@@ -50,6 +54,9 @@ export function nodeToHttpRequestParams(node: Node, context?: HttpRequestNodeCon
     statusVariable: typeof data?.httpRequestStatusVariable === 'string' ? data.httpRequestStatusVariable : '',
     autoTransitionTo,
     autoTransitionTargetExists,
+    routingMode: errorRouting ? 'success_error' : 'after_request',
+    errorTarget: errorRouting?.target,
+    errorTargetExists: Boolean(errorRouting?.target && context?.allNodes?.some(n => n.id === errorRouting.target)),
     authType: data?.httpRequestAuthType || 'none',
     authBearerToken: data?.httpRequestAuthBearerToken || '',
     authBasicUsername: data?.httpRequestAuthBasicUsername || '',
@@ -89,6 +96,14 @@ export function nodeToHttpRequestParams(node: Node, context?: HttpRequestNodeCon
 export function generateHttpRequest(params: HttpRequestTemplateParams): string {
   const validated = httpRequestParamsSchema.parse(params);
   return renderPartialTemplate('http-request/http-request.py.jinja2', validated);
+}
+
+/**
+ * Генерирует общие функции сериализации полей и сборки query-строки для HTTP-обработчиков.
+ * @returns Python-функции для заголовков, query-параметров и постраничных запросов.
+ */
+export function generateHttpRequestFields(): string {
+  return renderPartialTemplate('http-request/request-fields.py.jinja2', {});
 }
 
 /**

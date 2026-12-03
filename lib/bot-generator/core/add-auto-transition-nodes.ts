@@ -9,6 +9,7 @@
 
 import type { EnhancedNode } from '../types/enhanced-node.types';
 import { generatorLogger } from './generator-logger';
+import { getHttpErrorRouting } from './http-error-routing';
 
 /**
  * Добавляет целевые узлы автопереходов в множество ссылочных узлов
@@ -26,9 +27,11 @@ export function addAutoTransitionNodes(
   nodes
     .filter(node => node !== null && node !== undefined)
     .forEach(node => {
-      if (node.data?.enableAutoTransition && node.data?.autoTransitionTo) {
+      const errorRouting = getHttpErrorRouting(node);
+      if ((node.data?.enableAutoTransition || errorRouting) && node.data?.autoTransitionTo) {
         allReferencedNodeIds.add(node.data.autoTransitionTo);
         generatorLogger.debug(`Добавлен autoTransitionTo: ${node.data.autoTransitionTo}`);
       }
+      if (errorRouting?.target) allReferencedNodeIds.add(errorRouting.target);
     });
 }

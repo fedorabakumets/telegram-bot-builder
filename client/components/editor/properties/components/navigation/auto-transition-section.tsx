@@ -1,5 +1,6 @@
 /** @fileoverview Выбор следующего блока по тем же полям, которые использует холст. */
 import type { Node } from '@shared/schema';
+import { useId } from 'react';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatNodeDisplay } from '../../utils/node-formatters';
@@ -49,7 +50,8 @@ interface NextBlockProps extends Pick<TransitionProps, 'selectedNode' | 'getAllN
  * @returns Поле выбора блока.
  */
 export function NextBlockSelect({ selectedNode, getAllNodesFromAllSheets, target, label, onChange, display = formatNodeDisplay }: NextBlockProps) {
-  const fieldId = `transition-${selectedNode.id}`;
+  /** Отдельная метка для каждого выхода, включая два назначения одного HTTP-запроса. */
+  const fieldId = useId();
   return (
     <div className="min-w-0 space-y-1.5 py-2">
       <Label htmlFor={fieldId}>{label}</Label>

@@ -23,6 +23,12 @@ interface OutputPortProps {
   portType: PortType;
   /** ID кнопки — только для portType="button-goto" */
   buttonId?: string;
+  /** Ключ измерения отдельного выхода, который сохраняет обычный тип перехода. */
+  layoutId?: string;
+  /** Понятное название выхода в подсказке. */
+  label?: string;
+  /** Цвет специального выхода, совпадающий с цветом его линии. */
+  visualColor?: string;
   /** Вертикальное смещение порта внутри узла */
   topOffset?: number;
   /**
@@ -42,7 +48,7 @@ interface OutputPortProps {
    * Ключ для принудительного пересчёта позиции порта.
    * Меняется когда структура родительского узла изменилась (например добавлена ветка).
    */
-  layoutKey?: string | number;
+  layoutKey?: string | number | object;
 }
 
 /**
@@ -59,8 +65,8 @@ interface OutputPortProps {
  * @param props - Пропсы компонента
  * @returns JSX-элемент порта
  */
-export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onMount, layoutKey }: OutputPortProps) {
-  const color = PORT_COLORS[portType];
+export function OutputPort({ portType, buttonId, layoutId = buttonId, label, visualColor, topOffset, onPortMouseDown, onMount, layoutKey }: OutputPortProps) {
+  const color = visualColor ?? PORT_COLORS[portType];
   const portRef = useRef<HTMLDivElement>(null);
   usePortTouchStart(portRef, portType, buttonId, onPortMouseDown);
 
@@ -69,7 +75,7 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
    * Используем offsetLeft/offsetTop — не зависят от CSS transform (zoom/pan).
    */
   useLayoutEffect(() => {
-    if (!onMount || !buttonId || !portRef.current) return;
+    if (!onMount || !layoutId || !portRef.current) return;
 
     const portEl = portRef.current;
 
@@ -87,11 +93,11 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
       if (previous?.x === xOffset && previous.y === yOffset) return;
       previous = { x: xOffset, y: yOffset };
       const offset = previous;
-      return () => onMount(buttonId, offset);
+      return () => onMount(layoutId, offset);
     };
     measure()?.();
     return observePortLayout(nodeInnerEl, measure, portEl);
-  }, [buttonId, onMount, layoutKey]);
+  }, [layoutId, onMount, layoutKey]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -121,9 +127,9 @@ export function OutputPort({ portType, buttonId, topOffset, onPortMouseDown, onM
         border: '2px solid white',
         boxShadow: `0 0 0 1px ${color}`,
       }}
-      title={portType === 'keyboard-link'
+      title={label ?? (portType === 'keyboard-link'
         ? 'Привязка клавиатуры к отдельному сообщению'
-        : `Соединение: ${portType}`}
+        : `Соединение: ${portType}`)}
     />
   );
 }

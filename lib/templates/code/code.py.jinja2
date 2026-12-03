@@ -102,8 +102,12 @@ async def _run_code_node(user_id, source, callback_query=None, state=None, node_
                     await asyncio.wait_for(_ns["__code_entry"](), timeout=_CODE_NODE_TIMEOUT)
         except asyncio.TimeoutError:
             logging.error(f"❌ code [{node_id}]: таймаут {_CODE_NODE_TIMEOUT}с")
+            # Не продолжаем сценарий с прежними или частично рассчитанными результатами.
+            raise
         except Exception as _code_err:
             logging.error(f"❌ code [{node_id}]: {_code_err}")
+            # Ошибка должна дойти до вызывающей ветки вместо успешного автоперехода.
+            raise
     for _k, _v in list(_ns.items()):
         if _k in _CODE_SKIP_KEYS or str(_k).startswith('_'):
             continue

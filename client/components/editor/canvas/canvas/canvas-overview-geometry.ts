@@ -2,7 +2,7 @@
 import type { CullNodeSize } from './cull-canvas-nodes';
 
 /** Неизменная общая оценка сохраняет memo неизвестных карточек при измерении другой ноды. */
-const DEFAULT_NODE_SIZE = Object.freeze({ width: 320, height: 200 });
+export const DEFAULT_NODE_SIZE = Object.freeze({ width: 320, height: 200 });
 
 /**
  * Дополняет геометрию неизвестных карточек, отдавая приоритет реальным измерениям.

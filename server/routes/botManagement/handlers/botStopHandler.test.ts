@@ -1,12 +1,13 @@
 /** @fileoverview Остановка разрешена независимо от ограничений Telegram и отключения токена. */
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
-const mocks = vi.hoisted(() => ({ getToken: vi.fn(), getInstance: vi.fn(), stop: vi.fn(), desired: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getToken: vi.fn(), getInstance: vi.fn(), stop: vi.fn(), desired: vi.fn(), requiresFence: vi.fn() }));
 vi.mock('../../../storages/storage', () => ({ storage: {
   getBotToken: mocks.getToken, getBotInstanceByToken: mocks.getInstance,
 } }));
 vi.mock('../../../bots/stopBot', () => ({ stopBot: mocks.stop }));
 vi.mock('../../../bots/setBotDesiredStatus', () => ({ setBotDesiredStatus: mocks.desired }));
+vi.mock('../../../bots/resolveBotCommandFence', () => ({ requiresBotCommandFence: mocks.requiresFence }));
 import { handleBotStop } from './botStopHandler';
 
 /** Ограничение токена не отменяет право владельца остановить его процесс. */
@@ -15,6 +16,21 @@ beforeEach(() => {
   mocks.getInstance.mockResolvedValue({ id: 3 });
   mocks.desired.mockResolvedValue(7);
   mocks.stop.mockResolvedValue({ success: true });
+  mocks.requiresFence.mockReturnValue(true);
+});
+
+/** У офлайн-бота без экземпляра сохранение токена не требует команды исполнителю. */
+it.each([true, false])('обрабатывает остановку без экземпляра при обязательной версии команды %s', async requiresFence => {
+  mocks.requiresFence.mockReturnValue(requiresFence);
+  mocks.getToken.mockResolvedValue({ id: 10, projectId: 2 });
+  mocks.getInstance.mockResolvedValue(undefined);
+  const res = { json: vi.fn(), status: vi.fn().mockReturnThis() };
+  await handleBotStop({ params: { id: '2' }, body: { tokenId: 10 } } as unknown as Request, res as unknown as Response);
+  expect(mocks.desired).not.toHaveBeenCalled();
+  if (requiresFence) expect(mocks.stop).not.toHaveBeenCalled();
+  else expect(mocks.stop).toHaveBeenCalledWith(2, 10);
+  expect(res.status).not.toHaveBeenCalled();
+  expect(res.json).toHaveBeenCalledWith({ message: requiresFence ? 'Бот уже остановлен' : 'Бот успешно остановлен' });
 });
 
 it.each([

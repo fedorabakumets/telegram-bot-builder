@@ -649,6 +649,12 @@
           "restartOnUpdate": {
             "type": "boolean",
             "default": false
+          },
+          "apiCollections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiCollectionDocument"
+            }
           }
         },
         "required": [
@@ -11659,6 +11665,892 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "ApiCollectionError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "pointer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ApiCollectionDocument": {
+        "type": "object",
+        "properties": {
+          "openapi": {
+            "type": "string",
+            "pattern": "^3\\.[01]\\.(0|[1-9]\\d*)$"
+          },
+          "info": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "title",
+              "version"
+            ],
+            "additionalProperties": {
+              "nullable": true
+            }
+          },
+          "paths": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "required": [
+          "openapi",
+          "info",
+          "paths"
+        ],
+        "additionalProperties": {
+          "nullable": true
+        }
+      },
+      "ApiCollectionMeta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "string"
+          },
+          "openapiVersion": {
+            "type": "string"
+          },
+          "operationCount": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "apiVersion",
+          "openapiVersion",
+          "operationCount",
+          "createdAt"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Некорректные данные"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ApiCollectionDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApiCollectionMeta"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "servers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "PATCH",
+                        "DELETE",
+                        "HEAD",
+                        "OPTIONS",
+                        "TRACE"
+                      ]
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "operationId": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "method",
+                    "path"
+                  ],
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                }
+              }
+            },
+            "required": [
+              "servers",
+              "warnings",
+              "operations"
+            ]
+          }
+        ]
+      },
+      "ApiCollectionOperationTemplate": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "HEAD",
+              "OPTIONS",
+              "TRACE"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "documentationUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Абсолютный адрес HTTP(S) из operation.externalDocs.url. Ссылки со встроенными учётными данными и распознанными секретами пропускаются.",
+            "example": "https://docs.example.org/stock"
+          },
+          "documentationDescription": {
+            "type": "string",
+            "description": "Текст из operation.externalDocs.description, если он задан и доступен documentationUrl.",
+            "example": "Как получить остаток товара по артикулу."
+          },
+          "servers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "serverPathParameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ]
+            },
+            "description": "Подсказки из servers[].variables первого сервера для переменных его пути. Собственное описание параметра in: path имеет приоритет.",
+            "example": [
+              {
+                "name": "token",
+                "description": "Bot Token"
+              }
+            ]
+          },
+          "responseStatuses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-5](?:[0-9]{2}|XX)$"
+            },
+            "minItems": 1,
+            "maxItems": 505,
+            "uniqueItems": true,
+            "description": "Сначала по возрастанию идут объявленные коды 100–599, затем диапазоны 1XX–5XX. Ключ default пропускается. При отсутствии кодов и диапазонов поле опускается.",
+            "example": [
+              "200",
+              "204",
+              "404",
+              "4XX"
+            ]
+          },
+          "responseDescriptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "minProperties": 1,
+            "maxProperties": 506,
+            "description": "Описания объявленных ответов для точных кодов 100–599, диапазонов 1XX–5XX и default. При отсутствии описаний поле опускается.",
+            "example": {
+              "404": "Товар не найден",
+              "4XX": "Проверьте параметры запроса",
+              "default": "Другой ответ"
+            }
+          },
+          "successResponse": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "pattern": "^2(?:\\d{2}|XX)$",
+                "example": "200",
+                "description": "Код из схемы исходного API"
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "mediaType": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                "maxItems": 5
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "description": "Ожидаемый ответ по спецификации. Внешний запрос при чтении этой справки не выполняется."
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "Короткая подпись из schema.title"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean",
+                  "description": "Обязательность поля без учёта условных правил тела"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Пояснение из спецификации, если автор его указал"
+                },
+                "sensitive": {
+                  "type": "boolean",
+                  "description": "Поле распознано как чувствительное. Для такого query-параметра или заголовка API опускает список вариантов enumValues.",
+                  "example": true
+                },
+                "in": {
+                  "type": "string",
+                  "enum": [
+                    "query",
+                    "path",
+                    "header",
+                    "cookie"
+                  ]
+                },
+                "enumValues": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "maxItems": 4096,
+                  "description": "Полный список вариантов со скалярными JSON-типами. Для чувствительных значений или вариантов, которые передаются одинаковой строкой, список опускается."
+                },
+                "showInitially": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ],
+                  "description": "Появляется только у выбранного необязательного query-параметра или заголовка"
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "required",
+                "in"
+              ]
+            }
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              },
+              "mediaTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "mediaType": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string",
+                      "maxLength": 80,
+                      "description": "Короткая подпись из schema.title"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "Обязательность поля без учёта условных правил тела"
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Пояснение из спецификации, если автор его указал"
+                    },
+                    "sensitive": {
+                      "type": "boolean",
+                      "description": "Поле распознано как чувствительное. Для такого query-параметра или заголовка API опускает список вариантов enumValues.",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "required"
+                  ]
+                }
+              },
+              "requiredRules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "equals": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "matchesWhenMissing": {
+                      "type": "boolean",
+                      "description": "При отсутствии свойства true выбирает thenRequired, false — elseRequired"
+                    },
+                    "thenRequired": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "elseRequired": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "equals",
+                    "matchesWhenMissing",
+                    "thenRequired",
+                    "elseRequired"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "required",
+              "mediaTypes",
+              "fields"
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "servers",
+          "parameters"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "documentationUrl"
+            ]
+          },
+          {
+            "not": {
+              "required": [
+                "documentationDescription"
+              ]
+            }
+          }
+        ]
+      },
+      "ApiCollectionVisibleFields": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "in": {
+                  "type": "string",
+                  "enum": [
+                    "query",
+                    "header"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "in",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "HttpRequestTestResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          },
+          "durationMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "body": {
+            "nullable": true
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "text"
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "durationMs",
+          "body",
+          "format",
+          "capturedAt"
+        ],
+        "description": "status — код внешнего сервиса, durationMs — длительность запроса в миллисекундах, capturedAt — время получения. Если тело удалось прочитать как JSON, format равен json, иначе text.",
+        "example": {
+          "status": 200,
+          "durationMs": 180,
+          "capturedAt": "2026-01-15T12:00:00.000Z",
+          "format": "json",
+          "body": {
+            "ok": true,
+            "result": {
+              "id": 1001,
+              "is_bot": true,
+              "first_name": "Демо",
+              "username": "example_demo_bot"
+            }
+          }
+        }
+      },
+      "HttpRequestTestError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "HttpRequestTestInput": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "httpRequestUrl": {
+                "type": "string"
+              },
+              "httpRequestPathTemplate": {
+                "type": "string",
+                "pattern": "^(?!\\s*[a-z][a-z\\d+.-]*:)[^?#\\\\\\u0000-\\u001f\\u007f]*$/i"
+              },
+              "httpRequestPathValues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "value"
+                  ]
+                }
+              },
+              "httpRequestMethod": {
+                "type": "string",
+                "enum": [
+                  "GET",
+                  "POST",
+                  "PUT",
+                  "PATCH",
+                  "DELETE",
+                  "HEAD",
+                  "OPTIONS",
+                  "TRACE"
+                ],
+                "default": "GET"
+              },
+              "httpRequestOmittedParameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "in": {
+                      "type": "string",
+                      "enum": [
+                        "query",
+                        "header"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "index": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "in",
+                    "name"
+                  ]
+                }
+              },
+              "httpCollectionOperation": {
+                "type": "object",
+                "properties": {
+                  "collectionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "collectionTitle": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PUT",
+                      "PATCH",
+                      "DELETE",
+                      "HEAD",
+                      "OPTIONS",
+                      "TRACE"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[^?#]+$"
+                  },
+                  "operationId": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "optionalParameters": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "in": {
+                          "type": "string",
+                          "enum": [
+                            "query",
+                            "header"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "in"
+                      ]
+                    }
+                  },
+                  "queryParameterHints": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "sensitive": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  "cardParameters": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "integer",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "collectionTitle",
+                  "method",
+                  "path"
+                ]
+              },
+              "httpRequestHeaders": {
+                "type": "string"
+              },
+              "httpRequestBody": {
+                "type": "string"
+              },
+              "httpRequestTimeout": {
+                "type": "number",
+                "default": 30
+              },
+              "httpRequestQueryParams": {
+                "type": "string"
+              },
+              "httpRequestBodyFormat": {
+                "type": "string",
+                "enum": [
+                  "json",
+                  "form-urlencoded",
+                  "raw"
+                ],
+                "default": "json"
+              },
+              "httpRequestAuthType": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "basic",
+                  "bearer",
+                  "header",
+                  "query"
+                ],
+                "default": "none"
+              },
+              "httpRequestAuthBearerToken": {
+                "type": "string"
+              },
+              "httpRequestAuthBasicUsername": {
+                "type": "string"
+              },
+              "httpRequestAuthBasicPassword": {
+                "type": "string"
+              },
+              "httpRequestAuthHeaderName": {
+                "type": "string"
+              },
+              "httpRequestAuthHeaderValue": {
+                "type": "string"
+              },
+              "httpRequestAuthQueryName": {
+                "type": "string"
+              },
+              "httpRequestAuthQueryValue": {
+                "type": "string"
+              },
+              "httpRequestBatchEnabled": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          },
+          "variables": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          },
+          "tokenId": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "nodeId",
+          "data"
+        ],
+        "additionalProperties": false,
+        "description": "nodeId обозначает ноду в редакторе, в том числе ещё не сохранённую. data — текущие настройки запроса. variables — JSON-объект тестовых переменных. tokenId — числовой ID подключения бота в этом проекте."
       }
     },
     "parameters": {}
@@ -18147,7 +19039,7 @@
           "projects"
         ],
         "summary": "Создать проект",
-        "description": "Создаёт проект для текущего пользователя. **`ownerId` берётся из сессии**, поле в body игнорируется. После insert создаётся таблица `_content`, шлётся live-событие `projects-changed`.\n\n**Тело:** `name` обязателен; `data` — опциональный стартовый сценарий.\n\n**Клиент:** home, сайдбар, NoProjectsScreen, импорт.\n\n```bash\ncurl -s -X POST http://localhost:5000/api/projects -b cookies.txt \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"Мой бот\"}'\n```",
+        "description": "Создаёт проект для текущего пользователя. **`ownerId` берётся из сессии**, поле в body игнорируется. После insert создаётся таблица `_content`, шлётся live-событие `projects-changed`.\n\n**Тело:** `name` обязателен; `data` — опциональный стартовый сценарий.\n\nПри переносе проекта можно передать массив документов OpenAPI в `apiCollections` (либо в `data.apiCollections`). Каждая коллекция проходит повторную проверку и получает собственный ID в создаваемом проекте.\n\n**Клиент:** home, сайдбар, NoProjectsScreen, импорт.\n\n```bash\ncurl -s -X POST http://localhost:5000/api/projects -b cookies.txt \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"Мой бот\"}'\n```",
         "security": [
           {
             "cookieAuth": []
@@ -18271,6 +19163,26 @@
                 },
                 "schema": {
                   "$ref": "#/components/schemas/CreateProjectUnauthorized"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Размер описания импортируемой коллекции превышает 2 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректное поле apiCollections или ошибка в одном из документов коллекции",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
                 }
               }
             }
@@ -53199,6 +54111,1087 @@
           }
         },
         "operationId": "get_api_projects_id_bot_restart_all_jobs_jobId_cd572dfdcd485104"
+      }
+    },
+    "/api/projects/{id}/api-collections": {
+      "get": {
+        "tags": [
+          "api-collections"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "agentToken": []
+          }
+        ],
+        "summary": "Список API-коллекций проекта",
+        "description": "Для нового проекта возвращается пустой массив items.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "ID проекта bot_projects"
+            },
+            "required": true,
+            "description": "ID проекта bot_projects",
+            "example": "42",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Метаданные коллекций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApiCollectionMeta"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный идентификатор",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет доступа к проекту",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Проект не найден при административном доступе",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка хранилища коллекций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Временная недоступность сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "get_api_projects_id_api_collections_313eca6780b41fc4"
+      },
+      "post": {
+        "tags": [
+          "api-collections"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "agentToken": []
+          }
+        ],
+        "summary": "Импортировать документ OpenAPI",
+        "description": "Передайте один JSON-файл OpenAPI 3.0.x или 3.1.x в UTF-8. Лимиты включительны: 2 МиБ, 2 000 операций, глубина 64 и 100 000 элементов дерева. Ссылки должны разрешаться внутри файла. Суммарный размер карточек операций после раскрытия ссылок ограничен 16 МиБ. Подтверждение в интерфейсе вызывает этот POST после локального предпросмотра. Для PAT требуется право write. При входе по cookie действуют права участника проекта и проверка CSRF.\n\n```bash\ncurl -b cookies.txt \"http://localhost:5000/api/projects/42/api-collections\" -H \"Content-Type: application/json\" --data-binary @stock.json\n```",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "ID проекта bot_projects"
+            },
+            "required": true,
+            "description": "ID проекта bot_projects",
+            "example": "42",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "openapi": "3.1.0",
+                "info": {
+                  "title": "Склад",
+                  "version": "1.0"
+                },
+                "paths": {
+                  "/stock": {
+                    "get": {
+                      "operationId": "getStock",
+                      "summary": "Получить остаток",
+                      "parameters": [
+                        {
+                          "in": "query",
+                          "name": "sku",
+                          "required": true,
+                          "description": "Артикул товара",
+                          "schema": {
+                            "type": "string"
+                          }
+                        }
+                      ],
+                      "responses": {
+                        "200": {
+                          "description": "Количество единиц в наличии"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ApiCollectionDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Этот файл уже сохранён в проекте, возвращён тот же ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionMeta"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Коллекция создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionMeta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный идентификатор, пустое тело, некорректный JSON или повреждённый UTF-8",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет доступа к проекту, у PAT нет права write (AGENT_WRITE_REQUIRED) или отклонён источник cookie-запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiCollectionError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Проект не найден при административном доступе",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело превышает 2 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Требуется application/json с необязательным charset=utf-8 и без сжатия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Недопустимый документ, ссылка или превышен лимит структуры",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка хранилища коллекций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Временная недоступность сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "post_api_projects_id_api_collections_e6c90bf5369440f4"
+      }
+    },
+    "/api/projects/{id}/api-collections/export": {
+      "get": {
+        "tags": [
+          "api-collections"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "agentToken": []
+          }
+        ],
+        "summary": "Прочитать коллекции для экспорта проекта",
+        "description": "Возвращает переносимые документы для поля apiCollections в JSON проекта.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "ID проекта bot_projects"
+            },
+            "required": true,
+            "description": "ID проекта bot_projects",
+            "example": "42",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пакет очищенных документов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "apiCollections": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApiCollectionDocument"
+                      }
+                    }
+                  },
+                  "required": [
+                    "apiCollections"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный идентификатор",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет доступа к проекту",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Проект не найден при административном доступе",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка хранилища коллекций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Временная недоступность сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "get_api_projects_id_api_collections_export_b8a73fd4a0645192"
+      }
+    },
+    "/api/projects/{id}/api-collections/{collectionId}": {
+      "get": {
+        "tags": [
+          "api-collections"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "agentToken": []
+          }
+        ],
+        "summary": "Прочитать операции API-коллекции",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "ID проекта bot_projects"
+            },
+            "required": true,
+            "description": "ID проекта bot_projects",
+            "example": "42",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID из ответа на импорт или списка коллекций"
+            },
+            "required": true,
+            "description": "UUID из ответа на импорт или списка коллекций",
+            "name": "collectionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Коллекция с операциями и предупреждениями",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный идентификатор",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет доступа к проекту",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "В проекте нет этой коллекции либо администратор запросил отсутствующий проект",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiCollectionError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка хранилища коллекций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Временная недоступность сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "get_api_projects_id_api_collections_collectionId_6a83631e7ed752a8"
+      }
+    },
+    "/api/projects/{id}/api-collections/{collectionId}/operation": {
+      "get": {
+        "tags": [
+          "api-collections"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "agentToken": []
+          }
+        ],
+        "summary": "Получить шаблон одной операции",
+        "description": "Передайте метод и точный шаблон пути из коллекции, например ?method=GET&path=%2Fstock. parameters описывает расположение, тип, обязательность и доступные пояснения полей. Для query-параметров и заголовков enumValues при наличии содержит полный список вариантов со скалярными типами исходной схемы. В documentationUrl возвращается абсолютная HTTP(S)-ссылка из operation.externalDocs.url без встроенных учётных данных и распознанных секретов. Вместе с ней может приходить documentationDescription из operation.externalDocs.description. Если подходящей ссылки нет, оба поля опускаются. Получение шаблона не обращается к сайту документации. В serverPathParameters возвращаются доступные пояснения к переменным пути первого сервера, например Bot Token для {token} в /bot{token}. Массив responseStatuses содержит статусы выбранной операции для ветвления. Сначала идут точные коды 100–599 по возрастанию, затем диапазоны 1XX–5XX. Ключ default пропускается. Если кодов и диапазонов нет, поле опускается. В необязательном словаре responseDescriptions ключом служит точный код, диапазон или default, а значением — описание ответа из OpenAPI. Ключ default даёт подпись для «Иначе». Записи без описания пропускаются. Для выбранного формата тела requestBody содержит поля первого уровня и пояснение автора, если оно есть. Для поддерживаемых условных схем requiredRules задаёт дополнительные обязательные поля по значению другого свойства. В необязательном successResponse видны код ожидаемого успешного ответа, доступные описание, тип содержимого и до пяти имён полей JSON. Шаблон строится из сохранённого в проекте OpenAPI.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "ID проекта bot_projects"
+            },
+            "required": true,
+            "description": "ID проекта bot_projects",
+            "example": "42",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID из ответа на импорт или списка коллекций"
+            },
+            "required": true,
+            "description": "UUID из ответа на импорт или списка коллекций",
+            "name": "collectionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Допустимые методы без учёта регистра: GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+              "example": "GET"
+            },
+            "required": true,
+            "description": "Допустимые методы без учёта регистра: GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+            "name": "method",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\/[^?#]*$",
+              "description": "Точный путь из схемы",
+              "example": "/stock"
+            },
+            "required": true,
+            "description": "Точный путь из схемы",
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция с типами полей, доступными enumValues для query и заголовков и справкой об успешном ответе",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionOperationTemplate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный ID, метод или шаблон пути",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет доступа к проекту",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Коллекция, операция либо административно запрашиваемый проект отсутствует",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiCollectionError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка хранилища коллекций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Временная недоступность сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "get_api_projects_id_api_collections_collectionId_operation_eb42df1d92ed9574"
+      }
+    },
+    "/api/projects/{id}/api-collections/{collectionId}/operation/visible-fields": {
+      "put": {
+        "tags": [
+          "api-collections"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "agentToken": []
+          }
+        ],
+        "summary": "Задать необязательные поля, видимые сразу",
+        "description": "Передайте метод и точный шаблон пути в query. Например, ?method=POST&path=%2FsendMessage. Поле fields заменяет весь выбор для одной операции. Пустой список снимает выбор. Обязательные параметры видны всегда. В ответе у выбранных необязательных параметров появляется showInitially: true. При переносе проекта выбор сохраняется в x-botcraft-visible-fields на объекте операции OpenAPI. При входе по PAT требуется право write, а для cookie действует проверка CSRF.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "ID проекта bot_projects"
+            },
+            "required": true,
+            "description": "ID проекта bot_projects",
+            "example": "42",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID из ответа на импорт или списка коллекций"
+            },
+            "required": true,
+            "description": "UUID из ответа на импорт или списка коллекций",
+            "name": "collectionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Допустимые методы без учёта регистра: GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+              "example": "GET"
+            },
+            "required": true,
+            "description": "Допустимые методы без учёта регистра: GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, TRACE",
+            "name": "method",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\/[^?#]*$",
+              "description": "Точный путь из схемы",
+              "example": "/stock"
+            },
+            "required": true,
+            "description": "Точный путь из схемы",
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "fields": [
+                  {
+                    "in": "query",
+                    "name": "chat_id"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ApiCollectionVisibleFields"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновлённый шаблон операции с необязательным описанием успешного ответа в successResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionOperationTemplate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверные идентификаторы, метод, путь или JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет доступа к проекту, у PAT нет права write (AGENT_WRITE_REQUIRED) или отклонён источник cookie-запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiCollectionError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Коллекция, операция либо административно запрашиваемый проект отсутствует",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiCollectionError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса или итоговый документ коллекции превышает 2 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Требуется несжатый application/json в UTF-8",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректный список, обязательный, повторяющийся или неизвестный параметр",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Ошибка хранилища коллекций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiCollectionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Временная недоступность сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "put_api_projects_id_api_collections_collectionId_operation_visible_fields_525528ffd78d7b6c"
+      }
+    },
+    "/api/projects/{id}/http-request-test": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "agentToken": []
+          }
+        ],
+        "summary": "Проверить HTTP-запрос ноды",
+        "description": "Выполняет один реальный запрос к публичному адресу HTTP(S) с тестовыми переменными. Редактор передаёт текущие настройки HTTP-ноды. Проверка не продолжает сценарий и не записывает переменные бота. Перенаправления возвращаются как исходный ответ 3xx. Пакетный режим недоступен. При получении ответа сервис возвращает 200, а статус внешнего API помещает в поле status, в том числе для 4xx и 5xx. Для getMe укажите адрес https://api.telegram.org/bot{BOT_TOKEN}/getMe и ID бота проекта в tokenId. Из тела ответа убираются распознанные учётные данные. Последний результат хранится в браузере пользователя. Требуется доступ к проекту. Для PAT требуется scope write, для cookie-запроса действует проверка CSRF. Квота API — 12 проверок за 60 секунд на пользователя. Пределы внешнего запроса и ответа — по 128 КиБ, адреса — 8192 байта, заголовков запроса — 64 и 16 КиБ в сумме. Максимальное время проверки — 15 секунд.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "ID проекта bot_projects"
+            },
+            "required": true,
+            "description": "ID проекта bot_projects",
+            "example": "42",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "nodeId": "get-me",
+                "data": {
+                  "httpRequestMethod": "GET",
+                  "httpRequestUrl": "https://api.telegram.org/bot{BOT_TOKEN}/getMe"
+                },
+                "tokenId": 7
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HttpRequestTestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ проверяемого сервиса, включая его HTTP-статус, время получения и тело",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpRequestTestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неподдерживаемая конфигурация запроса или недопустимый адрес",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpRequestTestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет доступа к проекту, у PAT нет права записи или отклонён источник cookie-запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpRequestTestError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Проект или выбранное подключение бота не найдено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpRequestTestError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Ответ внешнего сервиса превышает 128 КиБ. Частичное тело не возвращается",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpRequestTestError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Слишком много запросов к редактору",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HttpRequestTestError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MessageError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка редактора при проверке запроса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpRequestTestError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Не удалось получить ответ от внешнего сервиса",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpRequestTestError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База проекта временно недоступна",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Истекло время проверки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpRequestTestError"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "post_api_projects_id_http_request_test_e8c356496bcb0744"
       }
     }
   }

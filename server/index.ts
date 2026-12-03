@@ -7,7 +7,7 @@ import { apiLogPath, mayLogApiResponse } from "./utils/api-log-policy";
 import { startCheckScheduleWorker } from './routes/check-history/schedule-worker';
 
 
-import { captureAgentBody } from "./auth/agent/signature";
+import { createRequestBodyParsers } from './middleware/request-body-parsers';
 import dotenv from "dotenv";
 import express from "express";
 import { apiErrorHandler } from './middleware/api-error-handler';
@@ -89,10 +89,8 @@ const app = express();
 // Railway и другие reverse proxy передают X-Forwarded-Proto
 // Без этого Express не знает что запрос пришёл через HTTPS и не ставит secure куки
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '50mb', verify: captureAgentBody }));
-app.use(express.urlencoded({ extended: false, limit: '50mb' }));
-/** Парсер для тела запроса с Content-Type: text/plain — используется при импорте проекта через Telegram-бота */
-app.use(express.text({ limit: '50mb', type: 'text/plain' }));
+/** Импорт коллекций читает исходные байты своим парсером после проверки доступа к проекту. */
+app.use(createRequestBodyParsers());
 
 /**
  * Middleware для логирования запросов к API

@@ -10,6 +10,7 @@
 import { Node } from '@/types/bot';
 import { SheetPortal } from '../canvas/utils/collect-cross-sheet-links';
 import { createPortalLineKey } from './portal-line-key';
+import { httpRoutingOffset, type HttpRoutingPort } from './http-routing-connections';
 
 /** Отступ от крайней правой ноды до столбца порталов */
 const PORTAL_OFFSET_X = 250;
@@ -26,6 +27,8 @@ export const PORTAL_HEIGHT = 192;
 export interface PortalLine {
   /** Уникальный ключ для React */
   key: string;
+  /** Исход HTTP для оформления линии с обеих сторон перехода. */
+  httpPort?: HttpRoutingPort;
   /** X начала (правый край ноды-источника) */
   x1: number;
   /** Y начала (середина ноды-источника) */
@@ -91,6 +94,7 @@ export function computePortalLines(
   portalPositions: Map<string, { x: number; y: number }>,
   nodes: Node[],
   nodeSizes: Map<string, { width: number; height: number }>,
+  offsets?: ReadonlyMap<string, { x: number; y: number }>,
 ): PortalLine[] {
   const result: PortalLine[] = [];
   /** Ключ учитывает оба конца и различает повторные кнопочные переходы. */
@@ -110,11 +114,14 @@ export function computePortalLines(
       const sourceSize = nodeSizes.get(link.sourceNodeId);
       const sourceW = sourceSize?.width ?? 320;
       const sourceH = sourceSize?.height ?? 120;
+      const start = link.httpPort ? httpRoutingOffset(sourceNode.id, link.httpPort, sourceW, sourceH, offsets)
+        : { x: sourceW, y: sourceH / 2 };
 
       result.push({
         key: lineKey('outgoing', portal.sheetId, link),
-        x1: sourceNode.position.x + sourceW,
-        y1: sourceNode.position.y + sourceH / 2,
+        ...(link.httpPort ? { httpPort: link.httpPort } : {}),
+        x1: sourceNode.position.x + start.x,
+        y1: sourceNode.position.y + start.y,
         x2: targetX,
         y2: targetY,
       });
@@ -200,6 +207,7 @@ export function computeIncomingPortalLines(
 
       result.push({
         key: lineKey('incoming', portal.sheetId, link),
+        ...(link.httpPort ? { httpPort: link.httpPort } : {}),
         x1: sourceX,
         y1: sourceY,
         x2: targetNode.position.x,

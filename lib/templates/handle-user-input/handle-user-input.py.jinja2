@@ -217,7 +217,7 @@
 {{ ind2 }}
 {{ ind2 }}# Проверяем, что пользователь все еще находится в состоянии ожидания ввода
 {{ ind2 }}if not waiting_config:
-{{ ind3 }}logging.error(f"❌ waiting_config пустой! user_data[user_id] = {user_data.get(user_id)}")
+{{ ind3 }}logging.error(f"Пустая конфигурация ожидания ввода у пользователя {user_id}")
 {{ ind3 }}return  # Состояние ожидания пустое, игнорируем
 {{ ind2 }}
 {{ ind2 }}# Извлекаем конфигурацию из waiting_config (dict)

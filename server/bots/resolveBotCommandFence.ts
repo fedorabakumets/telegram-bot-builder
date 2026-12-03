@@ -8,6 +8,14 @@ import { resolveBotRuntimeMode } from '../runtime/bot-runtime-mode';
 import { getWorkerRuntime } from './workerRuntime';
 
 /**
+ * Проверяет, требуется ли исполнителю сохранённое намерение остановки или запуска.
+ * @returns Признак запуска с отдельным исполнителем.
+ */
+export function requiresBotCommandFence(): boolean {
+  return resolveBotRuntimeMode() === 'api' || getWorkerRuntime() === 'remote';
+}
+
+/**
  * Читает версию команды до долгой подготовки сборки или ожидания воркера.
  * @param tokenId - Идентификатор токена бота
  * @param operation - Запуск или остановка
@@ -17,7 +25,7 @@ export async function resolveBotCommandFence(
   tokenId: number,
   operation: 'start' | 'stop',
 ): Promise<BotCommandFence | undefined> {
-  if (resolveBotRuntimeMode() !== 'api' && getWorkerRuntime() !== 'remote') return undefined;
+  if (!requiresBotCommandFence()) return undefined;
   const instance = await storage.getBotInstanceByToken(tokenId);
   if (!instance || !instance.desiredStatus) {
     throw new Error(`Для бота ${tokenId} не записано желаемое состояние`);

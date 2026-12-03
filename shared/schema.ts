@@ -9,6 +9,8 @@ export type { TelegramUser, InsertTelegramUser } from "./schema/tables/telegram-
 
 export { botProjects, insertBotProjectSchema } from "./schema/tables/bot-projects";
 export type { BotProject, InsertBotProject } from "./schema/tables/bot-projects";
+/** Каталог описаний внешних API, доступных проекту. */
+export { projectApiCollections } from "./schema/tables/project-api-collections";
 
 export { botTokens, insertBotTokenSchema } from "./schema/tables/bot-tokens";
 export type { BotToken, InsertBotToken } from "./schema/tables/bot-tokens";

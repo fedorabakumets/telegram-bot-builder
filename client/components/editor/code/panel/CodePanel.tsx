@@ -258,7 +258,8 @@ export function CodePanel({
                   {openCodeView && <WorkspaceActionButton onClick={openCodeView} className="code-action w-full px-3 text-base font-semibold">
                     Открыть код <span aria-hidden="true">→</span>
                   </WorkspaceActionButton>}
-                  <CodeActions content={content} selectedFormat={selectedFormat} fileName={safeFileName} isLoading={isLoading} />
+                  <CodeActions content={selectedFormat === 'json' ? (editedContent || codeContent?.json || content) : content}
+                    projectId={projectIds?.[index]} selectedFormat={selectedFormat} fileName={safeFileName} isLoading={isLoading} />
                   <CodeArchiveAction projectId={projectIds?.[index]} />
                   <CodeFormatTabs selectedFormat={selectedFormat} projectName={currentProjectName} onFormatChange={handleFormatChange} />
                   {selectedFormat === 'json' && !editedContent && (

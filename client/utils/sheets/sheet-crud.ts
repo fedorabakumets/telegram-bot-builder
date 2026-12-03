@@ -7,6 +7,7 @@ import { nanoid } from 'nanoid';
 import { CanvasSheet, BotDataWithSheets, Node } from '@shared/schema';
 import { generateNewId } from '@/components/editor/canvas/canvas/utils/extract-base-id';
 import { updateNodeReferencesInData } from './sheet-node-references';
+import { clearRemovedSheetHttpTargets } from '@shared/sheets/node-references';
 
 /**
  * Создаёт новый лист с заданным именем и узлами.
@@ -167,7 +168,7 @@ export function deleteSheet(data: BotDataWithSheets, sheetId: string): BotDataWi
 
   return {
     ...data,
-    sheets: filteredSheets,
+    sheets: clearRemovedSheetHttpTargets(filteredSheets, data.sheets[deleteSheetIndex]),
     activeSheetId: newActiveSheetId
   };
 }

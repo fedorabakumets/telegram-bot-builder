@@ -23,8 +23,13 @@
  */
 
 import fs from 'fs';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { generatePythonCode } from '../bot-generator.ts';
+import { HTTP_REQUEST_METHODS } from '@shared/api-collections/types';
+import { generateHandleUserInput } from '../templates/handle-user-input/handle-user-input.renderer';
+import { validParamsDefault as inputState } from '../templates/handle-user-input/handle-user-input.fixture';
+import { generateMultiSelectReply } from '../templates/keyboard-handlers/handlers/multi-select-reply/multi-select-reply.renderer';
+import { validParamsBasic as replyState } from '../templates/keyboard-handlers/handlers/multi-select-reply/multi-select-reply.fixture';
 
 // ─── Вспомогательные узлы ────────────────────────────────────────────────────
 
@@ -387,15 +392,31 @@ test('B09', 'PATCH метод → ЕСТЬ _body_raw', () => {
 });
 
 test('B10', 'Синтаксис OK для всех HTTP методов', () => {
-  const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
-  for (const method of methods) {
+  for (const method of HTTP_REQUEST_METHODS) {
     const p = makeCleanProject([makeStartNode(), makeHttpRequestNode('http1', {
       httpRequestMethod: method,
       httpRequestBody: method !== 'GET' && method !== 'DELETE' ? '{"key": "val"}' : '',
     })]);
     const code = gen(p, `B10_${method}`);
+    const call = method === 'TRACE' ? 'request("TRACE",' : method.toLowerCase() + '(';
+    ok(code.includes('_session.' + call), 'Метод ноды изменился при генерации: ' + method);
     syntax(code, `B10_${method}`);
   }
+});
+
+/** Кавычки и обратная косая черта из импортируемых полей остаются частью значения в Python. */
+test('B11', 'Литералы HTTP-ноды сохраняют строки из OpenAPI', () => {
+  const url = 'https://example.test/items/{item}';
+  const headers = JSON.stringify({ 'X-Label': 'Коллекция "Склад" №1' });
+  const query = JSON.stringify([{ key: 'товар', value: 'ряд "Б"' }]);
+  const body = JSON.stringify({ text: 'Полка \\12' });
+  const project = makeCleanProject([makeStartNode(), makeHttpRequestNode('http1', {
+    httpRequestMethod: 'POST', httpRequestUrl: url, httpRequestHeaders: headers, httpRequestQueryParams: query, httpRequestBody: body,
+  })]);
+  const code = gen(project, 'B11');
+  for (const field of [url, headers, query, body]) ok(code.includes(JSON.stringify(field)), 'Значение поля изменилось');
+  ok(!code.includes('POST {_url}'), 'Журнал содержит адрес запроса');
+  syntax(code, 'B11');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -427,22 +448,20 @@ test('C03', 'С заголовками → _headers_raw присутствует
   ok(code.includes('_headers_raw'), '_headers_raw не найдено при заданных заголовках');
 });
 
-test('C04', 'С заголовками → _json_mod.loads(_headers_raw) присутствует', () => {
+test('C04', 'С заголовками → сначала разбирается оболочка JSON', () => {
   const p = makeCleanProject([makeStartNode(), makeHttpRequestNode('http1', {
     httpRequestHeaders: '{"Content-Type": "application/json"}',
   })]);
   const code = gen(p, 'C04');
-  ok(code.includes('_json_mod.loads(_headers_raw)'),
-    '_json_mod.loads(_headers_raw) не найдено при заданных заголовках');
+  ok(code.includes('fields = json.loads(raw)'), 'Разбор оболочки заголовков не найден');
 });
 
-test('C05', 'С заголовками → подстановка переменных replace_variables_in_text(_headers_raw)', () => {
+test('C05', 'С заголовками → переменные подставляются отдельно для каждого поля', () => {
   const p = makeCleanProject([makeStartNode(), makeHttpRequestNode('http1', {
     httpRequestHeaders: '{"X-User": "{user_id}"}',
   })]);
   const code = gen(p, 'C05');
-  ok(code.includes('replace_variables_in_text(_headers_raw, _all_vars, {})'),
-    'replace_variables_in_text(_headers_raw, _all_vars, {}) не найдено — подстановка переменных отсутствует');
+  ok(code.includes('result[name] = field_text(value)'), 'Отдельная подстановка значения не найдена');
 });
 
 test('C06', 'С заголовками → обработка ошибок парсинга (logging.warning)', () => {
@@ -466,7 +485,7 @@ test('C08', 'Заголовок с переменной {api_key} → подст
     httpRequestHeaders: '{"X-API-Key": "{api_key}"}',
   })]);
   const code = gen(p, 'C08');
-  ok(code.includes('replace_variables_in_text(_headers_raw, _all_vars, {})'),
+  ok(code.includes('_http_request_fields(_headers_raw, _all_vars)'),
     'Подстановка переменной {api_key} в заголовках не найдена');
   ok(code.includes('{api_key}'), 'Плейсхолдер {api_key} отсутствует в сгенерированном коде');
 });
@@ -1831,7 +1850,7 @@ test('R04', 'Headers с {ENV_KEY} + merge env', () => {
   })]);
   const code = gen(p, 'R04');
   ok(code.includes('_os_http_env.environ'), 'merge env отсутствует');
-  ok(code.includes('replace_variables_in_text(_headers_raw, _all_vars, {})'),
+  ok(code.includes('_http_request_fields(_headers_raw, _all_vars)'),
     'replace headers на объединённом словаре отсутствует');
   ok(code.includes('{ENV_KEY}'), 'плейсхолдер {ENV_KEY} отсутствует');
 });
@@ -1867,6 +1886,148 @@ test('R06', 'Auth Basic user/pass через replace_variables_in_text', () => {
   ok(code.includes('replace_variables_in_text("""{API_PASS}""", _all_vars, {})'),
     'replace Basic password не найден');
   syntax(code, 'R06');
+});
+
+/** Проверяет значения после интерполяции на границе клиента Python без обращения к сети. */
+test('R07', 'Одиночный, пакетный и постраничный запросы сохраняют значения параметров и фрагмент URL', () => {
+  const query = [
+    { key: '{name}', value: '{phrase}' }, { key: 'flag', value: '{flag}' },
+    { key: 'zero', value: 0 }, { key: 'options', value: '{payload}' },
+    { key: 'nested', value: '{"title":"{title}"}' }, { key: 'duplicate', value: 'first' },
+    { key: 'duplicate', value: 'last' },
+  ];
+  const headers = { 'X-{name}': '{title}', 'X-Flag': false, 'X-Count': 0, 'X-Options': '{payload}' };
+  const request = {
+    httpRequestUrl: 'https://example.test/items?base=original#local?state=1',
+    httpRequestAuthType: 'query', httpRequestAuthQueryName: 'access', httpRequestAuthQueryValue: 'test%2Fvalue',
+    httpRequestQueryParams: JSON.stringify(query), httpRequestHeaders: JSON.stringify(headers),
+  };
+  const batch = {
+    ...request, httpRequestBatchEnabled: true, httpRequestBatchSource: 'rows',
+    httpRequestBatchItemVar: 'item', httpRequestBatchResultVariable: 'result',
+    httpRequestQueryParams: JSON.stringify([...query, { key: 'batch-flag', value: '{item.flag}' }, { key: 'batch-extra', value: '{item.extra}' }]),
+    httpRequestHeaders: JSON.stringify({ ...headers, 'X-Row': '{item.title}' }),
+  };
+  const legacy = { ...request,
+    httpRequestQueryParams: JSON.stringify({ literal: [false, 0], unresolved: '{missing}', fromList: '{rows[0].title}' }),
+    httpRequestHeaders: JSON.stringify([{ key: 'X-Flag', value: '{flag}' }, { key: 'X-Empty', value: null }]),
+  };
+  const references = { ...request, httpRequestQueryParams: '{saved_query}', httpRequestHeaders: '{"X-Flag":{flag}}' };
+  const pages = {
+    ...request, httpRequestUrl: 'https://example.test/items?tag=a&flag&lim%69t=1&q=a%20b&tag=b&%6Fffset=0#panel?tab=1',
+    httpRequestQueryParams: JSON.stringify([{ key: 'filter', value: 'A&B' }, { key: 'offset', value: '0' }]),
+    httpRequestEnablePagination: true, httpRequestPaginationMode: 'fetch_all',
+    httpRequestPaginationLimit: 1, httpRequestPaginationMaxPages: 3,
+  };
+  const fragmentOnly = { httpRequestUrl: 'https://example.test/items#panel?x',
+    httpRequestAuthType: 'query', httpRequestAuthQueryName: 'access', httpRequestAuthQueryValue: 'test%2Fvalue' };
+  const project = makeCleanProject([makeStartNode(), makeHttpRequestNode('wire_single', request), makeHttpRequestNode('wire_batch', batch),
+    makeHttpRequestNode('wire_legacy', legacy), makeHttpRequestNode('wire_references', references),
+    makeHttpRequestNode('wire_pages', pages), makeHttpRequestNode('wire_fragment', fragmentOnly)]);
+  execFileSync('python', ['lib/tests/http-request-fields-runtime.py'], { input: gen(project, 'R07'), stdio: ['pipe', 'pipe', 'pipe'] });
+});
+
+/** Проверяет исполнение подготовленного редактором пути, в том числе в контексте элемента пачки. */
+test('R08', 'В транспорт попадают фактический путь с двоеточием и значения переменных пути', () => {
+  const literal = { httpRequestUrl: 'https://example.test/bot42:TEST_ONLY/sendMessage',
+    httpRequestPathTemplate: '/bot{token}/sendMessage', httpRequestPathValues: [{ name: 'token', value: '42:TEST_ONLY' }] };
+  const dynamic = { httpRequestUrl: 'https://example.test/items/{sku}?same={sku}',
+    httpRequestPathTemplate: '/items/{code}', httpRequestPathValues: [{ name: 'code', value: '{sku}' }] };
+  const batch = { ...dynamic, httpRequestUrl: 'https://example.test/items/{item.code}?same={item.code}',
+    httpRequestPathValues: [{ name: 'code', value: '{item.code}' }], httpRequestBatchEnabled: true,
+    httpRequestBatchSource: 'orders', httpRequestBatchItemVar: 'item', httpRequestBatchResultVariable: 'result' };
+  const missing = { ...dynamic, httpRequestUrl: 'https://example.test/items/{missing_http_path_test}',
+    httpRequestPathValues: [{ name: 'code', value: '{missing_http_path_test}' }] };
+  const stale = { ...dynamic, httpRequestUrl: 'https://example.test/moved/{oldpath}',
+    httpRequestPathValues: [{ name: 'code', value: '{oldpath}' }] };
+  const legacy = { httpRequestUrl: 'https://example.test/legacy/{oldpath}?same={oldpath}' };
+  const adjacent = { httpRequestUrl: 'https://example.test/{oldpath}/v-{oldpath}%20{oldpath}',
+    httpRequestPathTemplate: '/{oldpath}/{field}', httpRequestPathValues: [{ name: 'field', value: 'v-{oldpath} {oldpath}' }] };
+  const project = makeCleanProject([makeStartNode(), makeHttpRequestNode('wire_literal', literal),
+    makeHttpRequestNode('wire_dynamic', dynamic), makeHttpRequestNode('wire_batch_path', batch),
+    makeHttpRequestNode('wire_missing', missing), makeHttpRequestNode('wire_stale', stale),
+    makeHttpRequestNode('wire_legacy_path', legacy), makeHttpRequestNode('wire_adjacent', adjacent)]);
+  execFileSync('python', ['lib/tests/http-request-fields-runtime.py', 'paths'], { input: gen(project, 'R08'), stdio: ['pipe', 'pipe', 'pipe'] });
+});
+
+/** Проверяет, что параметры пути не переключают получателя на родительский или текущий ресурс. */
+test('R09', 'Сегменты «.» и «..» из явной привязки не отправляются, остальные элементы пачки работают', () => {
+  const url = 'https://example.test/items/';
+  const values = ['.', '..', '{candidate}'];
+  const nodes = values.map((value, i) => makeHttpRequestNode('wire_dots_' + i, {
+    httpRequestUrl: url + value + '/status', httpRequestPathTemplate: '/items/{code}/status',
+    httpRequestPathValues: [{ name: 'code', value }],
+  }));
+  nodes.push(makeHttpRequestNode('wire_dots_batch', { httpRequestUrl: url + '{item.code}/status',
+    httpRequestPathTemplate: '/items/{code}/status', httpRequestPathValues: [{ name: 'code', value: '{item.code}' }],
+    httpRequestBatchEnabled: true, httpRequestBatchSource: 'orders', httpRequestBatchItemVar: 'item', httpRequestBatchResultVariable: 'result' }));
+  nodes.push(makeHttpRequestNode('wire_dots_legacy', { httpRequestUrl: url + '../file.txt',
+    httpRequestPathTemplate: '/items/../{name}', httpRequestPathValues: [{ name: 'name', value: 'file.txt' }] }));
+  nodes.push(makeHttpRequestNode('wire_dots_encoded', { httpRequestUrl: url + '%2E{suffix}/status',
+    httpRequestPathTemplate: '/items/%2E{code}/status', httpRequestPathValues: [{ name: 'code', value: '{suffix}' }] }));
+  execFileSync('python', ['lib/tests/http-request-fields-runtime.py', 'dots'], {
+    input: gen(makeCleanProject([makeStartNode(), ...nodes]), 'R09'), stdio: ['pipe', 'pipe', 'pipe'],
+  });
+});
+
+/** Проверяет исходное значение token на границе запроса, включая смешанные и пустые пачки. */
+test('R10', 'Явное сохранение token из пути изолировано по пользователю и не пишет его в БД или журналы', () => {
+  const origin = 'https://example.test';
+  const base = { httpRequestPathTemplate: '/bot{token}/get', httpRequestPathTokenVariable: 'captured' };
+  const definitions = {
+    literal: { ...base, httpRequestUrl: origin + '/botdemo%2Flabel:local/get', httpRequestPathValues: [{ name: 'token', value: 'demo/label:local' }] },
+    mixed: { ...base, httpRequestUrl: origin + '/botv%20{credential}/get', httpRequestPathValues: [{ name: 'token', value: 'v {credential}' }] },
+    legacy: { httpRequestUrl: origin + '/bot{token}/get?same={token}', httpRequestPathTokenVariable: 'token' },
+    query: { httpRequestUrl: origin + '/public?token={token}', httpRequestPathTokenVariable: 'captured' },
+    stale: { ...base, httpRequestUrl: origin + '/other/{token}' },
+    invalid: { ...base, httpRequestUrl: origin + '/bot{token}/get', httpRequestPathTokenVariable: 'bot_token' },
+    blocked: { ...base, httpRequestUrl: origin + '/items/..', httpRequestPathTemplate: '/items/{token}', httpRequestPathValues: [{ name: 'token', value: '..' }] },
+    batch: { ...base, httpRequestPathTemplate: '/bot{token}/{id}', httpRequestUrl: origin + '/bot{item.credential}/{item.id}',
+      httpRequestPathValues: [{ name: 'token', value: '{item.credential}' }, { name: 'id', value: '{item.id}' }],
+      httpRequestBatchEnabled: true, httpRequestBatchSource: 'orders', httpRequestBatchItemVar: 'item', httpRequestBatchResultVariable: 'result' },
+  };
+  const project = makeCleanProject([makeStartNode(), ...Object.entries(definitions).map(([id, data]) => makeHttpRequestNode('wire_token_' + id, data))]);
+  execFileSync('python', ['lib/tests/http-request-fields-runtime.py', 'token'], { input: gen(project, 'R10'), stdio: ['pipe', 'pipe', 'pipe'] });
+});
+
+/** Включённый вывод token не должен попасть в журналы при обычном вводе или нажатии reply-кнопки. */
+test('R11', 'Автоматические сообщения диагностики сохраняют события без полного словаря пользователя', () => {
+  for (const [source, event] of [
+    [generateHandleUserInput(inputState), 'Пустая конфигурация ожидания ввода'],
+    [generateMultiSelectReply(replyState), 'Проверяем режим множественного выбора'],
+  ]) {
+    const logs = source.split('\n').filter(line => /logging\.(info|debug|warning|error)\(/.test(line));
+    ok(logs.some(line => line.includes(event) && line.includes('{user_id}')), 'Диагностическое событие потеряно');
+    ok(!logs.some(line => /\{user_data(?:\.get\(user_id(?:,\s*\{\})?\)|\[user_id\])?[!}:]/.test(line)),
+      'В журнал передаются все переменные пользователя');
+  }
+});
+
+/** Исполняет граф без сохранённых connections: выход ошибки — единственная ссылка на сообщение. */
+test('R12', 'HTTP ведёт в выбранный выход по результату запроса и сохраняет старые сценарии', () => {
+  const targets = { autoTransitionTo: 'wire_success', httpRequestErrorTarget: 'wire_failure' };
+  const split = { ...targets, httpRequestRoutingMode: 'success_error' };
+  const variants = {
+    split,
+    no_status: { ...split, httpRequestStatusVariable: '' },
+    no_success: { ...split, autoTransitionTo: '' },
+    no_failure: { ...split, httpRequestErrorTarget: '' },
+    deleted_success: { ...split, autoTransitionTo: 'deleted_node' },
+    deleted_failure: { ...split, httpRequestErrorTarget: 'deleted_node' },
+    legacy: { autoTransitionTo: targets.autoTransitionTo },
+    after: { ...targets, httpRequestRoutingMode: 'after_request' },
+    batch: { ...split, httpRequestBatchEnabled: true, httpRequestBatchSource: 'items', httpRequestBatchResultVariable: 'results' },
+  };
+  const requests = Object.entries(variants).map(([name, data]) => makeHttpRequestNode('wire_' + name, {
+    httpRequestUrl: 'https://routing.test/' + name, httpRequestStatusVariable: 'wire_status',
+    httpRequestResponseFormat: 'json', httpRequestFollowRedirects: false, ...data,
+  }));
+  const project = makeCleanProject([makeCommandTriggerNode('wire_probe', '/probe', 'wire_split'), ...requests,
+    makeMessageNode('wire_failure', 'Выход ошибки'), makeMessageNode('wire_success', 'Выход успеха')]);
+  const code = gen(project, 'R12');
+  execFileSync('python', ['-X', 'utf8', 'lib/tests/http-request-fields-runtime.py', 'outlets', 'command_trigger_wire_probe_handler'], {
+    input: code, stdio: ['pipe', 'pipe', 'pipe'], timeout: 15_000,
+  });
 });
 
 // ─── Итог ────────────────────────────────────────────────────────────────────

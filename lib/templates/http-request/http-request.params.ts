@@ -3,8 +3,10 @@
  * @module templates/http-request/http-request.params
  */
 
-/** HTTP метод запроса */
-export type HttpRequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+import type { HTTP_REQUEST_METHODS } from '@shared/api-collections/types';
+
+/** HTTP-метод исходящего запроса, выбранного вручную или из коллекции. */
+export type HttpRequestMethod = (typeof HTTP_REQUEST_METHODS)[number];
 
 /** Тип аутентификации */
 export type HttpRequestAuthType = 'none' | 'basic' | 'bearer' | 'header' | 'query';
@@ -15,7 +17,19 @@ export type HttpRequestBodyFormat = 'json' | 'form-urlencoded' | 'raw';
 /** Формат ответа: autodetect — автоопределение, json — JSON, text — текст, file — бинарный файл в base64, xml — XML→dict */
 export type HttpRequestResponseFormat = 'autodetect' | 'json' | 'text' | 'file' | 'xml';
 
-/** Параметры шаблона http_request */
+/** Происхождение фрагментов пути, которые редактор связал с полями HTTP-ноды. */
+export interface HttpBoundPath {
+  /** Исходная часть перед путём. */
+  prefix: string;
+  /** Неизменённые query и фрагмент после пути. */
+  suffix: string;
+  /** Части пути с источником каждого значения: текст URL, введённый литерал или переменная. */
+  parts: Array<['text' | 'literal' | 'variable', string, 'token'?]>;
+  /** Переменная текущего пользователя для исходного значения token. */
+  tokenVariable?: string;
+}
+
+/** Параметры шаблона HTTP-запроса. */
 export interface HttpRequestTemplateParams {
   /** Уникальный идентификатор узла */
   nodeId: string;
@@ -23,6 +37,8 @@ export interface HttpRequestTemplateParams {
   safeName: string;
   /** URL запроса, поддерживает переменные {var} */
   url?: string;
+  /** Разметка явно привязанных полей в текущем исполняемом адресе. */
+  boundPath?: HttpBoundPath;
   /** HTTP метод */
   method?: HttpRequestMethod;
   /** JSON строка с заголовками */
@@ -39,6 +55,12 @@ export interface HttpRequestTemplateParams {
   autoTransitionTo?: string;
   /** Существует ли целевой узел автоперехода */
   autoTransitionTargetExists?: boolean;
+  /** Для одиночного запроса разделяет основной успешный ответ и ошибку. */
+  routingMode?: 'after_request' | 'success_error';
+  /** Идентификатор узла при ошибке основного запроса. */
+  errorTarget?: string;
+  /** Присутствует ли ошибочная цель в генерируемом проекте. */
+  errorTargetExists?: boolean;
   /** Тип аутентификации: none, basic, bearer, header, query */
   authType?: HttpRequestAuthType;
   /** Bearer токен */

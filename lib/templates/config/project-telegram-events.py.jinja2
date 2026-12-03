@@ -133,6 +133,7 @@ class _ProjectTelegramEventBridge:
     async def _poll_events(self):
         """Читает bounded-журнал настоящих обновлений, не извлекая события из истории чата."""
         initial = True
+        cursor_recovered = False
         try:
             while self._connected and self._event_handlers:
                 builders = [builder for _, builder in self._event_handlers]
@@ -141,8 +142,19 @@ class _ProjectTelegramEventBridge:
                 targets = [] if all_chats else resolved_targets
                 if len(resolved_targets) > 30:
                     raise ValueError("Общая подписка допускает не более 30 чатов")
-                result = await self._execute("events_poll", targets=targets, resolve_targets=resolved_targets,
-                                             after=self._event_cursor, wait_seconds=0 if initial else 20)
+                try:
+                    result = await self._execute("events_poll", targets=targets, resolve_targets=resolved_targets,
+                                                 after=self._event_cursor, wait_seconds=0 if initial else 20)
+                except Exception as error:
+                    if getattr(error, "code", None) != "EVENT_CURSOR_EXPIRED" or cursor_recovered:
+                        raise
+                    # Один раз начинаем с актуального курсора без воспроизведения потерянного хвоста.
+                    cursor_recovered = True
+                    self._event_cursor = 0
+                    self._event_ready.clear()
+                    initial = True
+                    logging.warning("Курсор событий Telegram истёк; подписка обновляется, пропущенные события недоступны")
+                    continue
                 self._event_cursor = result["cursor"]
                 self._event_ready.set()
                 initial = False

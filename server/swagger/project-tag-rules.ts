@@ -5,6 +5,7 @@
 
 /** Описания подтегов проектов (кроме общего `projects`) */
 export const PROJECT_TAG_DESCRIPTIONS: Record<string, string> = {
+  "api-collections": "Коллекции OpenAPI проекта. Импорт, каталог операций и перенос документов в составе проекта.",
   "project-dialogs":
     "Диалоги с пользователями бота: история сообщений, отправка текста/ноды, аватар. " +
     "UI: панель «Диалоги». Auth: requireProjectAccess. " +
@@ -58,6 +59,7 @@ const BOT_LIFECYCLE_ACTIONS =
  * @returns Имя тега или `null`, если путь не из спецгрупп
  */
 export function inferProjectTag(openApiPath: string): string | null {
+  if (/^\/api\/projects\/[^/]+\/api-collections(\/|$)/.test(openApiPath)) return "api-collections";
   // Диалоги: …/users/{userId}/avatar|messages|send-message|send-node-message
   if (
     /^\/api\/projects\/[^/]+\/users\/[^/]+\/(avatar|messages|send-message|send-node-message)$/.test(

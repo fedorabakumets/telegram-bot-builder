@@ -18,6 +18,7 @@ import type { PortStartEvent } from './port-start-event';
 import { memo, useCallback } from 'react';
 import { Node } from '@/types/bot';
 import { CanvasNode } from './canvas-node';
+import type { HttpStatusBranchAction } from './http-status-branch-action';
 import { PortType } from './port-colors';
 
 /**
@@ -64,6 +65,8 @@ interface CanvasNodeItemProps {
   onNodeSelect: (nodeId: string) => void;
   /** Явно открывает свойства узла на текущем устройстве. */
   onNodeEditProperties?: (nodeId: string) => void;
+  /** Команда одиночной HTTP-ноды возле выходного порта. */
+  onHttpStatusBranch?: HttpStatusBranchAction;
   /** Shift+клик по узлу — переключение в мульти-выделении (id-aware, стабильный) */
   onShiftClick?: (nodeId: string) => void;
   /** Удаление узла (id-aware, стабильный) */
@@ -119,6 +122,7 @@ function CanvasNodeItemComponent({
   projectId,
   onNodeSelect,
   onNodeEditProperties,
+  onHttpStatusBranch,
   onShiftClick,
   onNodeDelete,
   onNodeDuplicate,
@@ -149,6 +153,7 @@ function CanvasNodeItemComponent({
       isSelected={isSelected}
       isMultiSelected={isMultiSelected}
       onClick={() => onNodeSelect(node.id)}
+      onHttpStatusBranch={onHttpStatusBranch}
       onEditProperties={onNodeEditProperties ? () => onNodeEditProperties(node.id) : undefined}
       onShiftClick={onShiftClick ? () => onShiftClick(node.id) : undefined}
       onDelete={() => onNodeDelete(node.id)}

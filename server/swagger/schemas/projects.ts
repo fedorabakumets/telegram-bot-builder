@@ -5,6 +5,7 @@
 
 import { insertBotProjectSchema } from "@shared/schema";
 import "./common";
+import { collectionDocument } from './api-collections';
 import { z } from "zod";
 
 /** Тело POST /api/projects (ownerId задаётся из сессии) */
@@ -18,6 +19,10 @@ export const CreateProjectRequestSchema = insertBotProjectSchema
     lastExportedStructureSheetUrl: true,
     lastExportedStructureAt: true,
     sessionId: true,
+  })
+  .extend({
+    /** Коллекции из переносимого файла проекта. */
+    apiCollections: z.array(collectionDocument).optional(),
   })
   .openapi("CreateProjectRequest", {
     example: {

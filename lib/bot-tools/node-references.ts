@@ -33,7 +33,7 @@ export interface NodeReference {
 /** Простые поля data, которые содержат ID ноды */
 const REFERENCE_FIELDS = [
   'inputTargetNodeId', 'targetNodeId', 'next_node_id', 'nextNodeId',
-  'autoNavigateTarget', 'fallbackTarget', 'autoTransitionTo', 'sourceNodeId',
+  'autoNavigateTarget', 'fallbackTarget', 'autoTransitionTo', 'httpRequestErrorTarget', 'sourceNodeId',
   'keyboardNodeId', 'editKeyboardNodeId', 'sourceMessageNodeId',
   'refundEmptyTarget', 'refundNotFoundTarget', 'refundAlreadyRefundedTarget',
   'continueButtonTarget', 'broadcastTargetNode', 'afterPaymentTo',

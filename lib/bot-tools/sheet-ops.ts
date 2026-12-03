@@ -16,6 +16,7 @@ import { nanoid } from 'nanoid';
 import type { BotDataWithSheets } from '@shared/schema';
 import { validateBotProject } from './validate-project.ts';
 import { updateNodeReferencesInData } from './sheet-node-references.ts';
+import { clearRemovedSheetHttpTargets } from '../../shared/sheets/node-references.ts';
 import type { MutateProjectResult } from './project-mutate.ts';
 
 /**
@@ -249,7 +250,7 @@ export function removeSheetFromProject(
   const project = parseProject(projectJson);
   if (!project) return { error: 'Невалидный project_json' };
 
-  const sheets = (project.sheets ?? []) as SheetLike[];
+  const sheets = project.sheets ?? [];
   const idx = sheets.findIndex((s) => s.id === sheetId);
   if (idx < 0) return { error: 'Лист не найден' };
   if (sheets.length <= 1) return { error: 'Нельзя удалить последний лист' };
@@ -262,7 +263,7 @@ export function removeSheetFromProject(
     activeSheetId = neighbor.id;
   }
 
-  const updated = { ...project, sheets: remaining, activeSheetId } as BotDataWithSheets;
+  const updated = { ...project, sheets: clearRemovedSheetHttpTargets(remaining, sheets[idx]), activeSheetId };
   return { project: updated, validation: validateBotProject(updated) };
 }
 

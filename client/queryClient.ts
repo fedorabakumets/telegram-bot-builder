@@ -2,6 +2,7 @@
 import { QueryClient, type QueryFunction } from "@tanstack/react-query";
 import { throwIfResNotOk } from './lib/http-response-error';
 import { queryRetryDelay, shouldRetryQuery } from './lib/query-retry-policy';
+import { watchCollectionSession } from './utils/collection-session-cache';
 
 /**
  * Выполняет явный запрос API без автоматического повтора мутации.
@@ -79,3 +80,6 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+/** Одной подписки достаточно и для входа в этой вкладке, и для обновления пользователя по storage. */
+watchCollectionSession(queryClient);

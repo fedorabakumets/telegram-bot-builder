@@ -34,7 +34,7 @@ import { ManagedBotUpdatedTriggerConfiguration } from '../trigger/ManagedBotUpda
 import { SuccessfulPaymentTriggerConfiguration } from '../trigger/SuccessfulPaymentTriggerConfiguration';
 import { ScheduleTriggerConfiguration } from '../trigger/ScheduleTriggerConfiguration';
 import { ApiTriggerConfiguration } from '../trigger/ApiTriggerConfiguration';
-import { ConditionNodeConfiguration } from '../condition/ConditionNodeConfiguration';
+import { ProjectConditionConfiguration } from '../condition/ProjectConditionConfiguration';
 import { ParallelSplitConfiguration } from '../parallel-split/ParallelSplitConfiguration';
 import { PropertiesFooterWrapper } from './properties-footer-wrapper';
 import { PropertiesHeader } from '../layout/properties-header';
@@ -113,6 +113,8 @@ interface PropertiesPanelProps {
   selectedNode: Node | null;
   /** Р’СЃРµ СѓР·Р»С‹ С‚РµРєСѓС‰РµРіРѕ Р»РёСЃС‚Р° */
   allNodes?: Node[] | undefined;
+  /** Действие графа для ветвления по HTTP-коду или открытия связанного условия. */
+  onHttpStatusBranch?: (source: Node, statuses: readonly string[]) => void;
   /** Р¤СѓРЅРєС†РёСЏ РѕР±РЅРѕРІР»РµРЅРёСЏ РґР°РЅРЅС‹С… СѓР·Р»Р° */
   onNodeUpdate: (nodeId: string, updates: NodeDataPatch) => void;
   /** Полная замена node.data (JSON-режим панели свойств) */
@@ -171,6 +173,7 @@ export function PropertiesPanel({
   projectId,
   selectedNode,
   allNodes = [],
+  onHttpStatusBranch,
   onNodeUpdate,
   onNodeDataReplace,
   onNodeIdChange,
@@ -299,6 +302,11 @@ export function PropertiesPanel({
   const getAllNodesFromAllSheets = useMemo(() =>
     collectAllNodesFromSheets(allSheets, allNodes, currentSheetId),
   [allSheets, allNodes, currentSheetId]);
+
+  /** Ищет связанную HTTP-развилку сначала в актуальном графе листа, затем на соседних листах. */
+  const httpStatusNodes = useMemo(() => [...allNodes, ...getAllNodesFromAllSheets
+    .filter(entry => entry.sheetId !== (currentSheetId || 'current')).map(entry => entry.node)],
+  [allNodes, getAllNodesFromAllSheets, currentSheetId]);
 
   /**
    * РњРµРјРѕРёР·РёСЂРѕРІР°РЅРЅС‹Р№ СЃРїРёСЃРѕРє РґРѕСЃС‚СѓРїРЅС‹С… РІРѕРїСЂРѕСЃРѕРІ
@@ -566,24 +574,19 @@ export function PropertiesPanel({
             </div>
           )}
 
-          {/* HTTP Request Section */}
+          {/** Название HTTP-ноды уже показано в шапке панели свойств. */}
           {(selectedNode.type as any) === 'http_request' && (
             <div className="w-full bg-gradient-to-br from-cyan-50/40 to-blue-50/20 dark:from-cyan-950/30 dark:to-blue-900/20 rounded-xl p-3 sm:p-4 md:p-5 border border-cyan-200/40 dark:border-cyan-800/40 backdrop-blur-sm">
-              <SectionHeader
-                title="HTTP запрос"
-                description="Настройки запроса к внешнему API"
-                isOpen={true}
-                onToggle={() => {}}
-                icon="globe"
-                iconGradient="from-cyan-100 to-blue-100 dark:from-cyan-900/50 dark:to-blue-900/50"
-                iconColor="text-cyan-600 dark:text-cyan-400"
+              <HttpRequestConfiguration
+                key={selectedNode.id}
+                projectId={projectId}
+                allNodes={httpStatusNodes}
+                transitionTargets={getAllNodesFromAllSheets}
+                onHttpStatusBranch={onHttpStatusBranch}
+                textVariables={textVariables as Variable[]}
+                selectedNode={selectedNode}
+                onNodeUpdate={onNodeUpdate}
               />
-              <div className="mt-3 sm:mt-4">
-                <HttpRequestConfiguration
-                  selectedNode={selectedNode}
-                  onNodeUpdate={onNodeUpdate}
-                />
-              </div>
             </div>
           )}
 
@@ -961,7 +964,9 @@ export function PropertiesPanel({
 
           {/* Condition Section вЂ” С‚РѕР»СЊРєРѕ РґР»СЏ СѓР·Р»Р° СѓСЃР»РѕРІРёСЏ */}
           {isConditionNode(selectedNode.type) && (
-            <ConditionNodeConfiguration
+            <ProjectConditionConfiguration
+              projectId={projectId}
+              projectNodes={httpStatusNodes}
               selectedNode={selectedNode}
               allNodes={allNodes}
               getAllNodesFromAllSheets={getAllNodesFromAllSheets}

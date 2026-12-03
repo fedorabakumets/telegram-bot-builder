@@ -57,11 +57,11 @@ describe('generateHttpRequest()', () => {
     expect(code).not.toContain('for _k, _v in _all_vars.items()');
   });
 
-  it('парсит JSON заголовки через replace_variables_in_text', () => {
+  /** Сборка заголовков должна получать готовый словарь переменных только после формирования оболочки. */
+  it('передаёт заголовки в общий обработчик полей', () => {
     const code = generateHttpRequest(validParamsWithHeaders);
     expect(code).toContain('_headers_raw');
-    expect(code).toContain('replace_variables_in_text(_headers_raw, _all_vars, {})');
-    expect(code).toContain('_json_mod.loads(_headers_raw)');
+    expect(code).toContain('_http_request_fields(_headers_raw, _all_vars)');
   });
 
   it('подмешивает os.environ в _all_vars перед подстановкой', () => {
@@ -166,7 +166,7 @@ describe('query параметры', () => {
   it('добавляет query параметры к URL', () => {
     const code = generateHttpRequest(validParamsWithQueryParams);
     expect(code).toContain('_urlencode');
-    expect(code).toContain('_qp_list');
+    expect(code).toContain('_qp_dict = _http_request_fields(');
   });
 });
 

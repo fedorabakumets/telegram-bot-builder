@@ -42,6 +42,8 @@ interface NodeHeaderProps {
  * @returns {JSX.Element} Компонент заголовка узла
  */
 export function NodeHeader({ node, onMove }: NodeHeaderProps) {
+  /** Единая сетка карточки коллекции включает собственный заголовок и строки запроса. */
+  if (node.type === 'http_request' && node.data.httpCollectionOperation) return null;
   // Рендер заголовка в зависимости от типа узла
   const renderTitle = () => {
     switch (node.type) {

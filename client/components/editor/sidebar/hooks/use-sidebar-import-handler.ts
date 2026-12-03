@@ -165,6 +165,7 @@ export function useSidebarImportHandler({
             apiRequest('POST', '/api/projects', {
               name: projectName,
               description: projectDescription,
+              ...(jsonData.name && jsonData.data && 'apiCollections' in jsonData ? { apiCollections: jsonData.apiCollections } : {}),
               data: projectData
             }).then(() => {
               closeImportDialog();
@@ -231,6 +232,7 @@ export function useSidebarImportHandler({
       apiRequest('POST', '/api/projects', {
         name: projectName,
         description: projectDescription,
+        ...(parsedData.name && parsedData.data && 'apiCollections' in parsedData ? { apiCollections: parsedData.apiCollections } : {}),
         data: projectData
       }).then((newProject: BotProject) => {
         closeImportDialog();
