@@ -1,4 +1,4 @@
-/** @fileoverview Явное разрешение HTTP-сессий для прямых соединений из доверенной IPv4-подсети. */
+/** @fileoverview Правила выдачи HTTP-сессий при прямых подключениях по приватному IPv4. */
 
 import { BlockList, isIPv4, type Socket } from 'node:net';
 
@@ -22,7 +22,7 @@ function isPrivateNetwork(address: string, prefix = 32): boolean {
 }
 
 /**
- * Разрешает HTTP-сессию на указанном интерфейсе только клиентам из заданной подсети.
+ * Разрешает прямой HTTP в dev и ограничивает сетевых клиентов заданной подсетью, если она указана.
  * @param hostHeader - Адрес панели из заголовка Host.
  * @param socket - Адреса и порт фактического TCP-соединения.
  * @returns Разрешена ли HTTP-сессия на прямом соединении.
@@ -32,15 +32,19 @@ export function allowsPrivateHttpSession(
   { localAddress, localPort, remoteAddress }: Pick<Socket, 'localAddress' | 'localPort' | 'remoteAddress'>,
 ): boolean {
   const cidr = process.env.COOKIE_HTTP_ALLOWED_CIDR?.trim();
-  const bindAddress = process.env.HOST?.trim();
-  if (!cidr || !bindAddress || !localPort || !remoteAddress) return false;
-  if (!isPrivateNetwork(bindAddress) || localAddress?.replace(/^::ffff:/i, '') !== bindAddress) return false;
-  if (hostHeader !== `${bindAddress}:${localPort}` && !(localPort === 80 && hostHeader === bindAddress)) return false;
+  const development = process.env.NODE_ENV === 'development';
+  if ((!cidr && !development) || !localAddress || !localPort || !remoteAddress) return false;
+
+  const panelAddress = localAddress.replace(/^::ffff:/i, '');
+  const clientAddress = remoteAddress.replace(/^::ffff:/i, '');
+  if (!isPrivateNetwork(panelAddress) || !isPrivateNetwork(clientAddress)) return false;
+  if (hostHeader !== `${panelAddress}:${localPort}` && !(localPort === 80 && hostHeader === panelAddress)) return false;
+  if (!cidr) return true;
+  if (!development && process.env.HOST?.trim() !== panelAddress) return false;
 
   const [, network, rawPrefix] = cidr.match(/^([^/]+)\/([1-9]\d?)$/) ?? [];
   const prefix = Number(rawPrefix);
-  const clientAddress = remoteAddress.replace(/^::ffff:/i, '');
-  if (!network || prefix > 32 || !isPrivateNetwork(network, prefix) || !isIPv4(clientAddress)) return false;
+  if (!network || prefix > 32 || !isPrivateNetwork(network, prefix)) return false;
 
   const allowedClients = new BlockList();
   allowedClients.addSubnet(network, prefix);

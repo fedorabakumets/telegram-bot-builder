@@ -33,6 +33,7 @@ describe('Флаги сессионной cookie', () => {
 
   it('включает Secure по умолчанию в production, даже без внешнего URL', () => {
     expect(shouldUseSecureSessionCookie(localRequest)).toBe(true);
+    expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);
   });
 
   it('ограничивает исключение для локального HTTP привязкой к loopback', () => {
@@ -58,7 +59,7 @@ describe('Флаги сессионной cookie', () => {
     })).toBe(false);
   });
 
-  it('включает Secure для сетевого соседа и запросов через HTTPS-прокси в режиме разработки', () => {
+  it('сохраняет Secure для внешних адресов и запросов через HTTPS-прокси в режиме разработки', () => {
     vi.stubEnv('NODE_ENV', 'development');
     expect(shouldUseSecureSessionCookie({
       ...localRequest, socket: { ...localRequest.socket, remoteAddress: '192.0.2.10' },
@@ -85,8 +86,6 @@ describe('Флаги сессионной cookie', () => {
     it.each(['development', 'production'])('разрешает сессию в режиме %s после явной настройки', mode => {
       vi.stubEnv('NODE_ENV', mode);
       expect(shouldUseSecureSessionCookie(privateRequest)).toBe(false);
-      vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', undefined);
-      expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);
     });
 
     it.each(['192.168.2.42', '203.0.113.42'])('сохраняет Secure для клиента вне подсети %s', remoteAddress => {
