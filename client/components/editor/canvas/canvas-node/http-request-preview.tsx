@@ -3,6 +3,7 @@
  * @module components/editor/canvas/canvas-node/http-request-preview
  */
 import { Node } from '@shared/schema';
+import { HttpOperationCard, httpResultTarget } from '../../api-collections/http-operation-label';
 
 /** Пропсы компонента превью HTTP запроса */
 interface HttpRequestPreviewProps {
@@ -47,9 +48,12 @@ function countQueryParams(raw: string | undefined): number {
  */
 export function HttpRequestPreview({ node }: HttpRequestPreviewProps) {
   const d = node.data;
+  /** Для коллекционной ноды карточку целиком определяет сохранённый шаблон операции. */
+  if (d.httpCollectionOperation) return <HttpOperationCard data={d} />;
   const method = (d.httpRequestMethod as string) || 'GET';
-  const url = (d.httpRequestUrl as string) || 'URL не задан';
-  const responseVar = d.httpRequestResponseVariable as string | undefined;
+  /** Полный адрес ручного запроса в исходном написании. */
+  const url = d.httpRequestUrl || 'URL не задан';
+  const result = httpResultTarget(d);
   const statusVar = d.httpRequestStatusVariable as string | undefined;
   const authType = (d.httpRequestAuthType as string) || 'none';
   const queryCount = countQueryParams(d.httpRequestQueryParams as string | undefined);
@@ -71,7 +75,7 @@ export function HttpRequestPreview({ node }: HttpRequestPreviewProps) {
           )}
         </div>
       )}
-      {/* Метод + URL */}
+      {/* Метод и адрес ручного запроса. */}
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className={`text-xs font-bold px-1.5 py-0.5 rounded font-mono ${METHOD_COLORS[method] || METHOD_COLORS.GET}`}>
           {method}
@@ -95,11 +99,11 @@ export function HttpRequestPreview({ node }: HttpRequestPreviewProps) {
         </div>
       )}
 
-      {/* Переменная ответа */}
-      {responseVar && (
+      {/* Цель сохранения ответа или пакетных результатов. */}
+      {result && (
         <div className="text-xs text-muted-foreground">
-          <span className="text-slate-400 dark:text-slate-500">ответ → </span>
-          <span className="font-mono text-cyan-600 dark:text-cyan-400">{'{' + responseVar + '}'}</span>
+          <span className="text-slate-400 dark:text-slate-500">{result.label} </span>
+          <span className="font-mono text-cyan-600 dark:text-cyan-400">{'{' + result.name + '}'}</span>
         </div>
       )}
 

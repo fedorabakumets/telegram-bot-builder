@@ -10,6 +10,8 @@
 import fs from 'fs';
 import { execSync, execFileSync } from 'child_process';
 import { generatePythonCode } from '../bot-generator.ts';
+import { fileURLToPath } from 'node:url';
+import { generateCodeHandlers } from '../templates/code/code.renderer.ts';
 
 function makeCleanProject(nodes: any[]) {
   return {
@@ -245,6 +247,16 @@ async def verify():
         asyncio.wait_for = original_wait_for
 asyncio.run(verify())
 `, stdio: 'pipe' });
+});
+
+/** Проверяет исполнение настоящего callback: ошибка и таймаут не запускают форматирование старых цен. */
+test('D05', 'ошибка code останавливает автопереход и сохранение частичных результатов', () => {
+  const source = generateCodeHandlers([makeCodeNode('code1', {
+    code: "_ns['payment'] = 9999\nawait client.ensure_event_subscription()\npayment = 1234",
+    autoTransitionTo: 'result',
+  })] as any);
+  const probe = fileURLToPath(new URL('./fixtures/code-node-error-probe.py', import.meta.url));
+  execFileSync('python', [probe], { input: source, stdio: 'pipe' });
 });
 
 console.log('\n══════════════════════════════════════════════════════════════════');

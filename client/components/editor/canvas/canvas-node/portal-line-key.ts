@@ -3,7 +3,7 @@ import type { CrossSheetLink } from '../canvas/utils/collect-cross-sheet-links';
 
 /**
  * Различает оба конца связи; порядковый суффикс нужен только полностью одинаковым связям.
- * В модели CrossSheetLink нет идентификатора кнопки, поэтому несвязанные вставки не меняют ключи.
+ * Фиксированный исход HTTP различает две строки одной карточки.
  * @returns Генератор ключей для одного набора линий.
  */
 export function createPortalLineKey() {
@@ -16,7 +16,7 @@ export function createPortalLineKey() {
    * @returns Уникальный ключ линии.
    */
   return (direction: string, sheetId: string, link: CrossSheetLink): string => {
-    const identity = JSON.stringify([direction, sheetId, link.sourceNodeId, link.targetNodeId, link.connectionType]);
+    const identity = JSON.stringify([direction, sheetId, link.sourceNodeId, link.targetNodeId, link.connectionType, ...(link.httpPort ? [link.httpPort] : [])]);
     const occurrence = occurrences.get(identity) ?? 0;
     occurrences.set(identity, occurrence + 1);
     return `${identity}:${occurrence}`;

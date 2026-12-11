@@ -638,6 +638,8 @@ export function ComponentsSidebar({
 
         {currentTab === 'elements' && (
           <ComponentsTab
+            projectId={currentProjectId}
+            activeSheetId={activeSheetId}
             categories={visibleCategories}
             commandPresets={commandPresets}
             collapsedCategories={collapsedCategories}

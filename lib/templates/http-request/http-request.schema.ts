@@ -4,9 +4,11 @@
  */
 
 import { z } from 'zod';
+import { HTTP_REQUEST_METHODS } from '@shared/api-collections/types';
+import { isHttpTokenVariableName } from '@shared/http-path-token-variable';
 
 /** Схема HTTP метода запроса */
-export const httpRequestMethodSchema = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+export const httpRequestMethodSchema = z.enum(HTTP_REQUEST_METHODS);
 
 /** Схема типа аутентификации */
 export const httpRequestAuthTypeSchema = z.enum(['none', 'basic', 'bearer', 'header', 'query']);
@@ -25,6 +27,20 @@ export const httpRequestParamsSchema = z.object({
   safeName: z.string().min(1),
   /** URL запроса */
   url: z.string().optional().default(''),
+  /** Части URL для подстановки в явно привязанные сегменты пути. */
+  boundPath: z.object({
+    /** Адрес до пути. */
+    prefix: z.string(),
+    /** Строка запроса и фрагмент. */
+    suffix: z.string(),
+    /** Источник и текст части пути. */
+    parts: z.array(z.union([
+      z.tuple([z.enum(['text', 'literal', 'variable']), z.string()]),
+      z.tuple([z.enum(['text', 'literal', 'variable']), z.string(), z.literal('token')]),
+    ])),
+    /** Разрешённое имя переменной пользователя для записи перед запросом. */
+    tokenVariable: z.string().refine(isHttpTokenVariableName).optional(),
+  }).optional(),
   /** HTTP метод */
   method: httpRequestMethodSchema.optional().default('GET'),
   /** JSON строка с заголовками */
@@ -41,6 +57,12 @@ export const httpRequestParamsSchema = z.object({
   autoTransitionTo: z.string().optional().default(''),
   /** Существует ли целевой узел автоперехода */
   autoTransitionTargetExists: z.boolean().optional().default(false),
+  /** Способ выбора следующего узла после одиночного запроса. */
+  routingMode: z.enum(['after_request', 'success_error']).optional().default('after_request'),
+  /** Цель ошибочного исхода HTTP-запроса. */
+  errorTarget: z.string().optional().default(''),
+  /** Признак наличия обработчика цели ошибки в проекте. */
+  errorTargetExists: z.boolean().optional().default(false),
   /** Тип аутентификации */
   authType: httpRequestAuthTypeSchema.optional().default('none'),
   /** Bearer токен */

@@ -10,6 +10,7 @@
  */
 
 import { CrossSheetLink } from '../canvas/utils/collect-cross-sheet-links';
+import { HTTP_ROUTE_LABELS } from './http-routing-connections';
 
 /**
  * Свойства тултипа списка связей портала
@@ -53,7 +54,7 @@ export function SheetPortalTooltip({ links, direction }: SheetPortalTooltipProps
             <span className="mx-1 text-muted-foreground">→</span>
             <span className="font-mono text-foreground">{link.targetNodeId}</span>
             <span className="ml-1.5 text-muted-foreground">
-              ({CONNECTION_TYPE_LABELS[link.connectionType] ?? link.connectionType})
+              ({link.httpPort ? HTTP_ROUTE_LABELS[link.httpPort].label : CONNECTION_TYPE_LABELS[link.connectionType] ?? link.connectionType})
             </span>
           </li>
         ))}

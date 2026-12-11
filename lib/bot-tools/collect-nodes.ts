@@ -54,6 +54,9 @@ export function collectNodeTransitions(node: Node): Array<{ label: string; targe
   if (data.autoTransitionTo) {
     transitions.push({ label: 'autoTransitionTo', target: data.autoTransitionTo });
   }
+  if (node.type === 'http_request' && data.httpRequestRoutingMode === 'success_error' && data.httpRequestErrorTarget) {
+    transitions.push({ label: 'httpRequestErrorTarget', target: data.httpRequestErrorTarget });
+  }
   if (data.keyboardNodeId) {
     transitions.push({ label: 'keyboardNodeId', target: data.keyboardNodeId });
   }

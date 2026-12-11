@@ -9,6 +9,7 @@
 
 import { useCodeGenerator as useCodeGeneratorServer } from '@/components/editor/code/hooks';
 import { useCodeWorkspaceActivity } from './editor/hooks/use-code-workspace-activity';
+import { disconnectHttpErrorPort } from '@/components/editor/canvas/canvas-node/http-routing-connections';
 import type { CodeFormat } from '@/components/editor/code/hooks';
 import { AppSidebar } from '@/components/editor/app-sidebar';
 import { StartPet } from '@/components/editor/no-projects/StartPet';
@@ -32,6 +33,7 @@ import { useTabNavigation } from './editor/hooks/use-tab-navigation';
 import { useLayoutManager as useFlexibleLayoutManager } from './editor/hooks/use-layout-management';
 import { useNodeHandlers } from './editor/hooks/use-node-handlers';
 import { useEditorNodeDeletion } from './editor/hooks/use-editor-node-deletion';
+import { useEditorHttpStatusBranch } from './editor/hooks/use-editor-http-status-branch';
 import { useButtonHandlers } from './editor/hooks/use-button-handlers';
 import {
   useSheetHandlers,
@@ -43,6 +45,8 @@ import {
 } from '@/pages/editor/hooks';
 import { useProjectReset } from '@/pages/editor/hooks/use-project-reset';
 import { useNodeFocus } from '@/pages/editor/hooks/use-node-focus';
+import { placeCollectionNode } from '@/components/editor/api-collections/canvas-placement';
+import { collectionPlacementViewport } from '@/components/editor/api-collections/canvas-placement-viewport';
 import { useDialogPanel } from '@/pages/editor/hooks/use-dialog-panel';
 import { useProjectNavigation } from '@/pages/editor/hooks/use-project-navigation';
 import { SaveTemplateModal } from '@/components/editor/header/components/save-template-modal';
@@ -270,8 +274,13 @@ export default function Editor() {
     setCodePanelVisible,
   } = useCodeStates();
 
-  /** Текущий отредактированный JSON контент из Monaco Editor */
-  const [editedJsonContent, setEditedJsonContent] = useState<string>('');
+  /** Черновик редактора JSON принадлежит проекту, в котором его изменили. */
+  const [jsonDraft, setJsonDraft] = useState<{
+    /** Идентификатор проекта исходного сценария. */
+    projectId: number;
+    /** Содержимое редактора до применения изменений. */
+    text: string;
+  } | null>(null);
   /** Флаг программного сброса редактора — игнорируем onChange во время setValue */
   const isResettingEditorRef = useRef(false);
 
@@ -281,7 +290,7 @@ export default function Editor() {
    */
   const handleFormatChange = useCallback((format: CodeFormat) => {
     setSelectedFormat(format);
-    setEditedJsonContent('');
+    setJsonDraft(null);
   }, [setSelectedFormat]);
 
   // Хук обработчиков мобильных панелей
@@ -542,6 +551,11 @@ export default function Editor() {
 
   // Активный проект
   const activeProject = projectId ? currentProject : firstProject;
+  const editedJsonContent = jsonDraft && jsonDraft.projectId === activeProject?.id ? jsonDraft.text : '';
+  /** Привязывает правку к открытому проекту для применения и выгрузки его JSON. */
+  const setEditedJsonContent = useCallback((text: string) => {
+    setJsonDraft(text && activeProject?.id ? { projectId: activeProject.id, text } : null);
+  }, [activeProject?.id]);
   activeSaveProjectRef.current = activeProject?.id;
   const { mutateAsync: persistProject } = updateProjectMutation;
 
@@ -602,10 +616,12 @@ export default function Editor() {
     }
   }, [currentTab]);
 
+  /** До загрузки листов выбранного проекта генератор читает его сохранённый сценарий. */
+  const projectGraph = lastLoadedProjectId === activeProject?.id ? botDataWithSheets ?? activeProject?.data : activeProject?.data;
   /** Скрытые области не подключают генератор к изменениям большого графа проекта. */
   const codeWorkspace = useCodeWorkspaceActivity({
     currentTab, useFlexibleLayout, elements: flexibleLayoutConfig.elements, codePanelVisible, codeEditorVisible, hideSidePanels: isMobile,
-  }, (botDataWithSheets ?? activeProject?.data) as BotData | undefined);
+  }, projectGraph as BotData | undefined);
   const { codeContent: generatedCodeContent, isLoading: isCodeLoading, loadContent, setCodeContent } = useCodeGeneratorServer({
     botData: codeWorkspace.botData,
     projectName: activeProject?.name || 'project',
@@ -963,7 +979,7 @@ export default function Editor() {
     } catch (e) {
       console.error('Ошибка применения JSON:', e);
     }
-  }, [botDataWithSheets, handleBotDataUpdate, handleActionLog]);
+  }, [botDataWithSheets, handleBotDataUpdate, handleActionLog, setEditedJsonContent]);
 
   // Хук перемещения узла между листами
   const { moveNodeToSheet } = useMoveNodeToSheet(botDataWithSheets || undefined, handleBotDataUpdate);
@@ -1461,6 +1477,11 @@ export default function Editor() {
   const { deleteNode: handleNodeDelete, deleteNodes: handleNodesDelete } = useEditorNodeDeletion({
     saveToHistory, updateNodes, log: handleActionLog, selectedId: selectedNodeId, select: setSelectedNodeId,
   });
+  /** Создание HTTP-веток использует общий граф, историю и навигацию всех вариантов панели. */
+  const handleHttpStatusBranch = useEditorHttpStatusBranch({
+    nodes, project: botDataWithSheets, sizes: currentNodeSizes, scope: `${activeProject?.id}:${botDataWithSheets?.activeSheetId}`,
+    saveToHistory, updateNodes, log: handleActionLog, focus: handleNodeFocusWithUrl, navigate: navigateToPortalNode,
+  });
 
   /**
    * Удаляет соединение между узлами с сохранением в историю.
@@ -1493,6 +1514,8 @@ export default function Editor() {
           data.enableAutoTransition = false;
           delete data.autoTransitionTo;
         } else if (type === 'button-goto') {
+          /** При общей цели удаляется только выбранный выход ошибки HTTP. */
+          if (n.type === 'http_request' && n.data.httpRequestErrorTarget === toId) return disconnectHttpErrorPort(n, toId);
           if (clearInvoicePayHostId) {
             return n;
           }
@@ -1594,6 +1617,10 @@ export default function Editor() {
     // Handle component drag start if needed
   }, []);
 
+  /** Только последнюю добавленную через плюс операцию при необходимости показываем в кадре. */
+  const [addedCollectionNodeId, setAddedCollectionNodeId] = useState<string>();
+  const clearAddedCollectionNode = useCallback(() => setAddedCollectionNodeId(undefined), []);
+
   const handleComponentAdd = useCallback((component: ComponentDefinition) => {
     // Prevent adding nodes during template loading
     if (isLoadingTemplate) {
@@ -1607,7 +1634,9 @@ export default function Editor() {
       (clonedData as any).buttons = (clonedData as any).buttons.map((btn: any) => ({ ...btn, id: generateButtonId() }));
     }
 
-    const position = { x: 200 + Math.random() * 100, y: 200 + Math.random() * 100 };
+    const collectionView = component.type === 'http_request' && clonedData.httpCollectionOperation
+      ? collectionPlacementViewport() : undefined;
+    const position = collectionView ? { x: 0, y: 0 } : { x: 200 + Math.random() * 100, y: 200 + Math.random() * 100 };
 
     /** Счёт — сразу с соседней клавиатурой «Оплатить» */
     if ((component.type as string) === 'send_invoice') {
@@ -1640,9 +1669,14 @@ export default function Editor() {
     saveToHistory();
 
     // Добавляем узел на холст
-    addNode(newNode);
+    if (collectionView) {
+      addNode(newNode, existing => placeCollectionNode(existing, currentNodeSizes, collectionView));
+      setAddedCollectionNodeId(newNode.id);
+    } else {
+      addNode(newNode);
+    }
 
-  }, [addNode, isLoadingTemplate, handleActionLog, saveToHistory]);
+  }, [addNode, currentNodeSizes, isLoadingTemplate, handleActionLog, saveToHistory]);
 
   /**
    * Обработчик явного сохранения проекта
@@ -1682,6 +1716,7 @@ export default function Editor() {
       allSheets={botDataWithSheets?.sheets || []}
       currentSheetId={botDataWithSheets?.activeSheetId || undefined}
       onNodeUpdate={handleNodeUpdateWithSheets}
+      onHttpStatusBranch={handleHttpStatusBranch}
       onNodeDataReplace={handleNodeDataReplace}
       onNodeTypeChange={handleNodeTypeChange}
       onNodeIdChange={handleNodeIdChange}
@@ -1967,6 +2002,7 @@ export default function Editor() {
                 nodes={nodes}
                 selectedNodeId={selectedNodeId}
                 onNodeSelect={handleNodeSelect}
+                onHttpStatusBranch={handleHttpStatusBranch}
                 onNodeAdd={addNode}
                 onNodeDelete={handleNodeDelete}
                 onNodesDelete={handleNodesDelete}
@@ -2012,6 +2048,8 @@ export default function Editor() {
                 suppressAutoFit={canvasView === 'json' || suppressRemoteAutoFit}
                 fitTrigger={fitTrigger}
                 focusNodeId={focusNodeId}
+                addedCollectionNodeId={addedCollectionNodeId}
+                onCollectionNodeShown={clearAddedCollectionNode}
                 highlightNodeId={highlightNodeId}
                 onMoveNodeToSheet={moveNodeToSheet}
                 onAutoLayout={handleAutoLayout}
@@ -2435,6 +2473,7 @@ export default function Editor() {
                   nodes={nodes}
                   selectedNodeId={selectedNodeId}
                   onNodeSelect={handleNodeSelect}
+                  onHttpStatusBranch={handleHttpStatusBranch}
                   onNodeAdd={addNode}
                   onNodeDelete={handleNodeDelete}
                   onNodesDelete={handleNodesDelete}
@@ -2476,6 +2515,9 @@ export default function Editor() {
                   suppressAutoFit={canvasView === 'json' || suppressRemoteAutoFit}
                   fitTrigger={fitTrigger}
                   focusNodeId={focusNodeId}
+                  addedCollectionNodeId={addedCollectionNodeId}
+                  onCollectionNodeShown={clearAddedCollectionNode}
+                  onNodeSizesChange={handleNodeSizesChange}
                   highlightNodeId={highlightNodeId}
                   onAutoLayout={handleAutoLayout}
                   projectId={activeProject?.id}
@@ -2584,6 +2626,7 @@ export default function Editor() {
                 allSheets={botDataWithSheets?.sheets || []}
                 currentSheetId={botDataWithSheets?.activeSheetId || undefined}
                 onNodeUpdate={handleNodeUpdateWithSheets}
+                onHttpStatusBranch={handleHttpStatusBranch}
                 onNodeDataReplace={handleNodeDataReplace}
                 onNodeTypeChange={handleNodeTypeChange}
                 onNodeIdChange={handleNodeIdChange}

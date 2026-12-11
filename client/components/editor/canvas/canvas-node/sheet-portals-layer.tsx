@@ -10,6 +10,7 @@
 import { memo, useMemo } from 'react';
 import { Node } from '@/types/bot';
 import { SheetPortal } from '../canvas/utils/collect-cross-sheet-links';
+import { HTTP_ROUTE_LABELS } from './http-routing-connections';
 import { SheetPortalNode } from './sheet-portal-node';
 import { computePortalPositions, computePortalLines } from './sheet-portal-positions';
 import { BoundedConnectionsSvg } from './bounded-connections-svg';
@@ -25,6 +26,8 @@ interface SheetPortalsLayerProps {
   nodes: Node[];
   /** Карта реальных размеров нод */
   nodeSizes: Map<string, { width: number; height: number }>;
+  /** Измеренные позиции строк исходов HTTP. */
+  buttonPortYOffsets?: ReadonlyMap<string, { x: number; y: number }>;
   /** Колбэк навигации на другой лист (одиночный клик) */
   onNavigate: (sheetId: string) => void;
   /** Колбэк навигации к целевой ноде с фокусом (двойной клик) */
@@ -37,7 +40,7 @@ interface SheetPortalsLayerProps {
  * @param props - Свойства компонента
  * @returns JSX элемент слоя порталов
  */
-function SheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavigate, onNavigateNode }: SheetPortalsLayerProps) {
+function SheetPortalsLayerComponent({ portals, nodes, nodeSizes, buttonPortYOffsets, onNavigate, onNavigateNode }: SheetPortalsLayerProps) {
   /** Позиции порталов */
   const portalPositions = useMemo(
     () => computePortalPositions(portals, nodes, nodeSizes),
@@ -46,8 +49,8 @@ function SheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavigate, onN
 
   /** Линии от нод-источников к порталам */
   const lines = useMemo(
-    () => computePortalLines(portals, portalPositions, nodes, nodeSizes),
-    [portals, portalPositions, nodes, nodeSizes],
+    () => computePortalLines(portals, portalPositions, nodes, nodeSizes, buttonPortYOffsets),
+    [portals, portalPositions, nodes, nodeSizes, buttonPortYOffsets],
   );
 
   if (portals.length === 0) return null;
@@ -56,7 +59,7 @@ function SheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavigate, onN
     <>
       {/* SVG-слой пунктирных линий к порталам */}
       <BoundedConnectionsSvg zIndex={4}>
-        {lines.map(({ key, x1, y1, x2, y2 }) => {
+        {lines.map(({ key, x1, y1, x2, y2, httpPort }) => {
           const dx = Math.abs(x2 - x1);
           const curve = Math.max(60, dx * 0.4);
           const d = `M ${x1},${y1} C ${x1 + curve},${y1} ${x2 - curve},${y2} ${x2},${y2}`;
@@ -66,7 +69,7 @@ function SheetPortalsLayerComponent({ portals, nodes, nodeSizes, onNavigate, onN
             <path data-canvas-edge-geometry=""
               d={d}
               fill="none"
-              stroke="#a855f7"
+              stroke={httpPort ? HTTP_ROUTE_LABELS[httpPort].color : '#a855f7'}
               strokeWidth={1.5}
               strokeDasharray="6 4"
               strokeOpacity={0.5}

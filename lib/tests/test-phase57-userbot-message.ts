@@ -283,6 +283,86 @@ asyncio.run(verify())
 ` });
 });
 
+/** Проверяет ограниченное восстановление курсора без истории и маскировки других ошибок. */
+test('A15', 'истёкший курсор обновляет подписку один раз и доставляет только новые события', () => {
+  const code = gen(makeCleanProject([makeUserbotMessageNode('ub1')]), 'a15');
+  const source = code.slice(code.indexOf('import base64 as _project_telegram_base64'), code.indexOf('userbot_client = _ProjectTelegramBridge()'));
+  syntax(code, 'a15');
+  execFileSync('python', ['-'], { input: `
+import asyncio, os, re, logging
+from types import SimpleNamespace
+from telethon import events
+os.environ.update(PROJECT_ID="12", BOT_TOKEN_ID="34", PROJECT_TELEGRAM_API_BASE="http://bridge.invalid", PROJECT_TELEGRAM_RUNNER_KEY="test")
+TOKEN_ID = 0
+${source}
+
+async def verify(initial_cursor, failure, second_failure=False, active=False):
+    bridge = _ProjectTelegramBridge()
+    bridge._event_cursor = initial_cursor
+    calls, delivered = [], []
+    queue = asyncio.Queue()
+    expired = asyncio.Event()
+    async def execute(operation, **args):
+        assert operation == "events_poll", operation
+        calls.append(args)
+        if active and len(calls) == 1:
+            return {"cursor": initial_cursor, "events": [], "resolved_targets": {"@chat": 7}}
+        step = len(calls) - int(active)
+        if step == 1:
+            if active:
+                await expired.wait()
+            raise _ProjectTelegramRequestError(operation, failure, 409)
+        if step == 2:
+            assert args["after"] == 0 and args["wait_seconds"] == 0
+            assert not bridge._event_ready.is_set()
+            if second_failure:
+                raise _ProjectTelegramRequestError(operation, failure, 409)
+            return {"cursor": 50, "events": [], "resolved_targets": {"@chat": 7}}
+        assert args["after"] in (50, 51)
+        return await queue.get()
+    bridge._execute = execute
+    async def on_new(event):
+        delivered.append(event.message.text)
+    bridge.add_event_handler(on_new, events.NewMessage(chats="@chat", incoming=True))
+    bridge._connected = True
+    try:
+        await bridge.ensure_event_subscription()
+        if active:
+            expired.set()
+            for _ in range(20):
+                if bridge._event_cursor == 50: break
+                await asyncio.sleep(0)
+            await bridge.ensure_event_subscription()
+        if second_failure or failure != "EVENT_CURSOR_EXPIRED":
+            raise AssertionError("Посторонняя или повторная ошибка не должна скрываться")
+        assert bridge._event_cursor == 50 and not delivered
+        await queue.put({"cursor": 51, "resolved_targets": {"@chat": 7}, "events": [{
+            "kind": "new", "chat_id": 7,
+            "message": {"id": 9, "sender_id": 7, "text": "новый ответ", "out": False}
+        }]})
+        for _ in range(20):
+            if delivered: break
+            await asyncio.sleep(0)
+        assert delivered == ["новый ответ"], delivered
+    except _ProjectTelegramRequestError as error:
+        assert error.code == failure
+        assert second_failure or failure != "EVENT_CURSOR_EXPIRED"
+        assert len(calls) == (2 if second_failure else 1)
+        assert not delivered
+    finally:
+        await bridge.disconnect()
+
+async def main():
+    # Старый курсор покрывает как перезапуск брокера, так и переполнение журнала.
+    await verify(999, "EVENT_CURSOR_EXPIRED")
+    await verify(2, "EVENT_CURSOR_EXPIRED")
+    await verify(2, "EVENT_CURSOR_EXPIRED", active=True)
+    await verify(999, "EVENT_CURSOR_EXPIRED", second_failure=True)
+    await verify(999, "ACCOUNT_BUSY")
+asyncio.run(main())
+` });
+});
+
 test('A12', 'триггер редактирования получает объявление клиента без других узлов юзербота', () => {
   const code = gen(makeCleanProject([{
     id: 'edit-trigger', type: 'userbot_edit_trigger', position: { x: 0, y: 0 }, data: {},

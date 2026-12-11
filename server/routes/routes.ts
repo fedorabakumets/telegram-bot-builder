@@ -59,6 +59,8 @@ import { registerChatAccessBatchRoutes } from './dialogs/chat-access-batch-route
 /** Подключает сохранённые связи пользователя с ботами общей карточки. */
 import { registerDialogProfileBotsRoutes } from './dialogs/dialog-profile-bots-routes';
 import { registerProjectTelegramAccountsRoutes } from './projectTelegramAccounts/project-telegram-accounts-routes';
+import { registerApiCollectionRoutes } from '../api-collections/routes';
+import { createHttpRequestTestHandler } from '../http-request-test/handler';
 /** Подключает сохранённые группы пользователя общей карточки. */
 import { registerDialogProfileGroupsRoutes } from './dialogs/dialog-profile-groups-routes';
 /** Подключает сохранённые материалы общей карточки пользователя. */
@@ -626,6 +628,24 @@ export async function registerRoutes(app: Express, httpServer?: Server): Promise
 
   // Get all bot projects (lightweight - without data field)
   setupProjectRoutes(app, requireDbReady);
+  /** Действия с коллекциями используют общую авторизацию, политику CSRF и проверку готовности БД. */
+  registerApiCollectionRoutes(app, requireDbReady);
+  /** Отдельная квота и область проекта для сетевой проверки из редактора. */
+  app.post('/api/projects/:id/http-request-test', requireDbReady, rateLimit({
+    windowMs: 60_000, limit: 12, keyGenerator: editorActorKey, store: new UsersRateLimitStore('editor-http-test'),
+    standardHeaders: 'draft-7', legacyHeaders: false,
+    message: { code: 'HTTP_TEST_RATE_LIMIT', message: 'Слишком много проверок. Повторите позже.' },
+  }), (req, res, next) => {
+    if (!/^[1-9]\d*$/.test(req.params.id) || Number(req.params.id) > 2_147_483_647) {
+      res.status(400).json({ code: 'INVALID_PROJECT_ID', message: 'Некорректный идентификатор проекта.' });
+      return;
+    }
+    if (req.agentScopes !== undefined && !req.agentScopes.split(',').some(scope => scope.trim() === 'write')) {
+      res.status(403).json({ code: 'AGENT_WRITE_REQUIRED', message: 'Для проверки запроса требуется право записи.' });
+      return;
+    }
+    next();
+  }, requireProjectAccess, createHttpRequestTestHandler(id => storage.getBotToken(id)));
 
   // Get all bot instances (без секрета token)
   app.get("/api/bots", async (req, res) => {

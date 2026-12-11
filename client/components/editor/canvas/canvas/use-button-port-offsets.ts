@@ -2,6 +2,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Node } from '@/types/bot';
 import { buttonPortKey } from '../canvas-node/button-port-key';
+import { hasHttpRoutingPorts } from '../canvas-node/http-routing-connections';
 
 /** Layout-координаты правого края порта. */
 type Offset = { /** Горизонтальная координата. */ x: number; /** Вертикальная координата. */ y: number };
@@ -30,6 +31,11 @@ export function useButtonPortOffsets(nodes: Node[], scope: string) {
       const parallel = node.data.parallelBranches ?? [];
       for (const entry of [...buttons, ...branches, ...parallel]) result.add(buttonPortKey(node.id, entry.id));
       for (const id of fixedPorts[node.type] ?? []) result.add(buttonPortKey(node.id, id));
+      /** Оба HTTP-выхода можно измерить до назначения цели. */
+      if (hasHttpRoutingPorts(node)) {
+        result.add(buttonPortKey(node.id, 'http_success'));
+        result.add(buttonPortKey(node.id, 'http_error'));
+      }
     }
     return result;
   }, [nodes]);

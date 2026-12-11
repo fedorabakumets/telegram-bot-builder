@@ -12,6 +12,7 @@ import type { Request, Response } from 'express';
 import { stopBot } from '../../../bots/stopBot';
 import { storage } from '../../../storages/storage';
 import { setBotDesiredStatus } from '../../../bots/setBotDesiredStatus';
+import { requiresBotCommandFence } from '../../../bots/resolveBotCommandFence';
 
 /**
  * Нормализует tokenId из тела запроса.
@@ -65,6 +66,11 @@ export async function handleBotStop(req: Request, res: Response): Promise<void> 
         }
 
         const instance = await storage.getBotInstanceByToken(tokenId);
+        /** Отдельный исполнитель запускается через сохранённый экземпляр. Без него остановка уже выполнена. */
+        if (!instance && requiresBotCommandFence()) {
+            res.json({ message: "Бот уже остановлен" });
+            return;
+        }
         /** Передаём версию именно этого запроса, чтобы не остановить более новый запуск. */
         const expectedDesiredGeneration = instance ? await setBotDesiredStatus(instance.id, 'stopped') : undefined;
         if (expectedDesiredGeneration === null) {

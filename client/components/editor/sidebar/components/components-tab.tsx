@@ -17,12 +17,17 @@ import { PaletteContextBar } from './palette-context-bar';
 import { paletteSubCollapseKey } from './palette-collapse-key';
 import { CommandPresetCard, CommandPresetsSection } from './palette-command-presets';
 import { usePaletteScrollContext } from './use-palette-scroll-context';
+import { ApiCollectionsEntry } from './api-collections-entry';
 
 /** Заголовок секции пресетов команд внутри Bot API */
 const COMMANDS_TITLE = 'Команды';
 
 /** Пропсы вкладки компонентов */
 export interface ComponentsTabProps {
+  /** Активный проект для доступа к его коллекциям API. */
+  projectId?: number;
+  /** Активный лист для добавления операций API из палитры. */
+  activeSheetId?: string;
   /** Показывает, раскрыт ли список элементов. */
   searchOpen?: boolean;
   /** Управляет раскрытием плавающей палитры. */
@@ -62,6 +67,8 @@ export interface ComponentsTabProps {
  * @returns JSX элемент
  */
 export function ComponentsTab({
+  projectId,
+  activeSheetId,
   categories,
   searchOpen = false,
   onSearchOpenChange,
@@ -82,6 +89,10 @@ export function ComponentsTab({
   const floating = () => !!listRoot.current?.closest('[data-compact-palette]');
   const listRoot = useRef<HTMLDivElement>(null);
   const filtered = useComponentsFilter(categories, commandPresets, searchQuery);
+  /** Показывает действие каталога в полном списке и при поиске по названию. */
+  const showApiCollections = projectId !== undefined && 'api-коллекции openapi'.includes(searchQuery.trim().toLowerCase());
+  /** Учитывает отключение HTTP-ноды администратором и для операций коллекций. */
+  const httpAvailable = categories.some(main => main.subcategories.some(sub => sub.components.some(item => item.type === 'http_request')));
   const listRef = useRef<HTMLDivElement>(null);
   const scrollCtx = usePaletteScrollContext(listRef, !filtered);
 
@@ -99,7 +110,7 @@ export function ComponentsTab({
   };
 
   return (
-    <div ref={listRoot} data-component-list onKeyDown={e => { if (e.key === 'Escape' && floating()) closeSearch(); }} className={`px-2 pb-2 pt-2 space-y-1.5 ${coloredIcons ? '' : '[&_[data-palette-icon-color]]:grayscale'}`}>
+    <div ref={listRoot} data-component-list onKeyDown={e => { if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && floating()) closeSearch(); }} className={`px-2 pb-2 pt-2 space-y-1.5 ${coloredIcons ? '' : '[&_[data-palette-icon-color]]:grayscale'}`}>
       <div data-component-search className="relative mb-2 flex items-center">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
         <Input
@@ -121,7 +132,10 @@ export function ComponentsTab({
         </button>
       </div>
 
-      {filtered && !filtered.hasResults && (
+      {showApiCollections && <ApiCollectionsEntry key={projectId} projectId={projectId} activeSheetId={activeSheetId}
+        onComponentAdd={httpAvailable ? onComponentAdd : undefined} />}
+
+      {filtered && !filtered.hasResults && !showApiCollections && (
         <p className="text-xs text-muted-foreground text-center py-4">Ничего не найдено</p>
       )}
 

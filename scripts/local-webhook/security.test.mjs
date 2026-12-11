@@ -2,7 +2,6 @@
  * @fileoverview Изолированные регрессии безопасности webhook без БД, Telegram и production.
  */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import test from 'node:test';
 import express from 'express';
@@ -10,7 +9,7 @@ import { rateLimit } from 'express-rate-limit';
 import { createTelegramWebhookHandler } from '../../server/routes/telegramWebhookHandler.ts';
 import { deliverTelegramWebhook } from '../../server/routes/telegramWebhookDelivery.ts';
 import { requireApiAuth } from '../../server/middleware/requireApiAuth.ts';
-import { captureAgentBody } from '../../server/auth/agent/signature.ts';
+import { createRequestBodyParsers } from '../../server/middleware/request-body-parsers.ts';
 
 /**
  * Поднимает проверяемые middleware и обработчик на случайном loopback-порту.
@@ -18,12 +17,10 @@ import { captureAgentBody } from '../../server/auth/agent/signature.ts';
  * @returns Локальный сервер и его адрес.
  */
 async function fixture(limit = 1000) {
-  const source = await readFile(new URL('../../server/index.ts', import.meta.url), 'utf8');
-  const match = source.match(/app\.use\(express\.json\(\{ limit: '([^']+)', verify: captureAgentBody \}\)\)/);
-  assert.ok(match, 'Настройки настоящего JSON-парсера изменились: требуется пересмотр probe');
   const app = express();
   app.use('/api', rateLimit({ windowMs: 60_000, limit, standardHeaders: 'draft-8', legacyHeaders: false }));
-  app.use(express.json({ limit: match[1], verify: captureAgentBody }));
+  /** Для webhook действует та же цепочка разбора тела, что и у сервера панели. */
+  app.use(createRequestBodyParsers());
   app.use('/api', requireApiAuth);
   /** Подставляем только хранилище адресата; настоящие проверка и транспорт остаются под тестом. */
   app.post('/api/webhook/:projectId/:tokenId', createTelegramWebhookHandler({

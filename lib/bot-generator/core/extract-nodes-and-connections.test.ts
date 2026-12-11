@@ -62,6 +62,22 @@ function makeKeyboardNode(id: string): Node {
 }
 
 describe('extractNodesAndConnections', () => {
+  it('восстанавливает актуальный выход ошибки и исключает остаточные рёбра после переподключения или смены режима', () => {
+    const success = makeMessageNode('ok');
+    const fail = makeMessageNode('fail');
+    const previous = makeMessageNode('old');
+    const saved = [{ id: 'stale', source: 'source', target: 'old', sourceHandle: 'http_error' }];
+    for (const [mode, batch, expected] of [
+      ['success_error', false, ['ok', 'fail']], ['after_request', false, ['ok']], ['success_error', true, ['ok']],
+    ] as const) {
+      const source: Node = { ...makeMessageNode('source', { httpRequestRoutingMode: mode,
+        httpRequestBatchEnabled: batch, autoTransitionTo: 'ok', httpRequestErrorTarget: 'fail' }), type: 'http_request' };
+      const project = { nodes: [source, success, fail, previous], connections: saved };
+      const { connections } = extractNodesAndConnections(project);
+      assert.deepEqual(connections.map(connection => connection.target), expected);
+    }
+  });
+
   it('synthesizes graph edges from node data when sheets do not store explicit connections', () => {
     const project: BotDataWithSheets = {
       sheets: [{

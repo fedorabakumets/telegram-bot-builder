@@ -9,26 +9,7 @@
  * commands, options, branches, parallelBranches) и вложенный inputConfig.next_node_id.
  * @module lib/bot-tools/clear-external-references
  */
-
-/**
- * Простые строковые поля-ссылки на ноду (одна ссылка = одно поле).
- * Совпадают со списком в updateNodeReferencesInData (sheet-node-references.ts).
- */
-const SIMPLE_REF_FIELDS = [
-  'inputTargetNodeId',
-  'targetNodeId',
-  'next_node_id',
-  'nextNodeId',
-  'autoNavigateTarget',
-  'fallbackTarget',
-  'autoTransitionTo',
-  'sourceNodeId',
-  'keyboardNodeId',
-  'sourceMessageNodeId',
-  'refundEmptyTarget',
-  'refundNotFoundTarget',
-  'refundAlreadyRefundedTarget',
-] as const;
+import { SHEET_NODE_REFERENCE_FIELDS } from '../../shared/sheets/node-references.ts';
 
 /**
  * Очищает поле .target у элементов массива, если цель не входит в validIds.
@@ -60,7 +41,7 @@ export function clearExternalNodeReferences(data: any, validIds: Set<string>): a
   const result = JSON.parse(JSON.stringify(data)); // Глубокая копия
 
   // Простые строковые ссылки: удаляем поле, если цель вне набора
-  for (const field of SIMPLE_REF_FIELDS) {
+  for (const field of SHEET_NODE_REFERENCE_FIELDS) {
     if (result?.[field] && !validIds.has(result[field])) {
       delete result[field];
       // Сброс сопутствующих флагов автоперехода
