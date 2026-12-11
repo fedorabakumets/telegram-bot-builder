@@ -12549,7 +12549,6 @@
           "nodeId",
           "data"
         ],
-        "additionalProperties": false,
         "description": "nodeId обозначает ноду в редакторе, в том числе ещё не сохранённую. data — текущие настройки запроса. variables — JSON-объект тестовых переменных. tokenId — числовой ID подключения бота в этом проекте."
       }
     },
