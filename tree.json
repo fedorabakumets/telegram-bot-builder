@@ -1498,7 +1498,7 @@
     "folder_titles": {
       "development": "🛠️ Разработка"
     },
-    "updated_at": "2026-11-10T11:27:54+03:00",
+    "updated_at": "2026-12-07T11:55:34+03:00",
     "tags": [],
     "author": ""
   },
@@ -1513,14 +1513,14 @@
     "folder_titles": {
       "development": "🛠️ Разработка"
     },
-    "updated_at": "2026-11-10T11:27:54+03:00",
+    "updated_at": "2026-12-07T11:55:34+03:00",
     "tags": [],
     "author": ""
   },
   {
     "path": "development/TROUBLESHOOTING_RU",
     "title": "Руководство по устранению неполадок при запуске Telegram Bot Builder",
-    "excerpt": "При запуске приложения команда `npm run dev` завершается ошибкой:",
+    "excerpt": "При входе по `http://<IPv4-сервера>:5000` запрос авторизации может вернуть `200`, а загрузка шаблонов или создание проекта — `401`. В DevToo",
     "parts": [
       "development",
       "TROUBLESHOOTING_RU"
@@ -1528,7 +1528,7 @@
     "folder_titles": {
       "development": "🛠️ Разработка"
     },
-    "updated_at": "2026-07-04T07:28:20+03:00",
+    "updated_at": "2026-12-07T11:55:34+03:00",
     "tags": [],
     "author": ""
   },
@@ -2023,7 +2023,7 @@
     "folder_titles": {
       "features": "🧩 Возможности"
     },
-    "updated_at": "2026-08-05T15:24:19+03:00",
+    "updated_at": "2026-12-07T11:55:34+03:00",
     "tags": [],
     "author": ""
   },

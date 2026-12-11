@@ -5,7 +5,19 @@ import test from 'node:test';
 import express from 'express';
 import { mayLogApiResponse } from '../utils/api-log-policy';
 import { createHttpRequestTestHandler } from './handler';
+import { httpTestBindings } from './request-bindings';
+import { httpTestUrl } from './request-url';
 import type { HttpTestTransportRequest } from './transport';
+
+/** Проверяет регистрацию синтетического токена для маскировки при обоих разделителях URL. */
+test('распознаёт буквальный токен с обычным и кодированным разделителем', () => {
+  for (const separator of [':', '%3A', '%3a']) {
+    const secrets = new Set<string>();
+    const data = { httpRequestUrl: 'https://api.telegram.org/bot123' + separator + 'test_fixture/getMe' };
+    httpTestUrl(data, httpTestBindings({}, secrets), undefined, secrets);
+    assert.deepEqual([...secrets], ['123:test_fixture']);
+  }
+});
 
 test('проверяет один запрос, сохраняет статус сервиса и скрывает учётные данные', async t => {
   const outbound: HttpTestTransportRequest[] = [];

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { MAX_SPEC_BYTES } from '../../shared/api-collections/types.ts';
 import { createRequestBodyParsers } from '../middleware/request-body-parsers.ts';
 
@@ -51,6 +52,8 @@ export async function assertVisibleFieldsHttp(t, pool, projectId, collectionId) 
   await pool.query('UPDATE bot_projects SET owner_id=101 WHERE id=$1', [projectId]);
   await pool.query('INSERT INTO project_collaborators(project_id,user_id) VALUES($1,102)', [projectId]);
   const app = express();
+  /** Ограничивает обращения к локальному HTTP-серверу по образцу основного маршрута. */
+  app.use(rateLimit({ windowMs: 60_000, limit: 1800, standardHeaders: 'draft-7', legacyHeaders: false }));
   app.use(createRequestBodyParsers());
   app.use('/api', (req, _res, next) => {
     if (req.get('test-user')) req.user = { id: Number(req.get('test-user')) };

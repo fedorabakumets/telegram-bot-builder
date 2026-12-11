@@ -54,3 +54,20 @@ it('не отправляет остановку после исчезновен
   expect(mocks.stop).not.toHaveBeenCalled();
   expect(res.status).toHaveBeenCalledWith(409);
 });
+
+/** Строковый идентификатор передаётся в хранилище как число из её суффикса. */
+it.each(['10', 'token_10', 'prefix_0010'])('извлекает идентификатор из строки %j', async tokenId => {
+  mocks.getToken.mockResolvedValue({ id: 10, projectId: 2 });
+  const res = { json: vi.fn(), status: vi.fn().mockReturnThis() };
+  await handleBotStop({ params: { id: '2' }, body: { tokenId } } as unknown as Request, res as unknown as Response);
+  expect(mocks.getToken).toHaveBeenCalledWith(10);
+  expect(res.status).not.toHaveBeenCalled();
+});
+
+/** Цифры внутри строки и пробельный символ после цифр не образуют суффикс. */
+it.each(['token_', 'token_10_extra', 'token_10\n'])('отклоняет строковый идентификатор без цифрового суффикса %j', async tokenId => {
+  const res = { json: vi.fn(), status: vi.fn().mockReturnThis() };
+  await handleBotStop({ params: { id: '2' }, body: { tokenId } } as unknown as Request, res as unknown as Response);
+  expect(mocks.getToken).not.toHaveBeenCalled();
+  expect(res.status).toHaveBeenCalledWith(400);
+});
