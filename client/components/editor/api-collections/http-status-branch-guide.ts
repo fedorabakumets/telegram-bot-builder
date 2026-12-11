@@ -90,5 +90,5 @@ export function httpBranchResponseHint(branch: Pick<ConditionBranch, 'operator' 
     key = exact ? code : code[0] + 'XX';
   } else return;
   const description = descriptions[key]?.trim();
-  if (description) return { code, description };
+  return description ? { code, description } : undefined;
 }

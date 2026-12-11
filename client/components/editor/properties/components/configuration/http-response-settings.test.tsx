@@ -26,10 +26,10 @@ afterEach(cleanup);
 it('показывает подписи полей и обновляет пояснение при смене переменной', () => {
   const update = vi.fn();
   const view = render(<HttpResponseSettings data={fromCollection} successResponse={success} onUpdate={update} />);
-  const input = screen.getByRole('textbox', { name: 'Ответ сохранить в', exact: true });
+  const input = screen.getByRole('textbox', { name: 'Ответ сохранить в' });
   expect(screen.getByText('Ответ сохранить в', { exact: true })).toBeVisible();
   expect(input).toHaveValue('parcel');
-  const format = screen.getByRole('combobox', { name: 'Формат ответа', exact: true });
+  const format = screen.getByRole('combobox', { name: 'Формат ответа' });
   expect(screen.getByText('Формат ответа', { exact: true })).toHaveAttribute('for', format.id);
   expect(format).toHaveTextContent('JSON');
   expect(view.container).toHaveTextContent('getParcel');
@@ -75,7 +75,7 @@ it('для ответа без схемы и ручного API использу
 
 it('различает отсутствующее имя старой ноды и явно очищенную переменную', () => {
   const view = render(<HttpResponseSettings data={{ ...manual, httpRequestResponseVariable: undefined }} onUpdate={vi.fn()} />);
-  const input = screen.getByRole('textbox', { name: 'Ответ сохранить в', exact: true });
+  const input = screen.getByRole('textbox', { name: 'Ответ сохранить в' });
   expect(input).toHaveValue('response');
   expect(view.container).toHaveTextContent('{response}');
 
@@ -89,7 +89,7 @@ it('в пакетном режиме редактирует переменную
   const update = vi.fn();
   render(<HttpResponseSettings data={{ ...manual, httpRequestBatchEnabled: true, httpRequestBatchResultVariable: 'parcels' }}
     successResponse={success} onUpdate={update} />);
-  const input = screen.getByRole('textbox', { name: 'Список результатов сохранить в', exact: true });
+  const input = screen.getByRole('textbox', { name: 'Список результатов сохранить в' });
   expect(input).toHaveValue('parcels');
   expect(screen.queryByRole('textbox', { name: 'Ответ сохранить в' })).toBeNull();
   expect(screen.queryByRole('combobox', { name: 'Формат ответа' })).toBeNull();

@@ -33,4 +33,5 @@ export function readHttpPathTokenOutput(data: HttpTokenOutputData) {
   if (template === undefined && data.httpRequestPathValues === undefined && httpPathParameters(pathname).includes('token')) {
     return { name, source: '{token}' };
   }
+  return undefined;
 }

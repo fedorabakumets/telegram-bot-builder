@@ -6,13 +6,13 @@ const sensitiveField = /^(?:authorization|proxy[_-]?authorization|set[_-]?cookie
 const hidden = '[скрыто]';
 
 /**
- * Убирает из значения совпадения с учётными данными запроса.
+ * Убирает из значения все буквальные совпадения с учётными данными запроса.
  * @param value - Строка из ответа.
  * @param secrets - Учётные данные, которые могли попасть в ответ.
  * @returns Текст с заменёнными секретами.
  */
 function redactText(value: string, secrets: readonly string[]): string {
-  for (const secret of secrets) value = value.replaceAll(secret, () => hidden);
+  for (const secret of secrets) value = value.split(secret).join(hidden);
   return value;
 }
 

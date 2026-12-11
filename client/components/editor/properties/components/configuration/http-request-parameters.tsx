@@ -26,7 +26,7 @@ interface HttpRequestParametersProps {
 }
 
 /**
- * Показывает редактируемые поля и предлагает добавить отсутствующие параметры операции.
+ * Показывает редактируемые поля, отличает фиксированные строки и предлагает добавить параметры операции.
  * @param props - Расположение параметров и обновляемая конфигурация.
  * @returns Редактор параметров запроса.
  */
@@ -108,7 +108,8 @@ export function HttpRequestParameters({ data, location, parameterHints, textVari
       isOmitted={id => omittedIds.has(id)}
       fixedRow={id => {
         const parameter = fixed.get(id);
-        if (parameter) return !parameter.required && savedEmpty.has(id) ? 'saved-empty' : 'initial';
+        if (!parameter) return undefined;
+        return !parameter.required && savedEmpty.has(id) ? 'saved-empty' : 'initial';
       }}
       keyPlaceholder={isHeader ? 'Content-Type' : 'param'}
       valuePlaceholder={isHeader ? 'application/json' : 'значение'} />

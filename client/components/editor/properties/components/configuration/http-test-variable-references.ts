@@ -1,5 +1,6 @@
 /** @fileoverview Поиск ссылок, которые использует пробный HTTP-запрос. */
 import type { Node } from '@shared/schema';
+import { owns } from '@shared/api-collections/parser-tree';
 
 /**
  * Находит ссылки в том же синтаксисе, что и серверные подстановки.
@@ -33,7 +34,7 @@ export function httpTestAuthSources(data: Node['data']): (string | undefined)[] 
  * @returns Значение, если путь существует.
  */
 export function readHttpTestVariable(values: Record<string, unknown>, name: string): unknown {
-  if (Object.hasOwn(values, name)) return values[name];
+  if (owns(values, name)) return values[name];
   let value: unknown = values;
   for (const part of name.match(/[^.\[\]]+|\[-?\d+\]/g) ?? []) {
     if (typeof value === 'string') {
@@ -44,7 +45,7 @@ export function readHttpTestVariable(values: Record<string, unknown>, name: stri
       const index = Number(part.slice(1, -1));
       key = String(index < 0 ? value.length + index : index);
     }
-    if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return undefined;
+    if (!value || typeof value !== 'object' || !owns(value, key)) return undefined;
     value = (value as Record<string, unknown>)[key];
   }
   return value;

@@ -44,5 +44,5 @@ export function takeCollectionOperationDrag(transfer: DataTransfer, projectId?: 
   const drag = active;
   if (!drag || transfer.getData(collectionOperationDragType) !== drag.id) return;
   active = undefined;
-  if (drag.projectId === projectId && drag.sheetId === sheetId) return drag.place;
+  return drag.projectId === projectId && drag.sheetId === sheetId ? drag.place : undefined;
 }

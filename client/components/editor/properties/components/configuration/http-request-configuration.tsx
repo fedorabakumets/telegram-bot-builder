@@ -109,7 +109,7 @@ interface HttpRequestConfigurationProps {
 }
 
 /**
- * Компонент настройки узла HTTP запроса
+ * Настраивает узел HTTP-запроса и передаёт в тест подсказки загруженной операции.
  * @param props - свойства компонента
  * @returns JSX элемент
  */
@@ -159,7 +159,7 @@ export function HttpRequestConfiguration({ projectId, selectedNode, onNodeUpdate
         <HttpRequestUrlField key={selectedNode.id} value={address.url} onChange={address.editUrl} textVariables={textVariables}
           onEditStart={address.startEditing} onEditEnd={address.finishEditing} />
         {projectId && <HttpRequestTestSection key={`${projectId}:${selectedNode.id}`} projectId={projectId} node={selectedNode}
-          guide={guide} displayUrl={address.url} />}
+          guide={guide ?? undefined} displayUrl={address.url} />}
       </Section>
 
       <HttpRequestPathFields key={selectedNode.id} rows={address.pathParameters} parameters={guide?.parameters}

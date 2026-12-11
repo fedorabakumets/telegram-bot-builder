@@ -30,7 +30,7 @@ test('проверяет один запрос, сохраняет статус 
       outbound.push(request);
       return {
         status: 401, contentType: 'application/json', truncated: false,
-        body: JSON.stringify({ result: { first_name: 'Тест', api_key: 'секрет', echo: '432100000:secret-preview-token' } }),
+        body: JSON.stringify({ result: { first_name: 'Тест', api_key: 'секрет', echo: '432100000:secret-preview-token 432100000%3Asecret-preview-token 432100000:secret-preview-token' } }),
       };
     },
   ));
@@ -61,11 +61,11 @@ test('проверяет один запрос, сохраняет статус 
   const result = await response.json();
   assert.equal(result.status, 401);
   assert.equal(result.format, 'json');
-  assert.deepEqual(result.body, { result: { first_name: 'Тест', api_key: '[скрыто]', echo: '[скрыто]' } });
+  assert.deepEqual(result.body, { result: { first_name: 'Тест', api_key: '[скрыто]', echo: '[скрыто] [скрыто] [скрыто]' } });
   assert.equal(outbound.length, 1);
   assert.equal(outbound[0].method, 'POST');
   assert.equal(outbound[0].url, 'https://api.telegram.org/bot432100000:secret-preview-token/getMe');
-  assert.equal(Object.hasOwn(outbound[0], 'autoTransitionTo'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(outbound[0], 'autoTransitionTo'), false);
 
   /** Стандартный путь из коллекции Telegram получает тот же токен подключения. */
   const collectionData = { ...body.data, httpRequestUrl: 'https://api.telegram.org/bot{token}/getMyCommands' };

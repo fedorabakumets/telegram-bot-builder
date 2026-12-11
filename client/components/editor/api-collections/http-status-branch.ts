@@ -27,7 +27,7 @@ interface HttpStatusBranchPlan {
 function activeTarget(source: Node, nodes: readonly Node[]) {
   const { httpRequestRoutingMode, httpRequestErrorTarget, autoTransitionTo } = source.data;
   const id = (httpRequestRoutingMode === 'success_error' ? httpRequestErrorTarget : autoTransitionTo)?.trim();
-  if (id) return nodes.find(node => node.id === id);
+  return id ? nodes.find(node => node.id === id) : undefined;
 }
 
 /**
@@ -40,7 +40,7 @@ export function findHttpStatusCondition(source: Node, nodes: readonly Node[]): N
   const variable = source.data.httpRequestStatusVariable;
   if (source.type !== 'http_request' || source.data.httpRequestBatchEnabled || !variable?.trim()) return;
   const target = activeTarget(source, nodes);
-  if (target?.type === 'condition' && target.data.variable === variable) return target;
+  return target?.type === 'condition' && target.data.variable === variable ? target : undefined;
 }
 
 /**

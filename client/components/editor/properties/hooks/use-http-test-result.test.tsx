@@ -14,16 +14,20 @@ afterEach(() => {
 
 it('восстанавливает ответ после открытия панели и изолирует его по владельцу, проекту и ноде', () => {
   const props = { projectId: 55, nodeId: 'get-me' };
-  /** @param target - Текущий контекст результата. */
-  const open = (target: typeof props) => useHttpTestResult(target.projectId, target.nodeId);
+  /**
+   * Читает результат для переданного контекста.
+   * @param target - Контекст результата.
+   * @returns Состояние ответа и методы его сохранения.
+   */
+  const useResultAt = (target: typeof props) => useHttpTestResult(target.projectId, target.nodeId);
   const response = {
     status: 200, durationMs: 42, format: 'json' as const, capturedAt: '2026-12-03T08:03:00.000Z',
     body: { result: { first_name: 'Тест' } },
   };
-  const first = renderHook(open, { initialProps: props });
+  const first = renderHook(useResultAt, { initialProps: props });
   act(() => { expect(first.result.current.saveResult(response)).toBe(true); });
   first.unmount();
-  const reopened = renderHook(open, { initialProps: props });
+  const reopened = renderHook(useResultAt, { initialProps: props });
   expect(reopened.result.current.result).toEqual(response);
   reopened.rerender({ ...props, projectId: 56 });
   expect(reopened.result.current.result).toBeNull();

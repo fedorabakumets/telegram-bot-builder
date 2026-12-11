@@ -113,4 +113,5 @@ export function operationSuccessResponse(root: Fields, responses: unknown, metho
       if (!(error instanceof CollectionImportError)) throw error;
     }
   }
+  return undefined;
 }
