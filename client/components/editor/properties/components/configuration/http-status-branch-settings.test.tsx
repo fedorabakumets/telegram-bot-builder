@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { nodeSchema, type Node } from '@shared/schema/tables/node-schema';
+import { AUTH_ME_QUERY_KEY } from '@/components/editor/header/hooks/use-auth-me-query';
 import { HttpRequestConfiguration } from './http-request-configuration';
 
 const createLabel = 'Разветвить по коду ответа';
@@ -24,6 +25,8 @@ function httpNode(data: Partial<Node['data']> = {}) {
  */
 function openPanel(initial: Node, allNodes: Node[] = [initial], editable = true) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  /** Открывает панель с известной сессией, чтобы подмена fetch отвечала только за схему операции. */
+  cache.setQueryData(AUTH_ME_QUERY_KEY, null);
   const branch = vi.fn();
   let node = initial;
   const renderPanel = () => <QueryClientProvider client={cache}>
