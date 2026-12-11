@@ -4,6 +4,7 @@
 
 import { useState, useCallback, useLayoutEffect } from 'react';
 import { useNodeHistory } from './use-node-history';
+import { clearDeletedHttpTargets } from '@shared/sheets/node-references';
 import { updateNodeReferencesInData } from '@/utils/sheets/sheet-node-references';
 import { Node, Button, BotData } from '@shared/schema';
 import { applyTemplateLayout } from '@/utils/hierarchical-layout';
@@ -52,8 +53,9 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
   /**
    * Добавляет новый узел в редактор
    * @param node - Узел для добавления
+   * @param place - Поиск свободной позиции среди узлов актуальной очереди листа.
    */
-  const addNode = useCallback((node: Node) => {
+  const addNode = useCallback((node: Node, place?: (existing: Node[]) => Node['position']) => {
     setNodes(prev => {
       if (!node || !node.type) {
         return [...prev, node];
@@ -83,6 +85,7 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
 
       const normalizedNode = stripLegacyMediaFromNodes([{
         ...node,
+        position: place ? place(prev) : node.position,
         data: normalizedData
       } as Node])[0];
 
@@ -108,7 +111,8 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
    * @param nodeId - ID узла для удаления
    */
   const deleteNode = useCallback((nodeId: string) => {
-    setNodes(prev => prev.filter(node => node.id !== nodeId));
+    const deleted = new Set([nodeId]);
+    setNodes(prev => prev.filter(node => node.id !== nodeId).map(node => clearDeletedHttpTargets(node, deleted)));
     if (selectedNodeId === nodeId) {
       setSelectedNodeId(null);
     }

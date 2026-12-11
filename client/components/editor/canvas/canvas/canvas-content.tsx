@@ -5,9 +5,11 @@
  */
 
 import type { PortStartEvent } from '../canvas-node/port-start-event';
+import type { HttpStatusBranchAction } from '../canvas-node/http-status-branch-action';
 import { CanvasNodeItem } from '@/components/editor/canvas/canvas-node/canvas-node-item';
 import { ConnectionsLayer } from '@/components/editor/canvas/canvas-node/connections-layer';
 import { DraftConnectionLayer } from '@/components/editor/canvas/canvas-node/draft-connection-layer';
+import { hasHttpRoutingPorts } from '../canvas-node/http-routing-connections';
 import { SheetPortalsLayer } from '@/components/editor/canvas/canvas-node/sheet-portals-layer';
 import { IncomingSheetPortalsLayer } from '@/components/editor/canvas/canvas-node/incoming-sheet-portals-layer';
 import { collectCrossSheetLinks, collectIncomingCrossSheetLinks } from './utils/collect-cross-sheet-links';
@@ -59,6 +61,8 @@ interface CanvasContentProps {
   onNodeSelect: (nodeId: string) => void;
   /** Явно открывает свойства узла на текущем устройстве. */
   onNodeEditProperties?: (nodeId: string) => void;
+  /** Команда ветвления по статусу для выбранного HTTP-запроса в подробном представлении. */
+  onHttpStatusBranch?: HttpStatusBranchAction;
   /** Колбэк при Shift+клике по узлу — переключение в мульти-выделении */
   onShiftClick?: (nodeId: string) => void;
   /** Колбэк при удалении узла */
@@ -135,6 +139,7 @@ export function CanvasContent({
   selectedNodeIds,
   onNodeSelect,
   onNodeEditProperties,
+  onHttpStatusBranch,
   onShiftClick,
   onNodeDelete,
   onNodeDuplicate,
@@ -198,6 +203,11 @@ export function CanvasContent({
     if (!showPortals || !botData?.sheets || !botData.activeSheetId) return [];
     return collectCrossSheetLinks(nodes, botData.sheets, botData.activeSheetId);
   }, [showPortals, nodes, botData]);
+
+  /** Тип источника не пересчитывается при каждом перемещении временного провода. */
+  const draftSourceId = draftConnection?.fromNodeId;
+  const draftUsesHttpPorts = useMemo(() => !!draftSourceId && nodes.some(
+    node => node.id === draftSourceId && hasHttpRoutingPorts(node)), [nodes, draftSourceId]);
 
   /** Входящие кросс-листовые порталы (ноды с других листов, ведущие на текущий) */
   const incomingPortals = useMemo(() => {
@@ -271,6 +281,7 @@ export function CanvasContent({
       {/* SVG-слой порталов к другим листам */}
       {showPortals && crossSheetPortals.length > 0 && onSheetNavigate && (
         <SheetPortalsLayer
+          buttonPortYOffsets={buttonPortYOffsets}
           portals={crossSheetPortals}
           nodes={drag.previewNodes}
           nodeSizes={renderNodeSizes}
@@ -291,7 +302,7 @@ export function CanvasContent({
       )}
 
       {/* SVG-слой временного соединения при drag-to-connect */}
-      <DraftConnectionLayer draftConnection={draftConnection ?? null} />
+      <DraftConnectionLayer draftConnection={draftConnection ?? null} httpRouting={draftUsesHttpPorts} />
 
       {/* Узлы */}
       {drag.previewNodes.map((node) => (
@@ -310,6 +321,7 @@ export function CanvasContent({
           projectId={projectId}
           onNodeSelect={onNodeSelect}
           onNodeEditProperties={onNodeEditProperties}
+          onHttpStatusBranch={!overview && selectedNodeId === node.id ? onHttpStatusBranch : undefined}
           onShiftClick={onShiftClick}
           onNodeDelete={onNodeDelete}
           onNodeDuplicate={onNodeDuplicate}

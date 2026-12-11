@@ -8,12 +8,15 @@
  * @module components/editor/canvas/canvas-node/condition-node-preview
  */
 
-import type { PortStartEvent } from './port-start-event';
+import type { PortStartHandler } from './port-start-event';
+import { useMemo } from 'react';
 import { Node } from '@/types/bot';
+import type { OperationTemplate } from '@shared/api-collections/types';
 import { OutputPort } from './output-port';
-import { PortType } from './port-colors';
 import type { ConditionBranch } from '@shared/types/condition-node';
-import { getSelectedLabel } from '../../properties/components/condition/ConditionBranchItem';
+import { ConditionBranchLabel } from './condition-branch-label';
+import { findHttpStatusGuideSource } from '../../api-collections/http-status-branch-guide';
+import { useOperationGuide } from '../../api-collections/use-operation-guide';
 
 /**
  * Пропсы компонента ConditionNodePreview
@@ -21,28 +24,16 @@ import { getSelectedLabel } from '../../properties/components/condition/Conditio
 interface ConditionNodePreviewProps {
   /** Узел типа condition */
   node: Node;
+  /** Ноды доступных листов для поиска входящего перехода HTTP-запроса. */
+  allNodes?: readonly Node[];
+  /** Проект, в котором можно прочитать описание ответов привязанной операции. */
+  projectId?: number;
   /** Обработчик начала перетаскивания от порта */
-  onPortMouseDown?: (
-    e: PortStartEvent,
-    portType: PortType,
-    buttonId?: string,
-    portCenter?: { x: number; y: number }
-  ) => void;
+  onPortMouseDown?: PortStartHandler;
   /** Узел является источником активного drag-соединения */
   isConnectionSource?: boolean;
   /** Колбэк при монтировании порта ветки */
   onButtonPortMount?: (buttonId: string, offset: { x: number; y: number }) => void;
-}
-
-/**
- * Возвращает человекочитаемое описание оператора ветки для превью на холсте.
- * Использует ту же функцию getSelectedLabel, что и панель свойств.
- * @param branch - Ветка условия
- * @param variable - Имя переменной узла
- * @returns Строка описания условия
- */
-function getBranchOperatorLabel(branch: ConditionBranch, variable: string): string {
-  return getSelectedLabel(branch.operator, variable, branch.value ?? '', branch.value2, branch.subscriptionMode);
 }
 
 /**
@@ -54,15 +45,44 @@ function getBranchOperatorLabel(branch: ConditionBranch, variable: string): stri
  * @param props - Пропсы компонента
  * @returns JSX-элемент превью узла условия
  */
-export function ConditionNodePreview({
+export function ConditionNodePreview(props: ConditionNodePreviewProps) {
+  const { projectId, node, allNodes } = props;
+  const source = projectId && allNodes ? findHttpStatusGuideSource(node, allNodes) : undefined;
+  return source && projectId ? <GuidedCondition {...props} source={source} projectId={projectId} /> : <ConditionRows {...props} />;
+}
+
+/**
+ * Читает общий кэш операции только для условия с однозначным HTTP-источником.
+ * @param props - Входящий запрос коллекции и нода условия.
+ * @returns Карточка с доступными описаниями ответов.
+ */
+function GuidedCondition({ source, ...props }: ConditionNodePreviewProps & {
+  /** Найденная привязка HTTP-ноды к операции коллекции. */
+  source: NonNullable<Node['data']['httpCollectionOperation']>;
+}) {
+  const { guide } = useOperationGuide(props.projectId, source);
+  return <ConditionRows {...props} guide={guide} />;
+}
+
+/**
+ * Рисует ветки и сохраняет положение их выходных портов при появлении или изменении пояснений.
+ * @param props - Нода с ветками, обработчики холста и актуальная справка.
+ * @returns Карточка условия на рабочем листе.
+ */
+function ConditionRows({
   node,
   onPortMouseDown,
   isConnectionSource,
   onButtonPortMount,
-}: ConditionNodePreviewProps) {
-  const data = node.data as any;
+  guide,
+}: ConditionNodePreviewProps & {
+  /** Документированная операция для кодов ответа, если она доступна. */
+  guide?: OperationTemplate | null;
+}) {
+  const data = node.data;
   const variable: string = data?.variable || '';
   const branches: ConditionBranch[] = data?.branches || [];
+  const layout = useMemo(() => ({ branches, variable, guide }), [branches, variable, guide]);
 
   return (
     <div className="space-y-2">
@@ -88,6 +108,7 @@ export function ConditionNodePreview({
           return (
             <div
               key={branch.id}
+              data-condition-branch={branch.id}
               className={`relative flex items-center justify-between rounded-lg px-2 py-1.5 text-xs ${
                 isElse
                   ? 'bg-gray-100 dark:bg-slate-700/60 text-gray-500 dark:text-gray-400'
@@ -95,13 +116,7 @@ export function ConditionNodePreview({
               }`}
               style={{ overflow: 'visible' }}
             >
-              {isElse ? (
-                <span className="font-medium">Иначе</span>
-              ) : (
-                <span className="font-medium break-words pr-4">
-                  {getBranchOperatorLabel(branch, variable) || branch.label}
-                </span>
-              )}
+              <ConditionBranchLabel branch={branch} variable={variable} guide={guide} />
               {/* Выходной порт ветки */}
               <div className="absolute" style={{ right: -8, top: '50%', transform: 'translateY(-50%)' }}>
                 <OutputPort
@@ -110,7 +125,7 @@ export function ConditionNodePreview({
                   onPortMouseDown={onPortMouseDown}
                   isActive={isConnectionSource}
                   onMount={onButtonPortMount}
-                  layoutKey={branches.length}
+                  layoutKey={layout}
                 />
               </div>
             </div>

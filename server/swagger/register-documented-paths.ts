@@ -9,6 +9,8 @@ import { registerProjectTablesSettingsPaths } from './paths/project-tables-setti
 import { registerProjectTablesExtraReadPaths } from './paths/project-tables-extra-read-paths';
 import { registerProjectTablesExtraWritePaths } from './paths/project-tables-extra-write-paths';
 import { registerProjectTablesImportPaths } from './paths/project-tables-import-paths';
+import { registerApiCollectionsPaths } from './paths/api-collections-paths';
+import { registerProjectHttpRequestTestPath } from './paths/project-http-request-test-path';
 import { registerAnalyticsRangePaths } from './paths/analytics-range-paths';
 import { registerChatAccessJobsPaths } from './paths/chat-access-jobs-paths';
 import { registerAdditionalRuntimePaths } from './paths/additional-runtime-paths';
@@ -265,6 +267,8 @@ registerProjectTablesSettingsPaths(documentedRegistry, cookieSecurity);
 registerProjectTablesExtraReadPaths(documentedRegistry, cookieSecurity);
 registerProjectTablesExtraWritePaths(documentedRegistry, cookieSecurity);
 registerProjectTablesImportPaths(documentedRegistry, cookieSecurity);
+registerApiCollectionsPaths(documentedRegistry, cookieSecurity);
+registerProjectHttpRequestTestPath(documentedRegistry, cookieSecurity);
 registerAnalyticsRangePaths(documentedRegistry, cookieSecurity);
 registerChatAccessJobsPaths(documentedRegistry, cookieSecurity);
 registerAdditionalRuntimePaths(documentedRegistry, cookieSecurity);

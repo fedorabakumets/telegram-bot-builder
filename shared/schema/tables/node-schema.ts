@@ -4,6 +4,8 @@
  */
 
 import { z } from "zod";
+import { HTTP_REQUEST_METHODS } from "../../api-collections/types";
+import { isHttpTokenVariableName } from "../../http-path-token-variable";
 import { assignmentSchema } from "./assignment-schema";
 import { buttonSchema } from "./button-schema";
 import { conditionBranchSchema } from "./condition-branch-schema";
@@ -775,8 +777,75 @@ export const nodeSchema = z.object({
     messageSendThreadId: z.string().optional(),
     /** URL для HTTP запроса, поддерживает переменные {var} */
     httpRequestUrl: z.string().optional(),
-    /** HTTP метод: GET, POST, PUT, PATCH, DELETE */
-    httpRequestMethod: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).default('GET').optional(),
+    /** Выход после любого ответа либо раздельные выходы для успеха и ошибки. */
+    httpRequestRoutingMode: z.enum(['after_request', 'success_error']).optional(),
+    /** Целевая нода для ошибки HTTP-запроса при раздельной маршрутизации. */
+    httpRequestErrorTarget: z.string().optional(),
+    /** Путь редактора сохраняет двойной слеш внутри URL; адрес сервера берётся из httpRequestUrl. */
+    httpRequestPathTemplate: z.string().regex(/^(?!\s*[a-z][a-z\d+.-]*:)[^?#\\\u0000-\u001f\u007f]*$/i).optional(),
+    /** Имя пользовательской переменной для токена из пути. Пустая строка отключает сохранение. */
+    httpRequestPathTokenVariable: z.string().refine(value => value === '' || isHttpTokenVariableName(value),
+      { message: 'Укажите имя пользовательской переменной без фигурных скобок.' }).optional(),
+    /** Введённые в редакторе значения параметров пути; пустой массив сбрасывает все строки. */
+    httpRequestPathValues: z.array(z.object({
+      /** Имя параметра между фигурными скобками шаблона. */
+      name: z.string().min(1),
+      /** Текст пользователя до подстановки и кодирования в исполняемом адресе. */
+      value: z.string(),
+    })).optional(),
+    /** HTTP-метод для выполнения запроса. */
+    httpRequestMethod: z.enum(HTTP_REQUEST_METHODS).default('GET').optional(),
+    /** Имя приоритетного параметра на холсте из ранних проектов. */
+    httpRequestPreviewParameter: z.string().optional(),
+    /** Видимые в редакторе строки, которые не включаются в отправляемые параметры и заголовки. */
+    httpRequestOmittedParameters: z.array(z.object({
+      /** Расположение параметра в настройках запроса. */
+      in: z.enum(['query', 'header']),
+      /** Точное имя параметра. */
+      name: z.string().min(1),
+      /** Место строки среди сохранённых пар этой секции. */
+      index: z.number().int().nonnegative().optional(),
+    })).optional(),
+    /** Переносимый снимок выбранной операции для подписи на холсте. */
+    httpCollectionOperation: z.object({
+      /** Идентификатор исходной сохранённой коллекции в проекте. */
+      collectionId: z.string().uuid().optional(),
+      /** Отображаемое название коллекции на момент добавления узла. */
+      collectionTitle: z.string().trim().min(1),
+      /** Метод, объявленный в исходной спецификации. */
+      method: z.enum(HTTP_REQUEST_METHODS),
+      /** Шаблон пути операции без строки запроса и фрагмента. */
+      path: z.string().startsWith('/').regex(/^[^?#]+$/),
+      /** Исходное имя операции при наличии. */
+      operationId: z.string().optional(),
+      /** Заголовок операции из спецификации при наличии. */
+      summary: z.string().optional(),
+      /** Дополнительные параметры, доступные в настройках по выбору пользователя. */
+      optionalParameters: z.array(z.object({
+        /** Имя параметра в спецификации. */
+        name: z.string().min(1),
+        /** Расположение параметра в HTTP-запросе. */
+        in: z.enum(['query', 'header']),
+      })).optional(),
+      /** Подписи и признаки чувствительности query-параметров из исходной операции. */
+      queryParameterHints: z.array(z.object({
+        /** Точное имя параметра в строке запроса. */
+        name: z.string().min(1),
+        /** Короткая подпись, полученная из схемы параметра. */
+        title: z.string().optional(),
+        /** Признак чувствительного поля, перенесённый из описания операции. */
+        sensitive: z.boolean().optional(),
+      })).optional(),
+      /** Данные числовых и логических параметров из ранних снимков карточки. */
+      cardParameters: z.array(z.object({
+        /** Исходное имя параметра запроса. */
+        name: z.string().min(1),
+        /** Заголовок из спецификации, если автор его указал. */
+        title: z.string().optional(),
+        /** Тип значения на момент создания снимка. */
+        type: z.enum(['integer', 'number', 'boolean']),
+      })).optional(),
+    }).optional(),
     /** Заголовки запроса в формате JSON строки */
     httpRequestHeaders: z.string().optional(),
     /** Тело запроса в формате JSON строки */

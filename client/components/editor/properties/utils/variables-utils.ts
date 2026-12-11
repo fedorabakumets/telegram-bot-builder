@@ -6,6 +6,7 @@
 
 import { Node } from '@shared/schema';
 import { SYSTEM_VARIABLES } from '../components/variables/system-variables';
+import { collectHttpResultVariables } from './http-result-variables';
 
 /** Суффикс метаданных медиа для извлечения переменных */
 interface MediaMetaSuffix {
@@ -216,35 +217,8 @@ export function extractVariables(allNodes: Node[], botTables?: BotTableForVariab
       });
     }
   });
-  // Добавляем переменные от http_request-узлов
-  allNodes.forEach(node => {
-    if ((node.type as string) !== 'http_request') return;
-    const data = node.data as any;
-    if (data.httpRequestResponseVariable) {
-      const key = `http_response__${node.id}`;
-      if (!variablesMap.has(key)) {
-        variablesMap.set(key, {
-          name: data.httpRequestResponseVariable,
-          nodeId: node.id,
-          nodeType: 'http_request' as any,
-          description: `Ответ HTTP запроса (${data.httpRequestMethod || 'GET'} ${data.httpRequestUrl || ''})`,
-          // Если формат ответа — file, помечаем переменную как медиа-тип file (base64)
-          ...(data.httpRequestResponseFormat === 'file' ? { mediaType: 'file' } : {}),
-        });
-      }
-    }
-    if (data.httpRequestStatusVariable) {
-      const key = `http_status__${node.id}`;
-      if (!variablesMap.has(key)) {
-        variablesMap.set(key, {
-          name: data.httpRequestStatusVariable,
-          nodeId: node.id,
-          nodeType: 'http_request' as any,
-          description: `Статус-код HTTP запроса (${data.httpRequestMethod || 'GET'} ${data.httpRequestUrl || ''})`,
-        });
-      }
-    }
-  });
+  /** Показываем метод и адрес источника HTTP-переменных. */
+  allNodes.forEach(node => collectHttpResultVariables(node, variablesMap));
 
   // Добавляем переменные от отдельных input-узлов (type === 'input')
   allNodes.forEach(node => {

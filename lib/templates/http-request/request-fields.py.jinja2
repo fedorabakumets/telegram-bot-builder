@@ -1,0 +1,118 @@
+{# @fileoverview Подготавливает параметры строки запроса и заголовки из сохранённых пар HTTP-ноды. #}
+def _http_request_fields(raw, variables):
+    """Разбирает оболочку до подстановки, чтобы значение одного поля не могло изменить соседние."""
+    import json
+    import re
+
+    def wire(value):
+        """Возвращает строку для транспорта, сохраняя логические и вложенные значения как JSON."""
+        if value is None:
+            return ''
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+
+    token_pattern = r'\{(\w+(?:\.\w+|\[-?\d+\])*)\}'
+
+    def expand(value):
+        """Подставляет переменные в отдельные имена и значения; одиночная ссылка сохраняет тип."""
+        if isinstance(value, dict):
+            return {replace_variables_in_text(name, variables, {}): expand(item) for name, item in value.items()}
+        if isinstance(value, list):
+            return [expand(item) for item in value]
+        if not isinstance(value, str) or '{' not in value:
+            return value
+        token = re.fullmatch(token_pattern, value)
+        if token:
+            path = token.group(1)
+            if path in variables:
+                item = variables[path]
+            else:
+                item = variables
+                try:
+                    for part in re.findall(r'[^.\[\]]+|\[-?\d+\]', path):
+                        if isinstance(item, str):
+                            item = json.loads(item)
+                        item = item[int(part[1:-1])] if part.startswith('[') else item[part]
+                except (KeyError, IndexError, TypeError, ValueError):
+                    return replace_variables_in_text(value, variables, {})
+            return replace_variables_in_text(item, variables, {}) if isinstance(item, str) and '{' in item else item
+        return replace_variables_in_text(value, variables, {})
+
+    def field_text(value):
+        """Экранирует подстановки внутри записанного пользователем JSON-параметра."""
+        if isinstance(value, str) and '{' in value and value.lstrip().startswith(('{', '[')):
+            try:
+                nested = json.loads(value)
+            except ValueError:
+                pass
+            else:
+                if isinstance(nested, (dict, list)):
+                    result = expand(nested)
+                    return value if result == nested else wire(result)
+        return wire(expand(value))
+
+    try:
+        fields = json.loads(raw)
+    except ValueError:
+        # Старые проекты используют также целую переменную или отдельную ссылку без JSON-кавычек.
+        if re.fullmatch(token_pattern, raw.strip()):
+            fields = expand(raw.strip())
+            if isinstance(fields, str):
+                fields = json.loads(fields)
+        else:
+            quoted_or_token = r'"(?:\\.|[^"\\])*"|' + token_pattern
+            fields = json.loads(re.sub(quoted_or_token, lambda m: json.dumps(m[0]) if m[1] else m[0], raw))
+    if isinstance(fields, dict):
+        pairs = fields.items()
+    elif isinstance(fields, list):
+        pairs = ((row['key'], row.get('value', '')) for row in fields if isinstance(row, dict) and 'key' in row)
+    else:
+        return {}
+    result = {}
+    for key, value in pairs:
+        if isinstance(key, str) and key:
+            name = replace_variables_in_text(key, variables, {})
+            if name:
+                result[name] = field_text(value)
+    return result
+
+
+def _http_query_url(url, encoded, replace_names=()):
+    """Вставляет готовые параметры перед фрагментом, сохраняя исходную запись остальных пар."""
+    address, separator, fragment = url.partition('#')
+    path, _, query = address.partition('?')
+    if replace_names:
+        from urllib.parse import unquote_plus
+        query = '&'.join(pair for pair in query.split('&')
+                         if unquote_plus(pair.partition('=')[0]) not in replace_names)
+    return path + '?' + (query + '&' if query else '') + encoded + separator + fragment
+
+
+def _http_path_url(plan, variables):
+    """Собирает путь и выявляет введённые сегменты, которые клиент нормализовал бы в другой адрес."""
+    from urllib.parse import quote, unquote
+    parts, bound_segments, token_parts = [], set(), []
+    segment = 0
+    for kind, text, *output in plan['parts']:
+        value = text if kind == 'literal' else replace_variables_in_text(text, variables, {})
+        if output:
+            # Литерал пришёл закодированным из редактора; переменная содержит исходный текст до quote.
+            token_parts.append(unquote(value) if kind == 'literal' else value)
+        if kind != 'text':
+            bound_segments.add(segment)
+            if kind == 'variable' and value != text:
+                value = quote(value, safe=':*')
+        parts.append(value)
+        segment += value.count('/')
+    path = ''.join(parts)
+    segments = path.partition('?')[0].partition('#')[0].split('/')
+    error = None
+    if any(unquote(part) in ('.', '..') for index, part in enumerate(segments) if index in bound_segments):
+        error = 'параметр пути образовал недопустимый сегмент «.» или «..»'
+    prefix = replace_variables_in_text(plan['prefix'], variables, {})
+    suffix = replace_variables_in_text(plan['suffix'], variables, {})
+    token = ''.join(token_parts)
+    if token:
+        import re
+        if error or not token.strip() or re.search(r'\{[\w.\[\]-]+\}', token):
+            token = ''
+    return prefix + path + suffix, error, token

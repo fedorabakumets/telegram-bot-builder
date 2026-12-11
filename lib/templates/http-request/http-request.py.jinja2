@@ -53,26 +53,42 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
     if not isinstance(_batch_items, list):
         _batch_items = []
 
+    {% if boundPath.tokenVariable %}
+    def _prepare_batch_item(_b_item, _b_all_vars):
+    {% else %}
     async def _batch_fetch_one(_b_item, _b_all_vars):
+    {% endif %}
         _local_vars = dict(_b_all_vars)
         if isinstance(_b_item, dict):
             for _bk, _bv in _b_item.items():
                 _local_vars[f"{{ batchItemVar }}.{_bk}"] = str(_bv) if _bv is not None else ""
         _local_vars["{{ batchItemVar }}"] = _b_item if isinstance(_b_item, dict) else str(_b_item)
 
-        _b_url = replace_variables_in_text("{{ url }}", _local_vars, {})
+        {% if boundPath %}
+        _b_url, _b_path_error, _b_token = _http_path_url({{ boundPath | tojson }}, _local_vars)
+        {% else %}
+        _b_url = replace_variables_in_text({{ url | tojson }}, _local_vars, {})
+        _b_path_error = None
+        {% endif %}
 
+        {% if boundPath.tokenVariable %}
+        return _local_vars, _b_url, _b_path_error, _b_token
+
+    async def _batch_fetch_one(_b_item, _local_vars, _b_url, _b_path_error):
+        {% endif %}
+        {% if queryParams or headers %}
+        # Для параметров текущего элемента сохраняем JSON-типы, в том числе false и объекты.
+        _field_vars = dict(_local_vars)
+        _field_vars["{{ batchItemVar }}"] = _b_item
+        if isinstance(_b_item, dict):
+            _field_vars.update({f"{{ batchItemVar }}.{key}": val for key, val in _b_item.items()})
+        {% endif %}
         {% if queryParams %}
         try:
-            _qp_raw = """{{ queryParams }}"""
-            _qp_raw = replace_variables_in_text(_qp_raw, _local_vars, {})
-            _qp_list = _json_batch.loads(_qp_raw)
-            if _qp_list:
+            _qp_dict = _http_request_fields({{ queryParams | tojson }}, _field_vars)
+            if _qp_dict:
                 from urllib.parse import urlencode as _urlencode
-                _qp_dict = {p['key']: p['value'] for p in _qp_list if p.get('key')}
-                if _qp_dict:
-                    _sep = '&' if '?' in _b_url else '?'
-                    _b_url = _b_url + _sep + _urlencode(_qp_dict)
+                _b_url = _http_query_url(_b_url, _urlencode(_qp_dict))
         except Exception:
             pass
         {% endif %}
@@ -80,9 +96,7 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
         _b_headers = {}
         {% if headers %}
         try:
-            _h_raw = """{{ headers }}"""
-            _h_raw = replace_variables_in_text(_h_raw, _local_vars, {})
-            _b_headers = _json_batch.loads(_h_raw)
+            _b_headers = _http_request_fields({{ headers | tojson }}, _field_vars)
         except Exception:
             pass
         {% endif %}
@@ -90,10 +104,12 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
         _b_extracted = None
         _b_status = 0
         try:
+            if _b_path_error:
+                raise ValueError(_b_path_error)
             import aiohttp as _aiohttp_b
             _b_connector = _aiohttp_b.TCPConnector(ssl={{ 'False' if ignoreSsl else 'True' }})
             async with _aiohttp_b.ClientSession(connector=_b_connector) as _b_session:
-                async with _b_session.{{ method | lower }}(
+                async with _b_session.{% if method == 'TRACE' %}request("TRACE",{% else %}{{ method | lower }}({% endif %}
                     _b_url,
                     headers=_b_headers or None,
                     timeout=_aiohttp_b.ClientTimeout(total={{ timeout }}),
@@ -159,7 +175,7 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
                     _b_extracted = str(_b_data) if _b_data is not None else ""
                     {% endif %}
         except Exception as _b_err:
-            logging.warning(f"batch http_request [{{ nodeId }}]: error for {_b_url}: {_b_err}")
+            logging.warning(f"batch http_request [{{ nodeId }}]: ошибка запроса: {_b_path_error or type(_b_err).__name__}")
             _b_extracted = ""
 
         _b_result = {}
@@ -192,7 +208,24 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
         {% endfor %}
         return _b_result
 
+    {% if boundPath.tokenVariable %}
+    # Готовим один снимок на строку. В переменную попадёт лишь общее значение отправляемых запросов.
+    _prepared = []
+    _common_token = None
+    for _bi in _batch_items:
+        _b_vars, _b_url, _b_path_error, _b_token = _prepare_batch_item(_bi, _all_vars)
+        _prepared.append((_bi, _b_vars, _b_url, _b_path_error))
+        if not _b_path_error:
+            if _common_token is None:
+                _common_token = _b_token
+            elif _common_token != _b_token:
+                _common_token = ''
+    if user_id != 0:
+        user_data.setdefault(user_id, {})[{{ boundPath.tokenVariable | tojson }}] = _common_token or ''
+    _batch_results = await asyncio.gather(*[_batch_fetch_one(*row) for row in _prepared])
+    {% else %}
     _batch_results = await asyncio.gather(*[_batch_fetch_one(_bi, _all_vars) for _bi in _batch_items])
+    {% endif %}
     _batch_results = [r for r in _batch_results if r is not None]
     await set_user_var(user_id, "{{ batchResultVariable }}", list(_batch_results))
     logging.info(f"batch http_request [{{ nodeId }}]: {len(_batch_results)} results saved to {{ batchResultVariable }}")
@@ -220,22 +253,25 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
     {% endif %}
 
     # Подставляем переменные в URL
-    _url = "{{ url }}"
+    {% if boundPath %}
+    _url, _path_error, _path_token = _http_path_url({{ boundPath | tojson }}, _all_vars)
+    {% if boundPath.tokenVariable %}
+    if user_id != 0:
+        user_data.setdefault(user_id, {})[{{ boundPath.tokenVariable | tojson }}] = _path_token
+    {% endif %}
+    {% else %}
+    _url = {{ url | tojson }}
     _url = replace_variables_in_text(_url, _all_vars, {})
+    _path_error = None
+    {% endif %}
 
     {% if queryParams %}
     # Query параметры
     try:
-        import json as _json_mod
-        _qp_raw = """{{ queryParams }}"""
-        _qp_raw = replace_variables_in_text(_qp_raw, _all_vars, {})
-        _qp_list = _json_mod.loads(_qp_raw)
-        if _qp_list:
+        _qp_dict = _http_request_fields({{ queryParams | tojson }}, _all_vars)
+        if _qp_dict:
             from urllib.parse import urlencode as _urlencode
-            _qp_dict = {p['key']: p['value'] for p in _qp_list if p.get('key')}
-            if _qp_dict:
-                _sep = '&' if '?' in _url else '?'
-                _url = _url + _sep + _urlencode(_qp_dict)
+            _url = _http_query_url(_url, _urlencode(_qp_dict))
     except Exception as _e:
         logging.warning(f"http_request [{{ nodeId }}]: ошибка парсинга query params: {_e}")
     {% endif %}
@@ -244,10 +280,8 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
     _headers = {}
     {% if headers %}
     try:
-        import json as _json_mod
-        _headers_raw = """{{ headers }}"""
-        _headers_raw = replace_variables_in_text(_headers_raw, _all_vars, {})
-        _headers = _json_mod.loads(_headers_raw)
+        _headers_raw = {{ headers | tojson }}
+        _headers = _http_request_fields(_headers_raw, _all_vars)
     except Exception as _e:
         logging.warning(f"http_request [{{ nodeId }}]: ошибка парсинга заголовков: {_e}")
     {% endif %}
@@ -269,8 +303,7 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
     {% elif authType == 'query' and authQueryName %}
     _auth_qname = replace_variables_in_text("""{{ authQueryName }}""", _all_vars, {})
     _auth_qval = replace_variables_in_text("""{{ authQueryValue }}""", _all_vars, {})
-    _sep = '&' if '?' in _url else '?'
-    _url = _url + _sep + f'{_auth_qname}={_auth_qval}'
+    _url = _http_query_url(_url, f'{_auth_qname}={_auth_qval}')
     {% endif %}
 
     # Тело запроса
@@ -280,7 +313,7 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
     {% if body and method in ['POST', 'PUT', 'PATCH'] %}
     try:
         import json as _json_mod
-        _body_raw_str = """{{ body }}"""
+        _body_raw_str = {{ body | tojson }}
         _body_raw_str = replace_variables_in_text(_body_raw_str, _all_vars, {})
         {% if bodyFormat == 'json' %}
         _body = _json_mod.loads(_body_raw_str)
@@ -294,15 +327,18 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
         logging.warning(f"http_request [{{ nodeId }}]: ошибка парсинга тела: {_e}")
     {% endif %}
 
-    logging.info(f"🌐 http_request [{{ nodeId }}]: {{ method }} {_url} | user_id={user_id}")
+    # Адрес может содержать подставленный токен или ключ в строке запроса.
+    logging.info(f"🌐 http_request [{{ nodeId }}]: {{ method }} | user_id={user_id}")
 
     _response_data = None
     _status_code = 0
     try:
+        if _path_error:
+            raise ValueError(_path_error)
         import aiohttp as _aiohttp
         _connector = _aiohttp.TCPConnector(ssl={{ 'False' if ignoreSsl else 'True' }})
         async with _aiohttp.ClientSession(connector=_connector) as _session:
-            async with _session.{{ method | lower }}(
+            async with _session.{% if method == 'TRACE' %}request("TRACE",{% else %}{{ method | lower }}({% endif %}
                 _url,
                 headers=_headers or None,
                 {% if bodyFormat == 'json' %}json=_body,{% endif %}
@@ -405,7 +441,13 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
                     f"✅ http_request [{{ nodeId }}]: статус={_status_code} | user_id={user_id}"
                 )
     except Exception as _e:
-        logging.error(f"❌ http_request [{{ nodeId }}]: ошибка запроса: {_e} | user_id={user_id}")
+        logging.error(f"❌ http_request [{{ nodeId }}]: ошибка запроса: {_path_error or type(_e).__name__} | user_id={user_id}")
+        {% if routingMode == 'success_error' and not enableBatch %}
+        _http_succeeded = False
+    else:
+        # Ответ прочитан, оба контекстных менеджера завершились штатно.
+        _http_succeeded = 200 <= _status_code < 300
+        {% endif %}
 
     # Сбрасываем старые значения response-переменных перед новым запросом
     if user_id in user_data:
@@ -498,10 +540,8 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
         _fa_page = 1
         while _fa_offset < _fa_total and _fa_page < _fa_max_pages:
             try:
-                _fa_url = "{{ url }}"
-                _fa_url = replace_variables_in_text(_fa_url, _all_vars, {})
-                _fa_sep = '&' if '?' in _fa_url else '?'
-                _fa_url = _fa_url + _fa_sep + f"limit={_fa_limit}&offset={_fa_offset}"
+                # Для следующей страницы сохраняем итоговые фильтры и авторизацию первого запроса.
+                _fa_url = _http_query_url(_url, f"limit={_fa_limit}&offset={_fa_offset}", ('limit', 'offset'))
                 import aiohttp as _aiohttp2
                 async with _aiohttp2.ClientSession() as _fa_session:
                     async with _fa_session.get(
@@ -515,7 +555,7 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
                             break
                         _all_items.extend(_fa_items)
             except Exception as _fa_e:
-                logging.warning(f"http_request [{{ nodeId }}] fetch_all страница {_fa_page + 1}: {_fa_e}")
+                logging.warning(f"http_request [{{ nodeId }}] fetch_all страница {_fa_page + 1}: {type(_fa_e).__name__}")
                 break
             _fa_offset += _fa_limit
             _fa_page += 1
@@ -527,10 +567,19 @@ async def handle_callback_{{ safeName }}(callback_query: types.CallbackQuery, st
         logging.info(f"📦 http_request [{{ nodeId }}] fetch_all: собрано {len(_all_items)} элементов за {_fa_page} страниц")
     {% endif %}
 
+    {% if routingMode == 'success_error' and not enableBatch %}
+    if not _http_succeeded:
+        {% if errorTarget and errorTargetExists %}
+        await handle_callback_{{ errorTarget | safe_name }}(callback_query, state=state)
+        {% elif errorTarget %}
+        logging.warning("Цель ошибки HTTP-запроса не найдена: %s", {{ errorTarget | tojson }})
+        {% endif %}
+        return
+    {% endif %}
     {% if autoTransitionTo %}
     {% if autoTransitionTargetExists %}
-    await handle_callback_{{ autoTransitionTo | replace('-', '_') | replace('.', '_') }}(callback_query, state=state)
+    await handle_callback_{{ autoTransitionTo | safe_name }}(callback_query, state=state)
     {% else %}
-    logging.warning(f"⚠️ http_request [{{ nodeId }}]: узел автоперехода не найден: {{ autoTransitionTo }}")
+    logging.warning({{ ("⚠️ http_request [" ~ nodeId ~ "]: узел автоперехода не найден: " ~ autoTransitionTo) | tojson }})
     {% endif %}
     {% endif %}

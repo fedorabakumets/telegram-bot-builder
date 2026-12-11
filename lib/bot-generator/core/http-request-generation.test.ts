@@ -163,7 +163,9 @@ describe('http_request — аутентификация', () => {
       httpRequestAuthBearerToken: 'mytoken',
     });
     const code = generatePythonCode(botData, { botName: 'TestBot' });
-    expect(code).toContain('Bearer mytoken');
+    /** Заголовок собирается после подстановки переменных сценария. */
+    expect(code).toContain('_auth_bearer = replace_variables_in_text("""mytoken"""');
+    expect(code).toContain("_headers['Authorization'] = f'Bearer {_auth_bearer}'");
   });
 
   it('добавляет Basic аутентификацию', () => {
@@ -185,7 +187,8 @@ describe('http_request — аутентификация', () => {
       httpRequestAuthType: 'none',
     });
     const code = generatePythonCode(botData, { botName: 'TestBot' });
-    expect(code).not.toContain('Authorization');
+    /** Общие модули бота могут использовать авторизацию независимо от HTTP-ноды. */
+    expect(code).not.toContain("_headers['Authorization'] =");
   });
 });
 
@@ -194,6 +197,15 @@ describe('http_request — аутентификация', () => {
 // ---------------------------------------------------------------------------
 
 describe('http_request — query параметры', () => {
+  /** В этих конфигурациях функции для URL нужны даже при пустой таблице параметров. */
+  it.each([
+    { httpRequestAuthType: 'query', httpRequestAuthQueryName: 'access' },
+    { httpRequestEnablePagination: true, httpRequestPaginationMode: 'fetch_all' },
+  ])('подключает сборку адреса для авторизации и следующих страниц', settings => {
+    const data = makeBotDataWithHttpRequest({ ...settings, httpRequestUrl: 'https://example.test/items#panel' });
+    expect(generatePythonCode(data, { botName: 'TestBot' })).toContain('def _http_query_url(');
+  });
+
   it('добавляет query параметры к URL', () => {
     const botData = makeBotDataWithHttpRequest({
       httpRequestUrl: 'https://api.example.com/search',

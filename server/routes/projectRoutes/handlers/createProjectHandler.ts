@@ -16,6 +16,8 @@ import type { StorageBotProjectInput } from "../../../storages/storageTypes";
 import { getOwnerIdFromRequest } from "../../../telegram/auth-middleware";
 import { ensureContentTable } from "../../../services/content-table";
 import { broadcastProjectsChanged } from "../../../terminal/broadcastProjectsChanged";
+import { CollectionImportError } from "@shared/api-collections/types";
+import { createProjectWithCollections, prepareProjectTransfer } from "../../../api-collections/project-transfer";
 
 /**
  * Обрабатывает запрос на создание проекта
@@ -37,15 +39,20 @@ export async function createProjectHandler(req: Request, res: Response): Promise
 
         const { ownerId: _ignored, ...bodyData } = req.body ?? {};
         const validatedData = insertBotProjectSchema.parse(bodyData) as StorageBotProjectInput;
+        /** Проверяем весь перенос перед запуском долговременной операции создания. */
+        const transfer = prepareProjectTransfer(validatedData.data, bodyData.apiCollections);
 
         const projectData: StorageBotProjectInput = {
             ...validatedData,
+            data: transfer.data,
             ownerId,
             sessionId: null,
         };
 
         await durableProjectCreation(req, res, ownerId, "create_project", async () => {
-        const project = await storage.createBotProject(projectData);
+        const project = transfer.collections.length
+            ? await createProjectWithCollections(projectData, transfer.collections)
+            : await storage.createBotProject(projectData);
         const persistence = { confirmed: true, method: 'returning', projectId: project.id, revision: project.revision };
         await res.locals.actionRequestCheckpoint?.({ id: project.id, name: project.name, revision: project.revision, persistence });
 
@@ -66,7 +73,9 @@ export async function createProjectHandler(req: Request, res: Response): Promise
         res.status(201).json({ ...project, effect: "application", outcome: "saved", persistence });
         });
     } catch (error) {
-        if (error instanceof z.ZodError) {
+        if (error instanceof CollectionImportError) {
+            res.status(error.status).json({ message: error.message, code: error.code, pointer: error.pointer });
+        } else if (error instanceof z.ZodError) {
             res.status(400).json({ message: "Неверные данные", errors: error.issues });
         } else {
             res.status(500).json({ message: "Не удалось создать проект" });

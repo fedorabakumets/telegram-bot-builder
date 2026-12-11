@@ -17,6 +17,9 @@
  */
 export type PortType = 'trigger-next' | 'auto-transition' | 'button-goto' | 'keyboard-link' | 'input-target';
 
+/** Красный цвет порта и линии ошибочного исхода одиночного HTTP-запроса. */
+export const HTTP_ERROR_PORT_COLOR = '#ef4444';
+
 /**
  * Цвета портов по типу соединения
  *

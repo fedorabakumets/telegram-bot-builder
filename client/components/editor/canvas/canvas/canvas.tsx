@@ -9,6 +9,7 @@
  */
 
 import { useNodePropertiesAction } from './use-node-properties-action';
+import { connectHttpErrorPort, disconnectHttpErrorPort } from '../canvas-node/http-routing-connections';
 
 import { useEditorAppearance } from '@/components/editor/shared/use-editor-appearance';
 import { useRef, useCallback, useState, useEffect, useMemo, useLayoutEffect } from 'react';
@@ -50,6 +51,8 @@ import {
 } from '@/components/editor/properties/utils/invoice-pay-connection';
 import { PortType } from '../canvas-node/port-colors';
 import { getCanvasViewportMetrics, screenPointToCanvasPoint } from './utils/canvas-coordinate-utils';
+import { collectionPlacementViewport, revealPlacementDelta } from '../../api-collections/canvas-placement-viewport';
+import { collectionOperationDragType, takeCollectionOperationDrag } from '../../api-collections/operation-drag';
 import { collectCrossSheetLinks, collectIncomingCrossSheetLinks } from './utils/collect-cross-sheet-links';
 
 import { toast } from '@/hooks/use-toast';
@@ -59,6 +62,7 @@ import { BotDataWithSheets } from '@shared/schema';
 import { SheetsManager } from '@/utils/sheets/sheets-manager';
 import { generateNextSheetName } from '@/utils/sheets/generate-next-sheet-name';
 import { nanoid } from 'nanoid';
+import type { HttpStatusBranchAction } from '../canvas-node/http-status-branch-action';
 import { generateButtonId } from '@/utils/generate-button-id';
 import { needsMessageDefaults } from '@/utils/sheets/needs-message-defaults';
 
@@ -126,6 +130,8 @@ interface CanvasProps {
   onNodeAdd: (node: Node) => void;
   /** Колбэк при удалении узла */
   onNodeDelete: (nodeId: string) => void;
+  /** Создаёт условие по HTTP-статусу или открывает уже связанное с запросом. */
+  onHttpStatusBranch?: HttpStatusBranchAction;
   /** Атомарное удаление группы с одним шагом отмены. */
   onNodesDelete?: (nodeIds: string[]) => void;
   /** Колбэк при дублировании узла */
@@ -223,6 +229,10 @@ interface CanvasProps {
   fitTrigger?: number;
   /** ID узла для фокусировки (выделение + центрирование) */
   focusNodeId?: string | null;
+  /** Новая операция, которую нужно показать после вставки из палитры. */
+  addedCollectionNodeId?: string;
+  /** Отмечает завершение однократного показа операции. */
+  onCollectionNodeShown?: () => void;
   /** ID узла для программной подсветки (имитация hover из сайдбара) */
   highlightNodeId?: string | null;
   /** Колбэк перемещения узла в другой лист */
@@ -253,6 +263,7 @@ export function Canvas({
   onNodeSelect,
   onNodeAdd,
   onNodeDelete,
+  onHttpStatusBranch,
   onNodeDuplicate,
   onNodesDelete,
   onNodeMove,
@@ -292,6 +303,8 @@ export function Canvas({
   autoFitOnLoad,
   fitTrigger,
   focusNodeId,
+  addedCollectionNodeId,
+  onCollectionNodeShown,
   highlightNodeId,
   onMoveNodeToSheet,
   onAutoLayout,
@@ -467,6 +480,19 @@ export function Canvas({
   /** Если рендер случился посреди жеста, берём камеру из refs, не из устаревшего state */
   const viewPan = viewportLiveRef.current ? panRef.current : pan;
   const viewZoom = viewportLiveRef.current ? zoomRef.current : zoom;
+  /** При заполненном экране сдвигаем только камеру, оставляя выбранный масштаб и открытую палитру. */
+  useLayoutEffect(() => {
+    if (!addedCollectionNodeId || !canvasRef.current) return;
+    const node = nodes.find(item => item.id === addedCollectionNodeId);
+    if (node) {
+      const delta = revealPlacementDelta(node.position, collectionPlacementViewport(canvasRef.current));
+      if (delta.x || delta.y) {
+        const scale = zoomRef.current / 100;
+        setPan({ x: panRef.current.x + delta.x * scale, y: panRef.current.y + delta.y * scale });
+      }
+    }
+    onCollectionNodeShown?.();
+  }, [addedCollectionNodeId, nodes, onCollectionNodeShown, panRef, setPan, zoomRef]);
   /** После жеста источник масштаба снова совпадает с завершённым снимком React. */
   useLayoutEffect(() => {
     if (viewportLiveRef.current) return;
@@ -692,6 +718,8 @@ export function Canvas({
         }
 
         if (portType === 'button-goto' && buttonId) {
+          /** Красный порт HTTP хранит свою цель независимо от зелёного перехода. */
+          if (n.type === 'http_request' && buttonId === 'http_error') return connectHttpErrorPort(n, targetNodeId);
           /** Фиксированные порты refund_stars */
           if ((n.type as any) === 'refund_stars') {
             if (buttonId === 'refund-success') {
@@ -864,6 +892,7 @@ export function Canvas({
           data.enableAutoTransition = false;
           delete data.autoTransitionTo;
         } else if (type === 'button-goto') {
+          if (n.type === 'http_request' && n.data.httpRequestErrorTarget === toId) return disconnectHttpErrorPort(n, toId);
           /** Сброс выходов refund_stars по целевому id */
           if ((n.type as any) === 'refund_stars') {
             if (data.autoTransitionTo === toId) {
@@ -1540,6 +1569,12 @@ export function Canvas({
       return getCenterPosition();
     };
 
+    /** Использует ту же точку размещения, что и при перетаскивании обычной ноды. */
+    if (e.dataTransfer.types.includes(collectionOperationDragType)) {
+      takeCollectionOperationDrag(e.dataTransfer, projectId, botData?.activeSheetId)?.(getDropPosition());
+      return;
+    }
+
     // Проверяем сначала command_preset
     const presetData = e.dataTransfer.getData('application/command-preset');
     if (presetData) {
@@ -1635,7 +1670,7 @@ export function Canvas({
 
     addAction('add', `Добавлен узел "${component.type}"`);
     onNodeAdd(newNode);
-  }, [onNodeAdd, panRef, zoomRef, getCenterPosition, addAction]);
+  }, [onNodeAdd, panRef, zoomRef, getCenterPosition, addAction, projectId, botData?.activeSheetId]);
 
   // Обработчик canvas-drop события для touch устройств  
   const handleCanvasDrop = useCallback((e: CustomEvent) => {
@@ -1888,6 +1923,7 @@ export function Canvas({
             onNodeEditProperties={handleNodeEditProperties}
             onShiftClick={handleNodeShiftClick}
             onNodeDelete={onNodeDelete}
+            onHttpStatusBranch={onHttpStatusBranch}
             onNodeDuplicate={onNodeDuplicate}
             onNodeDuplicateAtPosition={onNodeDuplicate ? handleNodeDuplicateAtPosition : undefined}
             onNodeMove={onNodeMove}
@@ -2000,6 +2036,7 @@ export function Canvas({
         onZoomOut={zoomOut}
         onFit={fitToContent}
         canFit={nodes.length > 0}
+        attachToSearch={canvasView !== 'json'}
         isFullscreen={isFullscreen}
         onToggleFullscreen={toggleFullscreen}
       />

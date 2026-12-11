@@ -638,6 +638,8 @@ export function ComponentsSidebar({
 
         {currentTab === 'elements' && (
           <ComponentsTab
+            projectId={currentProjectId}
+            activeSheetId={activeSheetId}
             categories={visibleCategories}
             commandPresets={commandPresets}
             collapsedCategories={collapsedCategories}
@@ -646,6 +648,7 @@ export function ComponentsSidebar({
             searchOpen={paletteSearchOpen}
             onSearchOpenChange={setPaletteSearchOpen}
             onShowProjects={() => { projectsFromSearch.current = true; setPaletteSearchOpen(false); setProjectsOpen(true); setCurrentTab('projects'); }}
+            showCanvasZoomSlot={mobilePalette || (!isActuallyMobile && !isMobile)}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}

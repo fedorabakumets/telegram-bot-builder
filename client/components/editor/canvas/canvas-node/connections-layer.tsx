@@ -26,6 +26,8 @@ import { hasActiveInput } from '@shared/active-input';
 
 import { Node } from '@/types/bot';
 import { buttonPortKey } from './button-port-key';
+import { hasHttpRoutingPorts, httpRoutingLinks, httpRoutingOffset, type HttpRoutingPort } from './http-routing-connections';
+import { HTTP_ERROR_PORT_COLOR } from './port-colors';
 import {
   KEYBOARD_LINK_PORT_TYPE,
   getKeyboardNodeId,
@@ -63,6 +65,8 @@ export interface Connection {
   label?: string;
   /** ID кнопки — только для button-goto */
   buttonId?: string;
+  /** Строка исхода HTTP со своим якорем и цветом. */
+  httpPort?: HttpRoutingPort;
 }
 
 interface NodeSize {
@@ -89,7 +93,9 @@ interface ConnectionStyle {
 /**
  * Карта стилей по типу соединения
  */
-const CONNECTION_STYLES: Record<ConnectionType, ConnectionStyle> = {
+const CONNECTION_STYLES: Record<ConnectionType | 'http-error', ConnectionStyle> = {
+  /** Красная стрелка для отдельного выхода ошибки HTTP. */
+  'http-error': { color: HTTP_ERROR_PORT_COLOR, strokeWidth: 2, dashArray: '8 5', opacity: 0.8, markerId: 'arrow-http-error' },
   'auto-transition': {
     color: '#22c55e',
     strokeWidth: 2,
@@ -237,10 +243,16 @@ export function collectConnections(nodes: Node[]): Connection[] {
   const existingIds = new Set(nodes.map(n => n.id));
 
   nodes.forEach(node => {
+    for (const link of httpRoutingLinks(node)) {
+      if (existingIds.has(link.target)) connections.push({
+        fromId: node.id, toId: link.target, type: link.type, httpPort: link.port,
+        ...(link.port === 'http_error' ? { buttonId: link.port, label: 'Ошибка' } : { label: 'Успех' }),
+      });
+    }
     // 1. Автопереход (исключаем loop / refund_stars / create_invoice_link — свои порты ниже;
     //    send_invoice с клавиатурой pay — линия от кнопки, не от счёта)
     if (
-      node.data?.enableAutoTransition
+      !hasHttpRoutingPorts(node) && node.data?.enableAutoTransition
       && node.data?.autoTransitionTo
       && (node.type as any) !== 'loop'
       && (node.type as any) !== 'refund_stars'
@@ -639,12 +651,14 @@ function ConnectionsLayerComponent({ nodes, nodeSizes, onConnectionDelete, butto
         const toH = toSize?.height ?? DEFAULT_HEIGHT;
 
         /** Одинаковые ID кнопок разных узлов имеют независимые layout-координаты. */
-        const fromPortOffset = (type === 'button-goto' && buttonId)
+        const fromPortOffset = connection.httpPort
+          ? httpRoutingOffset(fromId, connection.httpPort, fromW, fromH, buttonPortYOffsets)
+          : (type === 'button-goto' && buttonId)
           ? buttonPortYOffsets?.get(buttonPortKey(fromId, buttonId))
           : undefined;
 
         const d = buildSmartPath(fromNode, toNode, fromW, fromH, toW, toH, fromPortOffset);
-        const style = CONNECTION_STYLES[type];
+        const style = CONNECTION_STYLES[connection.httpPort === 'http_error' ? 'http-error' : type];
         const connKey = `${fromId}->${toId}-${type}-${buttonId ?? 'default'}`;
         const isActive = draggingNodeId != null && (fromId === draggingNodeId || toId === draggingNodeId);
 

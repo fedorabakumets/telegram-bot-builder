@@ -10,10 +10,14 @@ import type { ConditionBranch } from '@shared/types/condition-node';
 import { ConditionBranchItem } from './ConditionBranchItem';
 import type { Variable } from '../../../inline-rich/types';
 import { VariableNameInput } from '../variables/variable-name-input';
+import type { OperationTemplate } from '@shared/api-collections/types';
+import { httpBranchResponseHint } from '../../../api-collections/http-status-branch-guide';
 
 interface ConditionNodeConfigurationProps {
   /** Выбранный узел condition */
   selectedNode: Node;
+  /** Справка выбранной операции HTTP-запроса, ведущего в это условие. */
+  responseGuide?: Pick<OperationTemplate, 'responseDescriptions' | 'responseStatuses'> | null;
   /** Все узлы листа — нужны для редактирования message-узлов веток */
   allNodes: Node[];
   /** Все узлы из всех листов для выбора цели перехода */
@@ -28,7 +32,7 @@ interface ConditionNodeConfigurationProps {
  * Компонент конфигурации узла условия.
  * Отображает поле переменной и список веток без кнопки добавления.
  */
-export function ConditionNodeConfiguration({ selectedNode, allNodes, getAllNodesFromAllSheets, textVariables, onNodeUpdate }: ConditionNodeConfigurationProps) {
+export function ConditionNodeConfiguration({ selectedNode, allNodes, getAllNodesFromAllSheets, textVariables, onNodeUpdate, responseGuide }: ConditionNodeConfigurationProps) {
   const data = selectedNode.data as any;
   const variable: string = data?.variable || '';
   const branches: ConditionBranch[] = data?.branches || [];
@@ -100,6 +104,7 @@ export function ConditionNodeConfiguration({ selectedNode, allNodes, getAllNodes
             <ConditionBranchItem
               key={branch.id}
               branch={branch}
+              responseHint={httpBranchResponseHint(branch, responseGuide)}
               variable={variable}
               messageNode={messageNode}
               onChange={handleBranchChange}

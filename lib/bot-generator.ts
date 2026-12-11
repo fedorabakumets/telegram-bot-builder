@@ -21,6 +21,7 @@ import { NODE_TYPES } from './bot-generator/types';
 import { generateBotFatherCommands } from './commands';
 
 import { generateDatabaseCode } from './templates/database/database-code.renderer';
+import { generateHttpRequestFields } from './templates/http-request/http-request.renderer';
 import { generateSafeEditOrSend, generateHeader, generateUniversalHandlers, generateMain, generateImports, generateConfig, generateUtils } from './templates/typed-renderer';
 import { generateNodeHandlers } from './templates/node-handlers/node-handlers.dispatcher';
 import { filterInlineNodes, hasInlineButtons, identifyNodesRequiringMultiSelectLogic } from './templates/keyboard/keyboard.renderer';
@@ -357,12 +358,19 @@ function generateCodeSections(
   const utils = emitOnce(state, COMPONENT_NAMES.UTILS, () => {
     const adminOnly = nodes.some(n => n.data?.adminOnly);
     const requiresAuth = nodes.some(n => n.data?.requiresAuth);
-    return generateUtils({
+    const sharedUtils = generateUtils({
       userDatabaseEnabled,
       adminOnly,
       requiresAuth,
       hasInputTimeoutNodes: flags.hasInputTimeoutNodesResult,
     });
+    /** Общие функции собирают поля и адрес также для авторизации и следующих страниц запроса. */
+    const needsHttpFields = nodes.some(({ type, data }) => type === 'http_request' && (
+      data?.httpRequestHeaders || data?.httpRequestQueryParams || data?.httpRequestPathValues?.length || data?.httpRequestPathTokenVariable
+      || data?.httpRequestAuthType === 'query'
+      || (data?.httpRequestEnablePagination && data.httpRequestPaginationMode === 'fetch_all')
+    ));
+    return needsHttpFields ? sharedUtils + '\n\n' + generateHttpRequestFields() : sharedUtils;
   });
 
   // --- media functions ---

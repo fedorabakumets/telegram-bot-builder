@@ -52,6 +52,8 @@ import { ConditionNodePreview } from './condition-node-preview';
 import { ParallelSplitPreview } from './parallel-split-preview';
 import { MediaNodePreview } from './media-node-preview';
 import { HttpRequestPreview } from './http-request-preview';
+import { HttpRoutingPorts } from './http-routing-ports';
+import { hasHttpRoutingPorts } from './http-routing-connections';
 import { GetManagedBotTokenPreview } from './get-managed-bot-token-preview';
 import { AnswerCallbackQueryPreview } from './answer-callback-query-preview';
 import { EditMessagePreview } from './edit-message-preview';
@@ -76,6 +78,7 @@ import { UserbotEditTriggerPreview } from './userbot-edit-trigger-preview';
 import { CommentPreview } from './comment-preview';
 import { MoveToSheetMenu } from './context-menu/move-to-sheet-menu';
 import { getKeyboardNodeWidth } from '../utils/get-keyboard-node-width';
+import { HttpStatusBranchButton, type HttpStatusBranchAction } from './http-status-branch-action';
 
 /**
  * Интерфейс свойств компонента CanvasNode
@@ -109,6 +112,8 @@ interface CanvasNodeProps {
   onClick?: () => void;
   /** Открывает свойства независимо от текущего выделения узла. */
   onEditProperties?: () => void;
+  /** Открывает или создаёт условие по коду ответа выбранного HTTP-запроса. */
+  onHttpStatusBranch?: HttpStatusBranchAction;
   /** Обработчик Shift+клика — добавляет/убирает узел из мульти-выделения */
   onShiftClick?: () => void;
   onDelete?: () => void;
@@ -185,7 +190,7 @@ interface CanvasNodeProps {
  * @param {CanvasNodeProps} props - Свойства компонента
  * @returns {JSX.Element} Компонент узла на холсте
  */
-export function CanvasNode({ node, overview = false, retainDetails = false, overviewSize, allNodes, isSelected, isMultiSelected, onClick, onEditProperties, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
+export function CanvasNode({ node, overview = false, retainDetails = false, overviewSize, allNodes, isSelected, isMultiSelected, onClick, onEditProperties, onHttpStatusBranch, onShiftClick, onDelete, onDuplicate, onDuplicateAtPosition, onMove, onMoveStart, onMoveEnd, onMoveCancel, zoomRef, panRef, setIsNodeBeingDragged, onSizeChange, onPortMouseDown, isConnectionTarget, isConnectionSource, isConnectedToDragging, isHoveredByConnection, forceHover, onHover, onButtonPortMount, sheets, onMoveToSheet, projectId }: CanvasNodeProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   // Ref для dragOffset — позволяет читать актуальное значение в handleMouseMove
@@ -365,6 +370,12 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
     && !isConnectionSource && !isConnectionTarget && !forceHover && !menu.visible;
   /** Холодный обзор не монтирует медиа; сохранение прогретого тела контролируется общим бюджетом холста. */
   const mountDetails = !isOverview || retainDetails;
+  /** Раздельная маршрутизация доступна только одиночному HTTP-запросу. */
+  const singleHttp = node.type === 'http_request' && !node.data.httpRequestBatchEnabled;
+  const splitHttp = hasHttpRoutingPorts(node);
+  const statusAction = singleHttp && onHttpStatusBranch && isSelected && !overview
+    ? <HttpStatusBranchButton source={node} nodes={allNodes ?? []} projectId={projectId} onBranch={onHttpStatusBranch} />
+    : undefined;
 
   /**
    * ResizeObserver для измерения border-box размеров wrapper-div узла.
@@ -417,6 +428,8 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
     if (isOverview || node.type !== 'keyboard') return undefined;
     return getKeyboardNodeWidth(node);
   }, [node, isOverview]);
+  /** Для коллекционной карточки обычный и обзорный масштаб используют одинаковую сетку текста. */
+  const isCollectionRequest = node.type === 'http_request' && !!node.data.httpCollectionOperation;
 
   return (
     /**
@@ -449,10 +462,12 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
       {(node.type === 'command_trigger' || node.type === 'text_trigger' || node.type === 'incoming_message_trigger' || node.type === 'group_message_trigger' || (node.type as any) === 'member_trigger' || (node.type as any) === 'callback_trigger' || (node.type as any) === 'incoming_callback_trigger' || (node.type as any) === 'outgoing_message_trigger' || (node.type as any) === 'managed_bot_updated_trigger' || (node.type as any) === 'successful_payment_trigger' || (node.type as any) === 'schedule_trigger' || (node.type as any) === 'api_trigger' || (node.type as any) === 'userbot_edit_trigger') ? (
         <OutputPort portType="trigger-next" onPortMouseDown={handlePortMouseDown} isActive={isConnectionSource} />
       ) : node.type !== 'condition' && node.type !== 'keyboard' && node.type !== 'loop' && (node.type as any) !== 'parallel_split' && (node.type as any) !== 'comment' && (node.type as any) !== 'refund_stars' && (node.type as any) !== 'edit_star_subscription' && (node.type as any) !== 'get_star_balance' && (node.type as any) !== 'create_invoice_link'
-        && !((node.type as string) === 'send_invoice' && allNodes && invoiceUsesPayButtonVisual(node, allNodes)) ? (
-        <OutputPort portType={node.type === 'input' ? 'input-target' : 'auto-transition'} onPortMouseDown={handlePortMouseDown} isActive={isConnectionSource} />
+        && !splitHttp && !((node.type as string) === 'send_invoice' && allNodes && invoiceUsesPayButtonVisual(node, allNodes)) ? (
+        <OutputPort portType={node.type === 'input' ? 'input-target' : 'auto-transition'} label={singleHttp ? 'После запроса' : undefined}
+          onPortMouseDown={handlePortMouseDown} isActive={isConnectionSource} />
       ) : null}
 
+      {!splitHttp && statusAction}
       </div>}
 
       {/* Основной div узла — только визуальное содержимое */}
@@ -461,7 +476,7 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
         data-canvas-node="true"
         data-node-type={node.type}
         data-node-overview={isOverview ? 'true' : undefined}
-        className={isOverview ? 'relative select-none overflow-hidden rounded-xl border-2 border-border bg-card p-3 text-card-foreground' : cn(
+        className={isOverview ? cn('relative select-none overflow-hidden rounded-xl border-2 border-border bg-card text-card-foreground', isCollectionRequest ? 'p-4' : 'p-3') : cn(
           "bg-white/90 dark:bg-slate-900/90 rounded-2xl border-2 relative select-none",
           // Компактный размер для триггеров и утилит; счёт чуть шире под длинное имя
           (node.type as any) === 'send_invoice' || (node.type as any) === 'create_invoice_link' || (node.type as any) === 'edit_star_subscription'
@@ -471,7 +486,7 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
             : (node.type as any) === 'callback_trigger' || (node.type as any) === 'answer_callback_query'
             ? "p-3 w-52"            : node.type === 'condition' || (node.type as any) === 'parallel_split'
             ? "p-4 w-64"
-            : node.type === 'message'
+            : node.type === 'message' || isCollectionRequest
             ? "p-4 w-80"
             : node.type === 'keyboard'
             ? "p-4"
@@ -493,13 +508,16 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
         onContextMenu={openContextMenu}
         style={{
           position: 'relative',
-          overflow: 'visible',
+          /** В обзоре обрезает содержимое карточки, оставляя видимыми порты разделённого HTTP-узла. */
+          overflow: isOverview && !splitHttp ? 'hidden' : 'visible',
           ...(keyboardNodeWidth != null ? { width: keyboardNodeWidth } : {}),
-          transform: isDragActive ? 'translate3d(0, 0, 0)' : isConnectedToDragging && !isDragActive ? 'scale(1.02)' : undefined,
+          transform: isOverview ? 'none' : isDragActive ? 'translate3d(0, 0, 0)' : isConnectedToDragging ? 'scale(1.02)' : undefined,
           /** 3D-слой нужен только перемещаемой карточке; обзор и покой не создают слой для каждого узла. */
           backfaceVisibility: isDragActive ? 'hidden' : undefined,
           WebkitBackfaceVisibility: isDragActive ? 'hidden' : undefined,
-          boxShadow: isDragActive
+          boxShadow: isOverview
+            ? 'none'
+            : isDragActive
             ? undefined
             : isConnectedToDragging
             ? '0 0 0 2px #8b5cf6, 0 0 20px 4px rgba(139, 92, 246, 0.5), 0 0 40px 8px rgba(139, 92, 246, 0.2)'
@@ -511,8 +529,8 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
             : isHoveredByConnection
             ? '0 0 0 2px #8b5cf6, 0 0 20px 4px rgba(139, 92, 246, 0.5), 0 0 40px 8px rgba(139, 92, 246, 0.2)'
             : undefined,
-          ...(isOverview ? { width: overviewSize?.width ?? 320, height: overviewSize?.height ?? 200,
-            boxShadow: 'none', transform: 'none', overflow: 'hidden' } : {}),
+          ...(isOverview ? { width: overviewSize?.width ?? 320,
+            ...(isCollectionRequest ? { minHeight: overviewSize?.height ?? 200 } : { height: overviewSize?.height ?? 200 }) } : {}),
         }}
       >
         {/** Обе визуальные поверхности сохраняют DOM цели активного touch-жеста при смене уровня детализации. */}
@@ -706,6 +724,8 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
         {node.type === 'condition' && (
           <ConditionNodePreview
             node={node}
+            allNodes={allNodes}
+            projectId={isOverview ? undefined : projectId}
             onPortMouseDown={handlePortMouseDown}
             isConnectionSource={isConnectionSource}
             onButtonPortMount={onButtonPortMount}
@@ -797,6 +817,8 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
           />
         )}
         </div>}
+        {splitHttp && <HttpRoutingPorts overview={isOverview} onPortMouseDown={handlePortMouseDown}
+          onMount={onButtonPortMount} errorAction={statusAction} />}
       </div>
     </div>
   );

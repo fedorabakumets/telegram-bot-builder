@@ -8,13 +8,15 @@
  */
 
 import { DraftConnection } from '../canvas/use-connection-drag';
-import { PORT_COLORS } from './port-colors';
+import { HTTP_ERROR_PORT_COLOR, PORT_COLORS } from './port-colors';
 import { BoundedConnectionsSvg } from './bounded-connections-svg';
 import { connectionBoundsAttribute } from './connection-viewport-geometry';
 
 interface DraftConnectionLayerProps {
   /** Текущее временное соединение (null если не тянем) */
   draftConnection: DraftConnection | null;
+  /** Источник жеста показывает два выхода HTTP. */
+  httpRouting?: boolean;
 }
 
 /**
@@ -23,11 +25,11 @@ interface DraftConnectionLayerProps {
  * @param props - Пропсы компонента
  * @returns SVG-элемент или null
  */
-export function DraftConnectionLayer({ draftConnection }: DraftConnectionLayerProps) {
+export function DraftConnectionLayer({ draftConnection, httpRouting }: DraftConnectionLayerProps) {
   if (!draftConnection) return null;
 
   const { startX, startY, currentX, currentY, portType } = draftConnection;
-  const color = PORT_COLORS[portType];
+  const color = httpRouting && draftConnection.buttonId === 'http_error' ? HTTP_ERROR_PORT_COLOR : PORT_COLORS[portType];
 
   // Кривая Безье от старта до курсора
   const dx = currentX - startX;

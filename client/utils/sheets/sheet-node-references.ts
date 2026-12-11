@@ -3,6 +3,7 @@
  * Используется при дублировании листов для корректного переназначения ID узлов.
  * @module client/utils/sheets/sheet-node-references
  */
+import { SHEET_NODE_REFERENCE_FIELDS } from '@shared/sheets/node-references';
 
 /**
  * Обновляет все ID ссылок на узлы внутри объекта данных.
@@ -18,24 +19,7 @@ export function updateNodeReferencesInData(data: any, nodeIdMap: Map<string, str
 
   const updatedData = JSON.parse(JSON.stringify(data)); // Deep copy
 
-  // Простые ссылки на узлы
-  const nodeRefFields = [
-    'inputTargetNodeId',
-    'targetNodeId',
-    'next_node_id',
-    'nextNodeId',
-    'autoNavigateTarget',
-    'fallbackTarget',
-    'autoTransitionTo',
-    'sourceNodeId',
-    'keyboardNodeId',
-    'sourceMessageNodeId',
-    'refundEmptyTarget',
-    'refundNotFoundTarget',
-    'refundAlreadyRefundedTarget',
-  ];
-
-  for (const field of nodeRefFields) {
+  for (const field of SHEET_NODE_REFERENCE_FIELDS) {
     if (updatedData?.[field] && nodeIdMap.has(updatedData[field])) {
       updatedData[field] = nodeIdMap.get(updatedData[field]);
     }

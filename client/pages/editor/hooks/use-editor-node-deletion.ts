@@ -1,6 +1,7 @@
 /** @fileoverview Единая атомарная команда удаления группы с историей и очисткой привязок клавиатуры. */
 import { useCallback } from 'react';
 import type { Node } from '@shared/schema';
+import { clearDeletedHttpTargets } from '@shared/sheets/node-references';
 import { clearKeyboardNodeId, getKeyboardNodeId } from '@/components/editor/canvas/canvas-node/keyboard-connection';
 
 /** Зависимости удаления текущего листа. */
@@ -19,9 +20,11 @@ export function useEditorNodeDeletion({ saveToHistory, updateNodes, log, selecte
     if (!deleted.size) return;
     saveToHistory();
     log('delete', `Удалено узлов: ${deleted.size}`);
-    updateNodes(nodes => nodes.filter(node => !deleted.has(node.id)).map(node =>
-      deleted.has(getKeyboardNodeId(node.data) ?? '')
-        ? { ...node, data: clearKeyboardNodeId(node.data) } : node));
+    updateNodes(nodes => nodes.filter(node => !deleted.has(node.id)).map(node => {
+      const remaining = clearDeletedHttpTargets(node, deleted);
+      return deleted.has(getKeyboardNodeId(remaining.data) ?? '')
+        ? { ...remaining, data: clearKeyboardNodeId(remaining.data) } : remaining;
+    }));
     if (selectedId && deleted.has(selectedId)) select(null);
   }, [saveToHistory, updateNodes, log, selectedId, select]);
   /** Одиночное удаление использует ту же атомарную команду и очистку привязок. */

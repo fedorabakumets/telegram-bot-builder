@@ -12,6 +12,7 @@ import type { Request, Response } from 'express';
 import { stopBot } from '../../../bots/stopBot';
 import { storage } from '../../../storages/storage';
 import { setBotDesiredStatus } from '../../../bots/setBotDesiredStatus';
+import { requiresBotCommandFence } from '../../../bots/resolveBotCommandFence';
 
 /**
  * Нормализует tokenId из тела запроса.
@@ -22,11 +23,13 @@ import { setBotDesiredStatus } from '../../../bots/setBotDesiredStatus';
 function parseTokenId(raw: unknown): number | undefined {
     if (typeof raw === 'number' && !isNaN(raw)) return raw;
     if (typeof raw === 'string') {
-        const match = raw.match(/(\d+)$/);
-        if (match) {
-            const n = parseInt(match[1], 10);
-            return isNaN(n) ? undefined : n;
+        let digitStart = raw.length;
+        while (digitStart > 0) {
+            const character = raw.charAt(digitStart - 1);
+            if (character < '0' || character > '9') break;
+            digitStart--;
         }
+        if (digitStart < raw.length) return parseInt(raw.slice(digitStart), 10);
     }
     return undefined;
 }
@@ -65,6 +68,11 @@ export async function handleBotStop(req: Request, res: Response): Promise<void> 
         }
 
         const instance = await storage.getBotInstanceByToken(tokenId);
+        /** Отдельный исполнитель запускается через сохранённый экземпляр. Без него остановка уже выполнена. */
+        if (!instance && requiresBotCommandFence()) {
+            res.json({ message: "Бот уже остановлен" });
+            return;
+        }
         /** Передаём версию именно этого запроса, чтобы не остановить более новый запуск. */
         const expectedDesiredGeneration = instance ? await setBotDesiredStatus(instance.id, 'stopped') : undefined;
         if (expectedDesiredGeneration === null) {

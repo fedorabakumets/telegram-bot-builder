@@ -4,6 +4,8 @@
  * Содержит поле редактирования текста сообщения связанного message-узла.
  */
 import { Input } from '@/components/ui/input';
+import { useId } from 'react';
+import type { httpBranchResponseHint } from '../../../api-collections/http-status-branch-guide';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Trash2 } from 'lucide-react';
@@ -18,6 +20,8 @@ import { VariableSelector } from '../variables/variable-selector';
 interface ConditionBranchItemProps {
   /** Ветка условия */
   branch: ConditionBranch;
+  /** Документированное значение кода или класса ответов у этой ветки. */
+  responseHint?: ReturnType<typeof httpBranchResponseHint>;
   /** Имя переменной из родительского узла (для заголовка ветки) */
   variable: string;
   /** Связанный message-узел для этой ветки (null для ветки else) */
@@ -150,7 +154,9 @@ function buildSubscriptionLabel(value: string, mode: 'all' | 'any' | undefined, 
  * @param props - Свойства компонента
  * @returns JSX элемент
  */
-export function ConditionBranchItem({ branch, variable, messageNode, onChange, onDelete, onNodeUpdate, getAllNodesFromAllSheets, textVariables }: ConditionBranchItemProps) {
+export function ConditionBranchItem({ branch, responseHint, variable, messageNode, onChange, onDelete, onNodeUpdate, getAllNodesFromAllSheets, textVariables }: ConditionBranchItemProps) {
+  /** Связывает редактируемое значение с пояснением из спецификации. */
+  const descriptionId = useId();
   /** Операторы, которым требуется одно текстовое значение. */
   const singleValueOperators = new Set<ConditionOperator>(['equals', 'not_equals', 'contains', 'not_contains', 'starts_with', 'ends_with', 'matches_regex', 'greater_than', 'less_than', 'divisible_by', 'is_subscribed', 'is_not_subscribed']);
   const needsValue = singleValueOperators.has(branch.operator) || branch.operator === 'between';
@@ -194,7 +200,7 @@ export function ConditionBranchItem({ branch, variable, messageNode, onChange, o
           value={branch.operator}
           onValueChange={(value) => onChange(branch.id, 'operator', value)}
         >
-          <SelectTrigger className="text-xs h-7 bg-white/60 dark:bg-slate-950/60 border border-violet-300/40 dark:border-violet-700/40 hover:border-violet-400/60 focus:border-violet-500 focus:ring-2 focus:ring-violet-400/30 rounded-md text-violet-900 dark:text-violet-50 min-w-[120px] flex-1">
+          <SelectTrigger aria-describedby={responseHint ? descriptionId : undefined} className="text-xs h-7 bg-white/60 dark:bg-slate-950/60 border border-violet-300/40 dark:border-violet-700/40 hover:border-violet-400/60 focus:border-violet-500 focus:ring-2 focus:ring-violet-400/30 rounded-md text-violet-900 dark:text-violet-50 min-w-[120px] flex-1">
             <SelectValue>{getSelectedLabel(branch.operator, variable, branch.value, branch.value2, branch.subscriptionMode)}</SelectValue>
           </SelectTrigger>
           <SelectContent className="bg-gradient-to-br from-violet-50/95 to-purple-50/90 dark:from-slate-900/95 dark:to-slate-800/95 border border-violet-200/50 dark:border-violet-800/50 shadow-xl">
@@ -214,6 +220,7 @@ export function ConditionBranchItem({ branch, variable, messageNode, onChange, o
         <div className="flex flex-wrap items-center gap-1">
           <Input
             value={branch.value}
+            aria-describedby={responseHint ? descriptionId : undefined}
             onChange={e => onChange(branch.id, 'value', e.target.value)}
             placeholder={isBetween ? 'от (или {переменная})' : 'значение или {переменная}'}
             className="text-sm h-7 flex-1"
@@ -237,6 +244,13 @@ export function ConditionBranchItem({ branch, variable, messageNode, onChange, o
             </>
           )}
         </div>
+      )}
+
+      {responseHint && (
+        <p id={descriptionId} className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+          {responseHint.code !== branch.value && <><code>{responseHint.code}</code>{' — '}</>}
+          {responseHint.description}
+        </p>
       )}
 
       {/* Для subscription-операторов — компонент с chips и полем ввода (без deleteButton — кнопка уже в строке выше) */}

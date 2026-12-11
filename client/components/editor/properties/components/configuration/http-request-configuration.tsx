@@ -9,12 +9,26 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { KeyValueEditor, jsonToPairs, pairsToJson } from '../common/key-value-editor';
+import { HttpResponseSettings } from './http-response-settings';
+import { HttpStatusBranchSettings } from './http-status-branch-settings';
+import { HttpRequestRouting } from './http-request-routing';
+import { HttpRequestTestSection } from './http-request-test-section';
+import type { NodeWithSheet } from '../../utils/node-utils';
+import { HttpRequestParameters } from './http-request-parameters';
+import { HttpRequestUrlField } from './http-request-url-field';
+import { HttpRequestPathFields } from './http-request-path-fields';
+import { readHttpPathTokenOutput } from '@shared/http-path-token-output';
+import type { Variable } from '../../../inline-rich/types';
+import { useHttpRequestAddress } from './use-http-request-address';
 import { HttpAuthEditor } from './http-auth-editor';
+import { HttpVariableField } from '../common/http-variable-field';
+import { HttpOutputVariableField } from '../common/http-output-variable-field';
 import { HttpCurlImport } from './http-curl-import';
-
-/** Доступные HTTP методы */
-const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+import { HTTP_REQUEST_METHODS } from '@shared/api-collections/types';
+import { HttpOperationSource } from '@/components/editor/api-collections/http-operation-label';
+import { HttpOperationDocumentation } from '@/components/editor/api-collections/http-operation-documentation';
+import { useOperationGuide } from '@/components/editor/api-collections/use-operation-guide';
+import { HttpBodyFieldGuide } from '@/components/editor/api-collections/http-body-field-guide';
 
 /**
  * Обёртка секции с отступами
@@ -25,13 +39,24 @@ function Section({ children }: { children: React.ReactNode }) {
   return <div className="px-4 py-3">{children}</div>;
 }
 
+/** Заголовок раздела настроек с необязательным действием справа. */
+interface SectionHeaderProps {
+  /** Название раздела. */
+  title: string;
+  /** Кнопка или выбор формата в одной строке с названием. */
+  children?: React.ReactNode;
+}
+
 /**
- * Заголовок секции
- * @param props - дочерние элементы
- * @returns JSX элемент
+ * Выравнивает название и действие по центру строки и задаёт общий отступ до полей.
+ * @param props - Заголовок и элемент управления разделом.
+ * @returns Строка заголовка в панели свойств.
  */
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-semibold text-foreground mb-2">{children}</p>;
+function SectionHeader({ title, children }: SectionHeaderProps) {
+  return <div className="mb-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <h3 className="min-w-0 text-xs font-semibold leading-4 text-foreground">{title}</h3>
+    {children && <div className="ml-auto flex min-w-0 max-w-full items-center">{children}</div>}
+  </div>;
 }
 
 /** Пропсы чекбокса с подписью */
@@ -67,6 +92,16 @@ function CheckOption({ id, label, checked, onCheckedChange }: CheckOptionProps) 
 
 /** Пропсы компонента настройки HTTP запроса */
 interface HttpRequestConfigurationProps {
+  /** Актуальные ноды текущего листа и ноды остальных листов для поиска связанного условия. */
+  allNodes?: readonly Node[];
+  /** Возможные назначения выходов запроса с названиями листов. */
+  transitionTargets?: Pick<NodeWithSheet, 'node' | 'sheetName'>[];
+  /** Создаёт условие по коду ответа или открывает уже связанное с запросом. */
+  onHttpStatusBranch?: (source: Node, statuses: readonly string[]) => void;
+  /** Переменные редактора для подстановки в поля запроса. */
+  textVariables?: Variable[];
+  /** Проект, в котором редактор ищет описание коллекционной операции. */
+  projectId?: number;
   /** Выбранный узел */
   selectedNode: Node;
   /** Функция обновления данных узла */
@@ -74,113 +109,87 @@ interface HttpRequestConfigurationProps {
 }
 
 /**
- * Конвертирует JSON объект заголовков в массив пар
- * @param raw - JSON строка заголовков
- * @returns массив пар ключ-значение
- */
-function headersToPairs(raw: string | undefined) {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return Object.entries(parsed).map(([key, value], i) => ({
-        id: String(i),
-        key,
-        value: String(value),
-      }));
-    }
-  } catch { /* невалидный JSON */ }
-  return jsonToPairs(raw);
-}
-
-/**
- * Конвертирует массив пар в JSON объект заголовков
- * @param pairs - массив пар ключ-значение
- * @returns JSON строка объекта
- */
-function pairsToHeaders(pairs: ReturnType<typeof headersToPairs>): string {
-  if (!pairs.length) return '';
-  const obj = Object.fromEntries(pairs.map((p) => [p.key, p.value]));
-  return JSON.stringify(obj);
-}
-
-/**
- * Компонент настройки узла HTTP запроса
+ * Настраивает узел HTTP-запроса и передаёт в тест подсказки загруженной операции.
  * @param props - свойства компонента
  * @returns JSX элемент
  */
-export function HttpRequestConfiguration({ selectedNode, onNodeUpdate }: HttpRequestConfigurationProps) {
+export function HttpRequestConfiguration({ projectId, selectedNode, onNodeUpdate, textVariables,
+    allNodes = [], transitionTargets, onHttpStatusBranch }: HttpRequestConfigurationProps) {
   const data = selectedNode.data;
+  /** Связывает пояснение о времени ожидания с числовым полем. */
+  const waitHintId = React.useId();
+  const { guide, unavailable } = useOperationGuide(projectId, data.httpCollectionOperation);
+  const body = guide?.requestBody;
+  const jsonBody = body && /(?:\/|\+)json$/i.test(body.mediaType?.split(';', 1)[0].trim() ?? '');
   const method = (data.httpRequestMethod as string) || 'GET';
   const showBody = method === 'POST' || method === 'PUT' || method === 'PATCH';
 
   /** Обновляет данные узла */
   const upd = (updates: Partial<Node['data']>) => onNodeUpdate(selectedNode.id, updates);
+  const address = useHttpRequestAddress(data, upd, selectedNode.id);
 
   return (
     <div className="space-y-0 divide-y divide-border">
+      {data.httpCollectionOperation && <Section>
+        <SectionHeader title="Операция из коллекции" />
+        <HttpOperationSource operation={data.httpCollectionOperation} />
+        {unavailable && <p role="status" className="mt-1 text-xs text-muted-foreground">Описание операции недоступно. Поля можно заполнить вручную.</p>}
+      </Section>}
+      {data.httpCollectionOperation && guide && <HttpOperationDocumentation
+        documentationUrl={guide.documentationUrl} documentationDescription={guide.documentationDescription} />}
       <Section>
-        <div className="flex items-center justify-between mb-2">
-          <SectionLabel>Запрос</SectionLabel>
-          <HttpCurlImport onImport={upd} />
-        </div>
-        <div className="flex gap-1.5">
-          <Select
-            value={method}
-            onValueChange={(v) => upd({ httpRequestMethod: v as Node['data']['httpRequestMethod'] })}
-          >
-            <SelectTrigger className="w-24 h-8 text-xs font-mono font-bold">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {HTTP_METHODS.map((m) => (
-                <SelectItem key={m} value={m} className="text-xs font-mono font-bold">{m}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Input
-            placeholder="https://api.example.com/endpoint"
-            value={(data.httpRequestUrl as string) || ''}
-            onChange={(e) => upd({ httpRequestUrl: e.target.value })}
-            className="flex-1 h-8 font-mono text-xs"
-          />
-        </div>
+        <SectionHeader title="Запрос">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <Select
+              value={method}
+              onValueChange={(v) => upd({ httpRequestMethod: v as Node['data']['httpRequestMethod'] })}
+            >
+              <SelectTrigger aria-label="HTTP-метод" className="h-7 w-20 text-xs font-mono font-bold">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {HTTP_REQUEST_METHODS.map((m) => (
+                  <SelectItem key={m} value={m} className="text-xs font-mono font-bold">{m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <HttpCurlImport onImport={address.applyAddress} />
+          </div>
+        </SectionHeader>
+        <HttpRequestUrlField key={selectedNode.id} value={address.url} onChange={address.editUrl} textVariables={textVariables}
+          onEditStart={address.startEditing} onEditEnd={address.finishEditing} />
+        {projectId && <HttpRequestTestSection key={`${projectId}:${selectedNode.id}`} projectId={projectId} node={selectedNode}
+          guide={guide ?? undefined} displayUrl={address.url} />}
+      </Section>
+
+      <HttpRequestPathFields key={selectedNode.id} rows={address.pathParameters} parameters={guide?.parameters}
+        tokenVariable={readHttpPathTokenOutput(data)?.name} onTokenVariableChange={address.setTokenVariable}
+        serverPathParameters={guide?.serverPathParameters} textVariables={textVariables} onChange={address.editPath} />
+
+      <Section>
+        <SectionHeader title="Query параметры" />
+        <HttpRequestParameters data={address.queryData} location="query" parameterHints={guide?.parameters}
+          textVariables={textVariables} onUpdate={address.updateQuery} />
       </Section>
 
       <Section>
-        <SectionLabel>Query параметры</SectionLabel>
-        <KeyValueEditor
-          pairs={jsonToPairs((data.httpRequestQueryParams as string) || '')}
-          onChange={(pairs) => upd({ httpRequestQueryParams: pairsToJson(pairs) })}
-          keyPlaceholder="param"
-          valuePlaceholder="значение"
-        />
+        <SectionHeader title="Аутентификация" />
+        <HttpAuthEditor data={data} onUpdate={upd} textVariables={textVariables} />
       </Section>
 
       <Section>
-        <SectionLabel>Аутентификация</SectionLabel>
-        <HttpAuthEditor data={data} onUpdate={upd} />
-      </Section>
-
-      <Section>
-        <SectionLabel>Заголовки</SectionLabel>
-        <KeyValueEditor
-          pairs={headersToPairs(data.httpRequestHeaders as string | undefined)}
-          onChange={(pairs) => upd({ httpRequestHeaders: pairsToHeaders(pairs) })}
-          keyPlaceholder="Content-Type"
-          valuePlaceholder="application/json"
-        />
+        <SectionHeader title="Заголовки" />
+        <HttpRequestParameters data={data} location="header" parameterHints={guide?.parameters} textVariables={textVariables} onUpdate={upd} />
       </Section>
 
       {showBody && (
         <Section>
-          <div className="flex items-center justify-between mb-2">
-            <SectionLabel>Тело запроса</SectionLabel>
+          <SectionHeader title="Тело запроса">
             <Select
               value={(data.httpRequestBodyFormat as string) || 'json'}
               onValueChange={(v) => upd({ httpRequestBodyFormat: v as Node['data']['httpRequestBodyFormat'] })}
             >
-              <SelectTrigger className="h-6 w-36 text-xs">
+              <SelectTrigger aria-label="Формат тела запроса" className="h-7 w-36 max-w-full text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -189,70 +198,51 @@ export function HttpRequestConfiguration({ selectedNode, onNodeUpdate }: HttpReq
                 <SelectItem value="raw" className="text-xs">Raw</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <Textarea
+          </SectionHeader>
+          <HttpVariableField label="тела запроса" value={data.httpRequestBody ?? ''} variables={textVariables} append
+            onChange={value => upd({ httpRequestBody: value })}>
+          <Textarea aria-label="Тело запроса"
             placeholder={'{"key": "{variable}"}'}
             value={(data.httpRequestBody as string) || ''}
             onChange={(e) => upd({ httpRequestBody: e.target.value })}
             className="font-mono text-xs h-24 resize-none"
           />
+          </HttpVariableField>
+          {body && jsonBody && (data.httpRequestBodyFormat ?? 'json') === 'json' && <HttpBodyFieldGuide
+            fields={body.fields} body={data.httpRequestBody ?? ''} rules={body.requiredRules} description={body.description} />}
         </Section>
       )}
 
       <Section>
-        <SectionLabel>Ответ</SectionLabel>
-        <div className="space-y-2">
-          <div className="flex gap-2 items-center">
-            <Label className="text-xs text-muted-foreground w-24 shrink-0">Переменная</Label>
-            <Input
-              placeholder="response"
-              value={(data.httpRequestResponseVariable as string) || ''}
-              onChange={(e) => upd({ httpRequestResponseVariable: e.target.value })}
-              className="h-7 font-mono text-xs flex-1"
-            />
-          </div>
-          <div className="flex gap-2 items-center">
-            <Label className="text-xs text-muted-foreground w-24 shrink-0">Формат</Label>
-            <Select
-              value={(data.httpRequestResponseFormat as string) || 'autodetect'}
-              onValueChange={(v) => upd({ httpRequestResponseFormat: v as Node['data']['httpRequestResponseFormat'] })}
-            >
-              <SelectTrigger className="h-7 text-xs flex-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="autodetect" className="text-xs">Автоопределение</SelectItem>
-                <SelectItem value="json" className="text-xs">JSON</SelectItem>
-                <SelectItem value="xml" className="text-xs">XML</SelectItem>
-                <SelectItem value="text" className="text-xs">Текст</SelectItem>
-                {/* Формат file: ответ сохраняется как base64-строка для медиа-ноды */}
-                <SelectItem value="file" className="text-xs">Файл (base64)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        <HttpResponseSettings data={data} successResponse={guide?.successResponse} textVariables={textVariables} onUpdate={upd} />
       </Section>
 
       <Section>
-        <SectionLabel>Извлечение по пути (опционально)</SectionLabel>
+        <SectionHeader title="Извлечение по пути (опционально)" />
         <div className="space-y-2">
           <div className="flex gap-2 items-center">
             <Label className="text-xs text-muted-foreground w-24 shrink-0">JSON путь</Label>
-            <Input
+            <HttpVariableField label="JSON-пути" value={data.httpRequestResponseJsonPath ?? ''} variables={textVariables} append
+              onChange={value => upd({ httpRequestResponseJsonPath: value })}>
+            <Input aria-label="JSON путь"
               placeholder="exchange.{from_id}.to.{to_id}.xr"
               value={(data.httpRequestResponseJsonPath as string) || ''}
               onChange={(e) => upd({ httpRequestResponseJsonPath: e.target.value })}
               className="h-7 font-mono text-xs flex-1"
             />
+            </HttpVariableField>
           </div>
           <div className="flex gap-2 items-center">
             <Label className="text-xs text-muted-foreground w-24 shrink-0">Сохранить в</Label>
-            <Input
+            <HttpOutputVariableField label="извлечённого значения" variables={textVariables}
+              onSelect={name => upd({ httpRequestResponseExtractTo: name })}>
+            <Input aria-label="Сохранить извлечённое значение в"
               placeholder="extracted_value"
               value={(data.httpRequestResponseExtractTo as string) || ''}
               onChange={(e) => upd({ httpRequestResponseExtractTo: e.target.value })}
               className="h-7 font-mono text-xs flex-1"
             />
+            </HttpOutputVariableField>
           </div>
           <p className="text-[10px] text-muted-foreground">
             Извлекает значение из JSON-ответа по указанному пути. Поддерживает {'{переменные}'}.
@@ -260,19 +250,18 @@ export function HttpRequestConfiguration({ selectedNode, onNodeUpdate }: HttpReq
         </div>
       </Section>
 
-      <Section>
-        <SectionLabel>Статус код (опционально)</SectionLabel>
-        <Input
-          placeholder="status_code"
-          value={(data.httpRequestStatusVariable as string) || ''}
-          onChange={(e) => upd({ httpRequestStatusVariable: e.target.value })}
-          className="h-7 font-mono text-xs"
-        />
-      </Section>
+      <HttpRequestRouting source={selectedNode} onChange={upd}
+        targets={transitionTargets ?? allNodes.map(node => ({ node, sheetName: 'Текущий лист' }))} />
+      <HttpStatusBranchSettings source={selectedNode} allNodes={allNodes} statuses={guide?.responseStatuses} textVariables={textVariables}
+        loading={!!(projectId && data.httpCollectionOperation && !guide && !unavailable)}
+        guideUnavailable={!!data.httpCollectionOperation && (unavailable || !projectId)}
+        onVariableChange={value => upd({ httpRequestStatusVariable: value })} onHttpStatusBranch={onHttpStatusBranch} />
 
       <Section>
-        <SectionLabel>Таймаут (секунды)</SectionLabel>
+        <SectionHeader title="Сколько ждать ответ (секунды)" />
         <Input
+          aria-label="Сколько ждать ответ (секунды)"
+          aria-describedby={waitHintId}
           type="number"
           min={1}
           max={300}
@@ -280,17 +269,21 @@ export function HttpRequestConfiguration({ selectedNode, onNodeUpdate }: HttpReq
           onChange={(e) => upd({ httpRequestTimeout: parseInt(e.target.value) || 30 })}
           className="h-7 w-24 text-xs"
         />
+        <p id={waitHintId} className="mt-1.5 text-xs text-muted-foreground">
+          Если запрос не завершится за это время, нода перестанет ждать.
+        </p>
       </Section>
 
       <Section>
-        <SectionLabel>Опции</SectionLabel>
+        <SectionHeader title="Опции" />
         <div className="space-y-2">
-          <CheckOption
+          {/** Настройка HTTP-ошибок доступна только для пакетного запроса. */}
+          {data.httpRequestBatchEnabled && <CheckOption
             id="ignoreErrors"
             label="Игнорировать HTTP ошибки (4xx, 5xx)"
             checked={!!(data.httpRequestIgnoreHttpErrors)}
             onCheckedChange={(v) => upd({ httpRequestIgnoreHttpErrors: v })}
-          />
+          />}
           <CheckOption
             id="ignoreSsl"
             label="Игнорировать SSL сертификат"
@@ -307,7 +300,7 @@ export function HttpRequestConfiguration({ selectedNode, onNodeUpdate }: HttpReq
       </Section>
 
       <Section>
-        <SectionLabel>Пакетный режим (Batch)</SectionLabel>
+        <SectionHeader title="Пакетный режим (Batch)" />
         <CheckOption
           id="enableBatch"
           label="Параллельные запросы по массиву"
@@ -332,15 +325,6 @@ export function HttpRequestConfiguration({ selectedNode, onNodeUpdate }: HttpReq
                 placeholder="item"
                 value={(data.httpRequestBatchItemVar as string) || 'item'}
                 onChange={(e) => upd({ httpRequestBatchItemVar: e.target.value })}
-                className="h-7 font-mono text-xs flex-1"
-              />
-            </div>
-            <div className="flex gap-2 items-center">
-              <Label className="text-xs text-muted-foreground w-24 shrink-0">Результат</Label>
-              <Input
-                placeholder="results"
-                value={(data.httpRequestBatchResultVariable as string) || ''}
-                onChange={(e) => upd({ httpRequestBatchResultVariable: e.target.value })}
                 className="h-7 font-mono text-xs flex-1"
               />
             </div>
@@ -398,7 +382,7 @@ export function HttpRequestConfiguration({ selectedNode, onNodeUpdate }: HttpReq
       </Section>
 
       <Section>
-        <SectionLabel>Пагинация</SectionLabel>
+        <SectionHeader title="Пагинация" />
         <CheckOption
           id="enablePagination"
           label="Включить пагинацию"

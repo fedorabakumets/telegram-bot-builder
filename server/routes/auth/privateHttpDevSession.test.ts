@@ -1,12 +1,12 @@
-/** @fileoverview Проверки сессионной cookie при прямом сетевом HTTP в режиме разработки. */
+/** @fileoverview Проверки сессионной cookie при прямом сетевом HTTP в режиме разработки. Для сетевых сценариев используются вымышленные IPv4-адреса. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shouldUseSecureSessionCookie } from '../../utils/resolveSessionCookie';
 
 /** Подключение рабочего компьютера к панели по приватному IPv4. */
 const request = {
   secure: false,
-  headers: { host: '192.168.1.116:5000' },
-  socket: { localAddress: '192.168.1.116', localPort: 5000, remoteAddress: '192.168.1.42' },
+  headers: { host: '10.0.0.1:5000' },
+  socket: { localAddress: '10.0.0.1', localPort: 5000, remoteAddress: '10.0.0.2' },
 };
 
 describe('Сессионная cookie по сетевому HTTP в dev', () => {
@@ -35,10 +35,10 @@ describe('Сессионная cookie по сетевому HTTP в dev', () => 
   });
 
   it('проверяет заданный CIDR даже при прослушивании всех интерфейсов', () => {
-    vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', '192.168.1.0/24');
+    vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', '10.0.0.0/24');
     expect(shouldUseSecureSessionCookie(request)).toBe(false);
     expect(shouldUseSecureSessionCookie({
-      ...request, socket: { ...request.socket, remoteAddress: '192.168.2.42' },
+      ...request, socket: { ...request.socket, remoteAddress: '10.0.1.2' },
     })).toBe(true);
     vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', '0.0.0.0/0');
     expect(shouldUseSecureSessionCookie(request)).toBe(true);

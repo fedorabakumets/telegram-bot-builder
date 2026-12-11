@@ -5,10 +5,14 @@
 import { Node } from '@shared/schema';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { HttpVariableField } from '../common/http-variable-field';
+import type { Variable } from '../../../inline-rich/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /** Пропсы компонента редактора аутентификации */
 interface HttpAuthEditorProps {
+  /** Переменные, доступные в настройках аутентификации. */
+  textVariables?: Variable[];
   /** Данные узла */
   data: Node['data'];
   /** Обработчик обновления данных */
@@ -29,8 +33,26 @@ const AUTH_TYPES = [
  * @param props - свойства компонента
  * @returns JSX элемент
  */
-export function HttpAuthEditor({ data, onUpdate }: HttpAuthEditorProps) {
+export function HttpAuthEditor({ data, onUpdate, textVariables }: HttpAuthEditorProps) {
   const authType = (data.httpRequestAuthType as string) || 'none';
+
+  /**
+   * Рисует поле аутентификации с подстановкой переменной.
+   * @param field - Ключ текстового значения в настройках запроса.
+   * @param label - Имя поля для кнопки выбора.
+   * @param placeholder - Пример значения.
+   * @param type - Режим отображения значения.
+   * @returns Поле аутентификации с меню переменных.
+   */
+  const renderField = (field: `httpRequestAuth${'BearerToken' | 'BasicUsername' | 'BasicPassword' | 'HeaderName' | 'HeaderValue' | 'QueryName' | 'QueryValue'}`, label: string,
+    placeholder: string, type = 'text') => {
+    const value = data[field] ?? '';
+    const change = (next: string) => onUpdate({ [field]: next });
+    return <HttpVariableField label={label} value={value} variables={textVariables} onChange={change}>
+      <Input type={type} aria-label={label} value={value} onChange={event => change(event.target.value)}
+        placeholder={placeholder} className="h-7 text-xs font-mono" />
+    </HttpVariableField>;
+  };
 
   return (
     <div className="space-y-2">
@@ -53,12 +75,7 @@ export function HttpAuthEditor({ data, onUpdate }: HttpAuthEditorProps) {
       {authType === 'bearer' && (
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Токен</Label>
-          <Input
-            value={(data.httpRequestAuthBearerToken as string) || ''}
-            onChange={(e) => onUpdate({ httpRequestAuthBearerToken: e.target.value })}
-            placeholder="Bearer токен"
-            className="h-7 text-xs font-mono"
-          />
+          {renderField('httpRequestAuthBearerToken', 'токена', 'Bearer токен')}
         </div>
       )}
 
@@ -66,22 +83,11 @@ export function HttpAuthEditor({ data, onUpdate }: HttpAuthEditorProps) {
         <div className="space-y-1.5">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Логин</Label>
-            <Input
-              value={(data.httpRequestAuthBasicUsername as string) || ''}
-              onChange={(e) => onUpdate({ httpRequestAuthBasicUsername: e.target.value })}
-              placeholder="username"
-              className="h-7 text-xs font-mono"
-            />
+            {renderField('httpRequestAuthBasicUsername', 'логина', 'username')}
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Пароль</Label>
-            <Input
-              type="password"
-              value={(data.httpRequestAuthBasicPassword as string) || ''}
-              onChange={(e) => onUpdate({ httpRequestAuthBasicPassword: e.target.value })}
-              placeholder="password"
-              className="h-7 text-xs font-mono"
-            />
+            {renderField('httpRequestAuthBasicPassword', 'пароля', 'password', 'password')}
           </div>
         </div>
       )}
@@ -90,21 +96,11 @@ export function HttpAuthEditor({ data, onUpdate }: HttpAuthEditorProps) {
         <div className="space-y-1.5">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Имя заголовка</Label>
-            <Input
-              value={(data.httpRequestAuthHeaderName as string) || ''}
-              onChange={(e) => onUpdate({ httpRequestAuthHeaderName: e.target.value })}
-              placeholder="X-API-Key"
-              className="h-7 text-xs font-mono"
-            />
+            {renderField('httpRequestAuthHeaderName', 'имени заголовка аутентификации', 'X-API-Key')}
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Значение</Label>
-            <Input
-              value={(data.httpRequestAuthHeaderValue as string) || ''}
-              onChange={(e) => onUpdate({ httpRequestAuthHeaderValue: e.target.value })}
-              placeholder="значение заголовка"
-              className="h-7 text-xs font-mono"
-            />
+            {renderField('httpRequestAuthHeaderValue', 'значения заголовка аутентификации', 'значение заголовка')}
           </div>
         </div>
       )}
@@ -113,21 +109,11 @@ export function HttpAuthEditor({ data, onUpdate }: HttpAuthEditorProps) {
         <div className="space-y-1.5">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Имя параметра</Label>
-            <Input
-              value={(data.httpRequestAuthQueryName as string) || ''}
-              onChange={(e) => onUpdate({ httpRequestAuthQueryName: e.target.value })}
-              placeholder="api_key"
-              className="h-7 text-xs font-mono"
-            />
+            {renderField('httpRequestAuthQueryName', 'имени параметра аутентификации', 'api_key')}
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Значение</Label>
-            <Input
-              value={(data.httpRequestAuthQueryValue as string) || ''}
-              onChange={(e) => onUpdate({ httpRequestAuthQueryValue: e.target.value })}
-              placeholder="значение параметра"
-              className="h-7 text-xs font-mono"
-            />
+            {renderField('httpRequestAuthQueryValue', 'значения параметра аутентификации', 'значение параметра')}
           </div>
         </div>
       )}

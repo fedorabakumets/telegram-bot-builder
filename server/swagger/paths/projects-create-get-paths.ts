@@ -5,6 +5,7 @@
 
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
+import { collectionError } from '../schemas/api-collections';
 import {
   MessageErrorSchema,
   UnauthorizedSchema,
@@ -44,6 +45,7 @@ export function registerProjectsCreateGetPaths(
       "поле в body игнорируется. После insert создаётся таблица `_content`, " +
       "шлётся live-событие `projects-changed`.\n\n" +
       "**Тело:** `name` обязателен; `data` — опциональный стартовый сценарий.\n\n" +
+      "При переносе проекта можно передать массив документов OpenAPI в `apiCollections` (либо в `data.apiCollections`). Каждая коллекция проходит повторную проверку и получает собственный ID в создаваемом проекте.\n\n" +
       "**Клиент:** home, сайдбар, NoProjectsScreen, импорт.\n\n" +
       "```bash\n" +
       "curl -s -X POST http://localhost:5000/api/projects -b cookies.txt \\\n" +
@@ -90,6 +92,14 @@ export function registerProjectsCreateGetPaths(
             example: CREATE_PROJECT_UNAUTHORIZED_EXAMPLE,
           },
         },
+      },
+      413: {
+        description: "Размер описания импортируемой коллекции превышает 2 МиБ",
+        content: { "application/json": { schema: collectionError } },
+      },
+      422: {
+        description: "Некорректное поле apiCollections или ошибка в одном из документов коллекции",
+        content: { "application/json": { schema: collectionError } },
       },
       500: {
         description: "Ошибка БД / создания",

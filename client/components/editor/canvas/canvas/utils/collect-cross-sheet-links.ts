@@ -14,6 +14,7 @@
 
 import { Node } from '@/types/bot';
 import { CanvasSheet } from '@shared/schema';
+import { hasHttpRoutingPorts, httpRoutingLinks, type HttpRoutingPort } from '../../canvas-node/http-routing-connections';
 import {
   findInvoiceHostForKeyboard,
   findPayButtonOnKeyboard,
@@ -34,6 +35,8 @@ export interface CrossSheetLink {
   targetSheetName: string;
   /** Тип связи */
   connectionType: string;
+  /** Строка исхода HTTP, когда у узла раздельные выходы. */
+  httpPort?: HttpRoutingPort;
 }
 
 /**
@@ -89,6 +92,7 @@ function tryAddLink(
   connectionType: string,
   currentSheetNodeIds: Set<string>,
   otherNodesMap: Map<string, NodeSheetMapping>,
+  httpPort?: HttpRoutingPort,
 ): void {
   if (!targetId) return;
   if (currentSheetNodeIds.has(targetId)) return;
@@ -100,6 +104,7 @@ function tryAddLink(
     targetSheetId: mapping.sheetId,
     targetSheetName: mapping.sheetName,
     connectionType,
+    ...(httpPort ? { httpPort } : {}),
   });
 }
 
@@ -123,6 +128,9 @@ export function collectCrossSheetLinks(
   for (const node of currentNodes) {
     const data = node.data as any;
     const type = node.type as string;
+    for (const link of httpRoutingLinks(node)) {
+      tryAddLink(links, node.id, link.target, link.type, currentNodeIds, otherNodesMap, link.port);
+    }
 
     // 1. Автопереход (исключаем loop и триггеры — у них своя обработка)
     const isTrigger = [
@@ -133,7 +141,7 @@ export function collectCrossSheetLinks(
     ].includes(type);
 
     if (
-      data?.enableAutoTransition
+      !hasHttpRoutingPorts(node) && data?.enableAutoTransition
       && data?.autoTransitionTo
       && type !== 'loop'
       && !isTrigger
@@ -271,6 +279,10 @@ export function collectIncomingCrossSheetLinks(
     for (const node of sheetNodes) {
       const data = node.data as any;
       const type = node.type as string;
+      for (const link of httpRoutingLinks(node)) {
+        if (currentNodeIds.has(link.target)) links.push({ sourceNodeId: node.id, targetNodeId: link.target,
+          targetSheetId: sheet.id, targetSheetName: sheet.name, connectionType: link.type, httpPort: link.port });
+      }
 
       const isTrigger = [
         'command_trigger', 'text_trigger', 'incoming_message_trigger',
@@ -281,7 +293,7 @@ export function collectIncomingCrossSheetLinks(
 
       // 1. Автопереход (счёт с pay-клавиатурой — портал от кнопки, не от счёта)
       if (
-        data?.enableAutoTransition
+        !hasHttpRoutingPorts(node) && data?.enableAutoTransition
         && data?.autoTransitionTo
         && type !== 'loop'
         && !isTrigger
