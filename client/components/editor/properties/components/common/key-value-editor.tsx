@@ -25,6 +25,8 @@ interface KeyValueEditorProps {
   pairs: KeyValuePair[];
   /** При переданном списке справа от значения доступен выбор переменной. */
   textVariables?: Variable[];
+  /** Позволяет разворачивать свободный текст в строках query. */
+  expandableValues?: boolean;
   /** Обработчик изменения списка */
   onChange: (pairs: KeyValuePair[], editedValueId?: string) => void;
   /** Плейсхолдер для поля ключа */
@@ -99,6 +101,7 @@ export function jsonToPairs(json: string): KeyValuePair[] {
 export function KeyValueEditor({
   pairs,
   textVariables,
+  expandableValues,
   onChange,
   keyPlaceholder = 'Ключ',
   valuePlaceholder = 'Значение',
@@ -126,7 +129,7 @@ export function KeyValueEditor({
   return (
     <div className="space-y-1.5">
       {pairs.map((pair) => <KeyValueRow key={pair.id} pair={pair} hint={getHint?.(pair.key)} fixed={fixedRow?.(pair.id)}
-        textVariables={textVariables}
+        textVariables={textVariables} expandableValue={expandableValues}
         storedEmpty={isStoredEmpty?.(pair.id)}
         omitted={isOmitted?.(pair.id)}
         onOmit={onOmit && (() => onOmit(pair))}

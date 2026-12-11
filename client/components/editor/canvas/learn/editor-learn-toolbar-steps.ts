@@ -39,12 +39,12 @@ export const EDITOR_LEARN_TOOLBAR_STEPS: EditorLearnStep[] = [
     id: 'tb-zoom',
     title: 'Масштаб',
     focus: 'none',
-    spotlight: '[data-canvas-controls]',
+    spotlight: '[data-canvas-zoom-controls]',
     task: 'click',
-    clickTarget: '[data-canvas-controls] [aria-label="Уместить"]',
-    waitHint: 'Нажмите «Уместить» слева на холсте',
+    clickTarget: '[data-canvas-zoom-controls] [aria-label="Уместить"]',
+    waitHint: 'Нажмите «Уместить» в панели масштаба',
     text:
-      'Слева на холсте расположены кнопки масштаба. Команда «Уместить» (Ctrl + 1) показывает весь бот сразу. ' +
+      'Команда «Уместить» (Ctrl + 1) показывает весь бот сразу. ' +
       'Нажмите её — поле подстроится под все блоки.',
   },
   {

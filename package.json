@@ -48,6 +48,7 @@
     "delete-bots-from-users": "tsx --tsconfig tsconfig.node.json scripts/delete-bots-from-users.ts",
     "backfill:token-segmentation": "tsx --tsconfig tsconfig.node.json scripts/backfill-token-segmentation.ts",
     "start": "node dist/server/index.js",
+    "start:local": "cross-env NODE_ENV=production HOST=127.0.0.1 npm start",
     "runner": "tsx --tsconfig tsconfig.node.json server/runner/index.ts",
     "build": "npm run build:client && npm run build:server",
     "build:client": "vite build --mode production --config vite.config.ts",

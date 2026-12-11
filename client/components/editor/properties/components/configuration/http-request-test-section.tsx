@@ -1,5 +1,5 @@
 /** @fileoverview Ручная проверка текущего HTTP-запроса и просмотр последнего ответа в панели ноды. */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, Play } from 'lucide-react';
 import type { Node } from '@shared/schema';
 import type { OperationTemplate } from '@shared/api-collections/types';
@@ -50,6 +50,8 @@ function RequestTestForm({ projectId, node, guide, displayUrl, stored }: Props &
   const [editedText, setText] = useState<string>();
   const [tokenId, setTokenId] = useState<number>();
   const [examplesOpened, setExamplesOpened] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ /** Поле, которое нужно заполнить перед проверкой. */ field: 'textarea' | 'select' }>();
+  const inputsRef = useRef<HTMLDivElement>(null);
   const prefix = useId();
   const test = useHttpRequestTest(projectId, node.id);
   const result = test.result ?? stored.result;
@@ -59,10 +61,9 @@ function RequestTestForm({ projectId, node, guide, displayUrl, stored }: Props &
   const examples = { ...Object.fromEntries(queryExamples.map(field => [field.name, field.value])), ...variableExamples };
   const text = editedText ?? (examplesOpened && Object.keys(examples).length ? JSON.stringify(examples, null, 2) : '');
   const parsed = parseHttpTestVariables(text);
-  /** Проверяет только ссылки без готового значения, сохраняя пользовательский формат вложенного JSON. */
-  const missing = Object.entries(variableExamples ?? {}).filter(([name, value]) => value === null &&
-    (readHttpTestVariable(parsed.variables ?? {}, name) == null || readHttpTestVariable(parsed.variables ?? {}, name) === ''))
-    .map(([name]) => name);
+  /** Явный null считается заданным значением, чтобы показать ответ внешнего API. */
+  const missing = Object.keys(variableExamples ?? {})
+    .filter(name => readHttpTestVariable(parsed.variables ?? {}, name) === undefined);
   /** Показывает пустые параметры адреса рядом с тестовым JSON. */
   const query = new URLSearchParams(splitHttpPathUrl(displayUrl ?? node.data.httpRequestUrl ?? '').suffix.split('#', 1)[0]);
   const queryValues = new Map<string, string>();
@@ -81,6 +82,13 @@ function RequestTestForm({ projectId, node, guide, displayUrl, stored }: Props &
     /^https:\/\/api\.telegram\.org(?::443)?\/bot\{(?:token|bot_token)\}\//i.test(node.data.httpRequestUrl ?? '');
   const InputsIcon = inputsOpen ? ChevronDown : ChevronRight;
   const ResultIcon = resultOpen ? ChevronDown : ChevronRight;
+  const preflightMessage = needsBot ? 'Выберите подключение бота.' : missing.length
+    ? 'Добавьте недостающие переменные в тестовый JSON.' : undefined;
+
+  /** Переносит фокус после раскрытия параметров и прокручивает панель к полю. */
+  useEffect(() => {
+    if (focusRequest) inputsRef.current?.querySelector<HTMLElement>(focusRequest.field)?.focus();
+  }, [focusRequest]);
 
   /** Раскрывает настройки, сохраняя введённые значения в текущей панели. */
   function toggleInputs() {
@@ -94,8 +102,10 @@ function RequestTestForm({ projectId, node, guide, displayUrl, stored }: Props &
     if (needsBot || missing.length) {
       setExamplesOpened(true);
       setInputsOpen(true);
+      setFocusRequest({ field: needsBot ? 'select' : 'textarea' });
       return;
     }
+    setFocusRequest(undefined);
     const response = await test.run({ data: applyHttpTestQueryExamples(node.data, queryValues),
       ...(Object.keys(parsed.variables).length > 0 && { variables: parsed.variables }),
       ...(tokenId !== undefined && { tokenId }) });
@@ -123,12 +133,13 @@ function RequestTestForm({ projectId, node, guide, displayUrl, stored }: Props &
         : node.data.httpRequestEnablePagination ? 'Будет отправлен один запрос по указанному URL без перехода к следующим страницам.'
         : 'Кнопка отправляет реальный запрос по указанному URL.'}
     </p>
+    {focusRequest && preflightMessage && <p role="alert" className="text-xs text-destructive">{preflightMessage}</p>}
     {!batch && <div>
       <button type="button" aria-expanded={inputsOpen} aria-controls={prefix + '-inputs'} disabled={test.pending}
         onClick={toggleInputs} className="inline-flex min-h-7 items-center gap-1 rounded text-xs font-medium hover:underline disabled:opacity-60">
         <InputsIcon aria-hidden className="size-3.5" />Параметры проверки
       </button>
-      {inputsOpen && <div id={prefix + '-inputs'} className="mt-1">
+      {inputsOpen && <div ref={inputsRef} id={prefix + '-inputs'} className="mt-1">
         <HttpRequestTestInputs projectId={projectId} variablesText={text} botTokenId={tokenId} disabled={test.pending}
           emptyQueryNames={emptyQueryNames} exampleQueryNames={queryExamples.map(field => field.name)} missingVariables={missing}
           onVariablesTextChange={setText} onBotTokenIdChange={setTokenId} />

@@ -28,6 +28,8 @@ export interface CollectionOperation {
   operationId?: string;
   /** Заголовок для показа. */
   summary?: string;
+  /** Имена категорий из тегов OpenAPI. */
+  tags?: string[];
   /** Дополнительные свойства разбора операции. */
   [key: string]: unknown;
 }

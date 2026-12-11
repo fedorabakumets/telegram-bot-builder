@@ -1,4 +1,4 @@
-/** @fileoverview Проверка безопасных параметров сессии для обычного и локального запуска. */
+/** @fileoverview Проверка безопасных параметров сессии для обычного и локального запуска. Для сетевых сценариев используются вымышленные IPv4-адреса. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request } from 'express';
 import { applySessionCookiePolicy, shouldUseSecureSessionCookie } from '../../utils/resolveSessionCookie';
@@ -10,6 +10,13 @@ const localRequest = {
   socket: { localAddress: '127.0.0.1', remoteAddress: '127.0.0.1' },
 };
 
+/** Прямое подключение к панели с клиента из доверенной подсети. */
+const privateRequest = {
+  secure: false,
+  headers: { host: '10.0.0.1:5000' },
+  socket: { localAddress: '10.0.0.1', localPort: 5000, remoteAddress: '10.0.0.2' },
+};
+
 describe('Флаги сессионной cookie', () => {
   beforeEach(() => {
     vi.stubEnv('NODE_ENV', 'production');
@@ -17,6 +24,7 @@ describe('Флаги сессионной cookie', () => {
     vi.stubEnv('API_BASE_URL', undefined);
     vi.stubEnv('WEBHOOK_BASE_URL', undefined);
     vi.stubEnv('COOKIE_SECURE', undefined);
+    vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', undefined);
     vi.stubEnv('RAILWAY_PUBLIC_DOMAIN', undefined);
     vi.stubEnv('RAILWAY_STATIC_URL', undefined);
   });
@@ -25,6 +33,7 @@ describe('Флаги сессионной cookie', () => {
 
   it('включает Secure по умолчанию в production, даже без внешнего URL', () => {
     expect(shouldUseSecureSessionCookie(localRequest)).toBe(true);
+    expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);
   });
 
   it('ограничивает исключение для локального HTTP привязкой к loopback', () => {
@@ -50,7 +59,7 @@ describe('Флаги сессионной cookie', () => {
     })).toBe(false);
   });
 
-  it('включает Secure для сетевого соседа и запросов через HTTPS-прокси в режиме разработки', () => {
+  it('сохраняет Secure для внешних адресов и запросов через HTTPS-прокси в режиме разработки', () => {
     vi.stubEnv('NODE_ENV', 'development');
     expect(shouldUseSecureSessionCookie({
       ...localRequest, socket: { ...localRequest.socket, remoteAddress: '192.0.2.10' },
@@ -66,5 +75,55 @@ describe('Флаги сессионной cookie', () => {
     const cookie = { secure: false, sameSite: 'lax', httpOnly: true, maxAge: 1000 };
     applySessionCookiePolicy({ ...localRequest, session: { cookie } } as unknown as Request);
     expect(cookie).toEqual({ secure: true, sameSite: 'none', httpOnly: true, maxAge: 1000 });
+  });
+
+  describe('Прямой HTTP из разрешённой подсети', () => {
+    beforeEach(() => {
+      vi.stubEnv('HOST', '10.0.0.1');
+      vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', '10.0.0.0/24');
+    });
+
+    it.each(['development', 'production'])('разрешает сессию в режиме %s после явной настройки', mode => {
+      vi.stubEnv('NODE_ENV', mode);
+      expect(shouldUseSecureSessionCookie(privateRequest)).toBe(false);
+    });
+
+    it.each(['10.0.1.2', '203.0.113.42'])('сохраняет Secure для клиента вне подсети %s', remoteAddress => {
+      const socket = { ...privateRequest.socket, remoteAddress };
+      expect(shouldUseSecureSessionCookie({ ...privateRequest, socket })).toBe(true);
+    });
+
+    it.each(['0.0.0.0/0', '10.0.0.0/7', '10.0.0.0/33', '10.0.0.0/24/24', '203.0.113.0/24'])(
+      'сохраняет Secure при недопустимой настройке %s', cidr => {
+        vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', cidr);
+        expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);
+      },
+    );
+
+    it.each(['10.0.0.3:5000', '10.0.0.1:5001', '10.0.0.1'])(
+      'сохраняет Secure при несовпадении Host %s с TCP-адресом', host => {
+        expect(shouldUseSecureSessionCookie({ ...privateRequest, headers: { host } })).toBe(true);
+      },
+    );
+
+    it('сохраняет Secure на другом интерфейсе и при прослушивании всех интерфейсов', () => {
+      const socket = { ...privateRequest.socket, localAddress: '10.0.0.3' };
+      expect(shouldUseSecureSessionCookie({ ...privateRequest, socket })).toBe(true);
+      vi.stubEnv('HOST', '0.0.0.0');
+      expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);
+    });
+
+    it.each(['forwarded', 'x-forwarded-for', 'x-forwarded-proto', 'x-real-ip', 'via'])(
+      'сохраняет Secure при наличии заголовка %s', header => {
+        const headers = { ...privateRequest.headers, [header]: 'proxy' };
+        expect(shouldUseSecureSessionCookie({ ...privateRequest, headers })).toBe(true);
+      },
+    );
+
+    it('сохраняет Secure при HTTPS и явной настройке COOKIE_SECURE', () => {
+      expect(shouldUseSecureSessionCookie({ ...privateRequest, secure: true })).toBe(true);
+      vi.stubEnv('COOKIE_SECURE', 'true');
+      expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);
+    });
   });
 });

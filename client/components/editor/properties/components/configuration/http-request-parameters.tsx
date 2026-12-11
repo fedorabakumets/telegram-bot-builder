@@ -101,6 +101,7 @@ export function HttpRequestParameters({ data, location, parameterHints, textVari
       label={isHeader ? 'Добавить заголовок из коллекции' : 'Добавить query-параметр из коллекции'}
       onAdd={addParameter} />}
     <KeyValueEditor pairs={rows} onChange={savePairs} getHint={name => hints.get(normalize(name))}
+      expandableValues={!isHeader}
       textVariables={textVariables}
       onOmit={row => savePairs(rows, undefined, row.id)}
       isStoredEmpty={id => savedEmpty.has(id)}

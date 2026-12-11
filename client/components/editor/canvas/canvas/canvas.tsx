@@ -52,6 +52,7 @@ import {
 import { PortType } from '../canvas-node/port-colors';
 import { getCanvasViewportMetrics, screenPointToCanvasPoint } from './utils/canvas-coordinate-utils';
 import { collectionPlacementViewport, revealPlacementDelta } from '../../api-collections/canvas-placement-viewport';
+import { collectionOperationDragType, takeCollectionOperationDrag } from '../../api-collections/operation-drag';
 import { collectCrossSheetLinks, collectIncomingCrossSheetLinks } from './utils/collect-cross-sheet-links';
 
 import { toast } from '@/hooks/use-toast';
@@ -1568,6 +1569,12 @@ export function Canvas({
       return getCenterPosition();
     };
 
+    /** Использует ту же точку размещения, что и при перетаскивании обычной ноды. */
+    if (e.dataTransfer.types.includes(collectionOperationDragType)) {
+      takeCollectionOperationDrag(e.dataTransfer, projectId, botData?.activeSheetId)?.(getDropPosition());
+      return;
+    }
+
     // Проверяем сначала command_preset
     const presetData = e.dataTransfer.getData('application/command-preset');
     if (presetData) {
@@ -1663,7 +1670,7 @@ export function Canvas({
 
     addAction('add', `Добавлен узел "${component.type}"`);
     onNodeAdd(newNode);
-  }, [onNodeAdd, panRef, zoomRef, getCenterPosition, addAction]);
+  }, [onNodeAdd, panRef, zoomRef, getCenterPosition, addAction, projectId, botData?.activeSheetId]);
 
   // Обработчик canvas-drop события для touch устройств  
   const handleCanvasDrop = useCallback((e: CustomEvent) => {
@@ -2029,6 +2036,7 @@ export function Canvas({
         onZoomOut={zoomOut}
         onFit={fitToContent}
         canFit={nodes.length > 0}
+        attachToSearch={canvasView !== 'json'}
         isFullscreen={isFullscreen}
         onToggleFullscreen={toggleFullscreen}
       />

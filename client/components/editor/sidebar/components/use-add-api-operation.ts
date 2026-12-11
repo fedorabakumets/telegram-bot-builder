@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CollectionMeta, CollectionOperation, OperationTemplate } from '@shared/api-collections/types';
+import type { Node } from '@shared/schema';
 import { buildCollectionComponent, operationTemplateWarnings } from '@/components/editor/api-collections/operation-template';
 import { operationResourceUrl } from '@/components/editor/api-collections/use-operation-guide';
 import { toast } from '@/hooks/use-toast';
@@ -35,8 +36,9 @@ export function useAddApiOperation({ projectId, activeSheetId, collection, onCom
   /**
    * Получает настройки выбранной операции и передаёт их действию редактора.
    * @param operation - Выбранная пара HTTP-метода и шаблона пути.
+   * @param position - Точка сброса на холст, если метод перетащили.
    */
-  async function add(operation: CollectionOperation) {
+  async function add(operation: CollectionOperation, position?: Node['position']) {
     if (!onComponentAdd || active.current) return;
     const request = new AbortController();
     const session = collectionSessionSignal(cache);
@@ -58,7 +60,8 @@ export function useAddApiOperation({ projectId, activeSheetId, collection, onCom
       if (!newer) cache.setQueryData(key, loaded);
       const component = buildCollectionComponent(collection, template);
       const warnings = operationTemplateWarnings(template);
-      onComponentAdd(component);
+      if (position) onComponentAdd(component, position);
+      else onComponentAdd(component);
       if (warnings.length) toast({ title: 'Проверьте настройки HTTP-запроса', description: warnings.join(' ') });
     } catch {
       if (!request.signal.aborted) setFailure(operation);

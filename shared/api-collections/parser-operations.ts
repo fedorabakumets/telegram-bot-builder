@@ -3,6 +3,7 @@ import { MAX_OPERATIONS, MAX_SPEC_BYTES, type CollectionOperation } from './type
 import { childPointer, dereference, invalid, objectAt, owns, type Fields } from './parser-tree';
 import { inputWarnings } from './parser-input-warnings';
 import { parameterKey } from './operation-fields';
+import { operationTags } from './operation-tags';
 
 /** Допустимые операции элемента пути в OpenAPI 3.0 и 3.1. */
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
@@ -67,7 +68,9 @@ export function indexOperations(document: Fields, warnings: Set<string>): Collec
       const operation = objectAt(item[method], at + '/' + method);
       inspect(operation, at + '/' + method);
       if (operations.length >= MAX_OPERATIONS) invalid('Превышено допустимое число операций.', '/paths');
-      const entry: CollectionOperation = { method: method.toUpperCase(), path };
+      /** Индекс хранит категории для построения групп в палитре. */
+      const tags = operationTags(operation.tags);
+      const entry: CollectionOperation = { method: method.toUpperCase(), path, ...(tags.length && { tags }) };
       for (const key of ['summary', 'operationId'] as const) {
         const label = operation[key];
         if (typeof label === 'string' && label.trim()) entry[key] = label.trim();
