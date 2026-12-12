@@ -99,6 +99,9 @@ async def click_callback(client, target, message_id, data, response_mode, second
                     if seconds and response_mode == "new_message":
                         latest = await client.get_messages(target, limit=1)
                         last_id = latest[0].id if latest else message_id
+                    if response_mode == "screen_change":
+                        from telethon_broker_events import click_until_screen_change
+                        return await click_until_screen_change(client, target, message, button)
                     answer = await button.click()
                     response = None
                     if seconds and response_mode == "new_message":

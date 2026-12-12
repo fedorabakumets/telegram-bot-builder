@@ -54,6 +54,50 @@ def attach_events(client):
         journal.handlers.append((handler, builder))
 
 
+async def click_until_screen_change(client, target, message, button):
+    """Завершает единственное нажатие по ответу Telegram или смене экрана в личном чате."""
+    peer = await client.get_peer_id(target)
+    if peer <= 0 or message.out or message.sender_id != peer:
+        raise BrokerError("INVALID_ARGS", "Нужна входящая кнопка в личном чате")
+    attach_events(client)
+    journal = _journals[client]
+    original = encode_message(message)
+    cursor = journal.cursor
+
+    async def changed():
+        """Пропускает старые события, чужие чаты и правки без изменения содержимого."""
+        nonlocal cursor
+        async with journal.condition:
+            while True:
+                for item in journal.items:
+                    if item["sequence"] <= cursor:
+                        continue
+                    cursor = item["sequence"]
+                    reply = item["message"]
+                    if item["chat_id"] != peer or reply["sender_id"] != peer or reply["out"]:
+                        continue
+                    if item["kind"] == "new" and reply["id"] > message.id:
+                        return reply
+                    if item["kind"] == "edited" and reply["id"] == message.id and (
+                        reply["text"] != original["text"] or reply["buttons"] != original["buttons"]
+                    ):
+                        return reply
+                await journal.condition.wait()
+
+    click = asyncio.create_task(button.click())
+    screen = asyncio.create_task(changed())
+    try:
+        await asyncio.wait((click, screen), return_when=asyncio.FIRST_COMPLETED)
+        if click.done():
+            return {"message": getattr(click.result(), "message", None), "response": None}
+        return {"message": None, "response": screen.result()}
+    finally:
+        for task in (click, screen):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(click, screen, return_exceptions=True)
+
+
 def detach_events(client):
     """Снимает подписки только при закрытии владельцем всего общего клиента."""
     journal = _journals.pop(client, None)

@@ -72,7 +72,9 @@ async def _click(client, args):
     except (ValueError, binascii.Error):
         raise _invalid() from None
     response_mode = args.get("response_mode", "new_message")
-    if not 1 <= len(data) <= 64 or response_mode not in ("new_message", "edited_message"):
+    if not 1 <= len(data) <= 64 or response_mode not in ("new_message", "edited_message", "screen_change"):
+        raise _invalid()
+    if response_mode == "screen_change" and _seconds(args):
         raise _invalid()
     return await click_callback(
         client, _target(args.get("target")), _integer(args.get("message_id"), 1, 2**31 - 1), data,
