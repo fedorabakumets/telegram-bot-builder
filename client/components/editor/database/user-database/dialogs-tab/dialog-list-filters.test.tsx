@@ -45,6 +45,26 @@ beforeEach(() => {
   vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ sources: ['Реклама', 'Редкий'], variables: [], total: 6 }) } as Response);
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+/** Проверяет размещение в узком окне с отступом 32 пикселя справа. */
+it('переносит фильтры под кнопку, когда справа нет места', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<Fixture client={client} />);
+  const button = screen.getByRole('button', { name: 'Фильтры диалогов' });
+  /** Задаём границы окна для расчёта коллизий Radix в JSDOM. */
+  const width = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(window.innerWidth);
+  const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(867);
+  const bounds = vi.spyOn(button, 'getBoundingClientRect');
+  try {
+    bounds.mockReturnValue(new DOMRect(33, 150, window.innerWidth - 65, 36));
+    openFilters();
+    const panel = await screen.findByRole('dialog', { name: 'Фильтры личных диалогов' });
+    await waitFor(() => expect(panel.dataset.side).toBe('bottom'));
+  } finally {
+    bounds.mockRestore();
+    width.mockRestore();
+    height.mockRestore();
+  }
+});
 /** Источник, статус, Premium и язык применяются сразу и не затрагивают вкладку пользователей. */
 it('автоматически применяет общие фильтры и сбрасывает их одной кнопкой', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
