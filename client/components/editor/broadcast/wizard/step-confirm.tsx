@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { Tag, Users, Clock, MessageSquare, Send, Layers, Bot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useProjectTokens } from '@/hooks/use-project-tokens';
-import { isRetryAudienceReady } from '../utils/validate-retry-audience';
+import { broadcastTotals } from '../utils/broadcast-totals';
 import { useAudiencePreview } from '../hooks/use-audience-preview';
 import { BroadcastMessagePreview } from '../components/broadcast-message-preview';
 import { BroadcastValidationAlerts } from '../components/broadcast-validation-alerts';
@@ -70,17 +70,7 @@ export function StepConfirm({ projectId, tokenId, formData, isLoading, onConfirm
   );
 
   /** Сервер исключает недоступные аккаунты и учитывает каждого выбранного бота. */
-  const retryReady = isRetryAudienceReady(formData);
-  const retryGroups = audienceType === 'retry' && retryReady ? formData.retryAudience?.groupIds.length ?? 0 : 0;
-  const recipientCount = audienceType === 'retry' && !retryReady ? 0 : count + retryGroups;
-
-  /**
-   * Боты отправляют параллельно, поэтому время оценивается по самому
-   * загруженному боту, а не по сумме всех получателей.
-   */
-  const slowestBotCount = perBot.length > 0
-    ? Math.max(...perBot.map((item) => item.count)) + retryGroups
-    : recipientCount;
+  const { recipientCount, groupsCount, slowestBotCount } = broadcastTotals(formData, count, perBot);
   const estimatedSeconds = slowestBotCount > 0 ? Math.ceil(slowestBotCount / SEND_RATE) : 0;
   const validation = useMemo(() => validateBroadcastMessage(formData), [formData]);
   const hasMessageContent = Boolean(
@@ -129,20 +119,13 @@ export function StepConfirm({ projectId, tokenId, formData, isLoading, onConfirm
             {estimatedSeconds > 0 ? `~${estimatedSeconds} сек` : '—'}
           </span>
         </div>
-        {(() => {
-          const perTokenCount = Object.values(formData.groupsByTokenId ?? {})
-            .reduce((sum, ids) => sum + (ids?.length ?? 0), 0);
-          const legacyCount = formData.filters.groupIds?.length ?? 0;
-          const groupsCount = perTokenCount || legacyCount;
-          if (groupsCount === 0) return null;
-          return (
-            <div className="flex items-center gap-3 px-4 py-3">
-              <Layers className="w-4 h-4 text-muted-foreground shrink-0" />
-              <span className="text-muted-foreground">Группы</span>
-              <span className="ml-auto font-medium">{groupsCount}</span>
-            </div>
-          );
-        })()}
+        {groupsCount > 0 && (
+          <div className="flex items-center gap-3 px-4 py-3">
+            <Layers className="w-4 h-4 text-muted-foreground shrink-0" />
+            <span className="text-muted-foreground">В том числе групп</span>
+            <span className="ml-auto font-medium">{groupsCount}</span>
+          </div>
+        )}
         <div className="px-4 py-3 space-y-2">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-muted-foreground shrink-0" />

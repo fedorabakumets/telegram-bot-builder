@@ -1950,10 +1950,16 @@ export class DatabaseStorage implements IStorage {
    * @returns Массив пользователей, подходящих под фильтры
    */
   async getUsersForBroadcast(projectId: number, tokenId: number, filters: BroadcastFilters): Promise<any[]> {
-    // Используем таблицу bot_users — там хранятся реальные пользователи бота
+    /** Оставляем только профили из счётчика диалогов этого бота на момент выборки. */
     const conditions = [
       eq(botUsers.projectId, projectId),
       eq(botUsers.tokenId, tokenId),
+      sql`EXISTS (
+        SELECT 1 FROM analytics_audience_v2 a
+        WHERE a.project_id = ${botUsers.projectId} AND a.token_id = ${botUsers.tokenId}
+          AND a.user_id = ${botUsers.userId}::text
+          AND a.first_interaction_at <= CURRENT_TIMESTAMP
+      )`,
       eq(botUsers.isBot, 0),
       // Не берём заблокировавших бота и удалённые аккаунты
       sql`COALESCE(${botUsers.isBlocked}, 0) = 0`,

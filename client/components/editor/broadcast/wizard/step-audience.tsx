@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/utils/utils';
+import { broadcastTotals } from '../utils/broadcast-totals';
 import { isRetryAudienceReady } from '../utils/validate-retry-audience';
 import { useAudiencePreview } from '../hooks/use-audience-preview';
 import { useFrozenBots } from '../hooks/use-frozen-bots';
@@ -100,8 +101,7 @@ export function StepAudience({ projectId, tokenId, formData, onChange, onNext, o
 
   /** Сервер учитывает доступность пользователей для каждого выбранного бота. */
   const retryReady = isRetryAudienceReady(formData);
-  const retryGroups = audienceType === 'retry' && retryReady ? formData.retryAudience?.groupIds.length ?? 0 : 0;
-  const recipientCount = tokenIds.length > 0 && (audienceType !== 'retry' || retryReady) ? count + retryGroups : 0;
+  const { recipientCount, groupsCount } = broadcastTotals(formData, count, perBot);
 
   /** Обработчик добавления тега */
   const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -221,12 +221,15 @@ export function StepAudience({ projectId, tokenId, formData, onChange, onNext, o
       </div>}
 
       {/* Счётчик получателей */}
-      <div className="flex items-center gap-2 rounded-xl bg-muted/20 border border-border p-3">
+      <div className="flex items-center flex-wrap gap-2 rounded-xl bg-muted/20 border border-border p-3">
         <Users className="w-5 h-5 text-muted-foreground" />
         <span className="text-sm text-muted-foreground">Получателей:</span>
         <span className="text-lg font-bold text-primary tabular-nums">
           {isLoading && tokenIds.length > 0 && (audienceType !== 'retry' || !!formData.filters.userIds?.length) ? '...' : recipientCount.toLocaleString('ru-RU')}
         </span>
+        {!isLoading && groupsCount > 0 && (
+          <span className="text-sm text-muted-foreground">в том числе групп — {groupsCount}</span>
+        )}
       </div>
 
       {audienceType !== 'manual' && <AudienceOverlapWarning overlapEstimate={overlapEstimate} />}
