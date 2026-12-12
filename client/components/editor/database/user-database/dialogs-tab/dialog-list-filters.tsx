@@ -1,4 +1,5 @@
 /** @fileoverview Одна кнопка под поиском раскрывает общие фильтры пользователей во всплывающей панели. */
+import { useLayoutEffect, useRef, useState } from 'react';
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,27 @@ interface DialogListFiltersProps {
  */
 export function DialogListFilters({ projectId, tokenId, search, dialogKind }: DialogListFiltersProps) {
   const controls = useDirectoryControls();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [side, setSide] = useState<'right' | 'bottom'>('bottom');
+  /** Пересчитываем положение и при изменении ширины разделённого редактора. */
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    if (!open || !button) return;
+    /** Для боковой панели нужны 320 пикселей, зазор 8 и отступ от окна 12. */
+    function reposition() {
+      const right = button!.getBoundingClientRect().right;
+      setSide(window.innerWidth - right >= 320 + 8 + 12 ? 'right' : 'bottom');
+    }
+    reposition();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reposition);
+    observer?.observe(button);
+    window.addEventListener('resize', reposition);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', reposition);
+    };
+  }, [open]);
   if (!controls || dialogKind === 'groups' || dialogKind === 'channels') return null;
   const advanced = controls.advanced;
   /** Границы одного диапазона считаются одним условием, как в фильтрах пользователей. */
@@ -38,12 +60,12 @@ export function DialogListFilters({ projectId, tokenId, search, dialogKind }: Di
   function reset() {
     controls!.setSource(''); controls!.setStatus('all'); controls!.setPremium('all'); controls!.setAdvanced({});
   }
-  return <div className="dialogs-filter-launcher"><Popover>
-    <PopoverTrigger asChild><Button type="button" variant="outline" size="sm" className="dialogs-filter-trigger"
+  return <div className="dialogs-filter-launcher"><Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild><Button ref={trigger} type="button" variant="outline" size="sm" className="dialogs-filter-trigger"
       aria-label="Фильтры диалогов"><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
       Фильтры{activeCount > 0 && <> · {activeCount}</>}
     </Button></PopoverTrigger>
-    <PopoverContent side="right" align="start" sideOffset={8} collisionPadding={12}
+    <PopoverContent side={side} align="start" sideOffset={8} collisionPadding={12}
       className="users-portal dialogs-filter-panel" aria-label="Фильтры личных диалогов">
     <div className="dialogs-filter-source"><SourceFilter projectId={projectId} tokenId={tokenId} /></div>
     <div className="dialogs-filter-primary-grid">
