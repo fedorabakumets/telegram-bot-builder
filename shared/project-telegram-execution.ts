@@ -50,7 +50,8 @@ export const projectTelegramExecutionSchema = z.discriminatedUnion('operation', 
       message_id: messageId,
       data_b64: z.string().min(4).max(88).regex(/^[A-Za-z0-9+/]+={0,2}$/),
       wait_seconds: z.number().finite().min(0).max(25).optional(),
-      response_mode: z.enum(['new_message', 'edited_message']).optional(),
+      /** В режиме screen_change достаточно смены экрана в том же личном диалоге. */
+      response_mode: z.enum(['new_message', 'edited_message', 'screen_change']).optional(),
     }).strict(),
   }).strict(),
   z.object({
