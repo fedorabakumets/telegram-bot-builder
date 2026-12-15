@@ -7,7 +7,7 @@
 ## Идея
 
 Создать красивый сайт документации на Docusaurus с автодеплоем на GitHub Pages.
-URL: `fedorabakumets.github.io/telegram-bot-builder/`
+URL: `docs.telegram-bot-builder.com/`
 
 ## Почему Docusaurus
 

@@ -99,7 +99,7 @@ npm run dev
 | **Railway** | Облако, база рядом с сервисом | [RAILWAY_QUICK_DEPLOY.md](docs/deployment/RAILWAY_QUICK_DEPLOY.md) |
 | **VPS** | GitHub Actions собирает образ, сервер только скачивает его | [VPS_GITHUB_ACTIONS.md](docs/deployment/VPS_GITHUB_ACTIONS.md) |
 
-Сайт документации: [fedorabakumets.github.io/telegram-bot-builder](https://fedorabakumets.github.io/telegram-bot-builder/).
+Сайт документации: [docs.telegram-bot-builder.com](https://docs.telegram-bot-builder.com/).
 
 ---
 
@@ -889,7 +889,7 @@ if __name__ == "__main__":
     <a href="docs/development/TROUBLESHOOTING_RU.md">
       <img src="https://img.shields.io/badge/🔧_Помощь-Решение_проблем-34a853?style=for-the-badge&logo=tools" alt="Help"/>
     </a>
-    <a href="https://fedorabakumets.github.io/telegram-bot-builder/">
+    <a href="https://docs.telegram-bot-builder.com/">
       <img src="https://img.shields.io/badge/🌐_Сайт-Документация-9c27b0?style=for-the-badge&logo=githubpages" alt="Docs site"/>
     </a>
   </div>
