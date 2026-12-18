@@ -68,11 +68,12 @@ it('проверка доступа не пропускает чужой про�
 });
 it('восстанавливает статусы UI для группы и заблокировавшего пользователя', async () => {
   mocks.query.mockResolvedValue({ rows: [
-    { chat_id: '-1001', status: 'kicked', checked_at: '2026-10-13' },
-    { chat_id: '1', status: 'kicked', checked_at: '2026-10-14' },
+    /** Доступ привязан к паре из токена и чата даже при выборе одного бота. */
+    { token_id: 9, chat_id: '-1001', status: 'kicked', checked_at: '2026-10-13' },
+    { token_id: 9, chat_id: '1', status: 'kicked', checked_at: '2026-10-14' },
   ] });
   const result = await enrichDialogAccess(12, 9, [{ userId: '-1001', isGroup: true }, { userId: '1' }]);
   expect(result[0].accessStatus).toBe('kicked');
   expect(result[1].accessStatus).toBe('kicked');
-  expect(mocks.query.mock.calls[0][1]).toEqual([12, 9, ['-1001', '1']]);
+  expect(mocks.query.mock.calls[0][1]).toEqual([12, [9], ['-1001', '1']]);
 });

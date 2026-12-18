@@ -5,6 +5,7 @@ import type { UserBotData } from '@/types/bot';
 import { UserAvatar } from '../../dialog/components/user-avatar';
 import { formatUserName } from '../../utils';
 import { useGroupAccess } from '../hooks/use-group-access';
+import { useSyncGroups } from '../hooks/use-sync-groups';
 import { GroupAccessStatus } from './group-access-status';
 import { dialogAccessStatus } from './dialog-access-status';
 import type { GroupAccessData } from '../hooks/group-sync-request';
@@ -31,16 +32,6 @@ interface Props extends Omit<DialogHistoryBotSelectProps, 'memberships'> {
  */
 export function DialogHeaderIdentity({ user, projectId, tokenId, onOpenProfile, tokens,
   historyTokenId, onHistoryTokenChange, replyTokenId, onReplyTokenChange }: Props) {
-  /** Состояние и профиль привязаны к конкретному отправителю, даже в общей ленте. */
-  const accessTokenId = replyTokenId ?? historyTokenId ?? tokenId;
-  const membership = user.botMemberships?.find(item => item.tokenId === accessTokenId);
-  /** Подпись отправителя использует общий кэш ботов проекта для всех размеров шапки. */
-  const tokensInfo = useProjectTokens([projectId]);
-  const bot = tokensInfo[0]?.tokens.find(item => item.id === accessTokenId);
-  const botName = bot?.botFirstName || bot?.name;
-  const botLabel = bot?.botUsername
-    ? `${botName ? `${botName} ` : ''}(@${bot.botUsername.replace(/^@/, '')})`
-    : botName || (accessTokenId != null ? `Бот #${accessTokenId}` : null);
   const meta = user as UserBotData & {
     /** Флаг группового чата. */
     isGroup?: boolean;
@@ -49,7 +40,20 @@ export function DialogHeaderIdentity({ user, projectId, tokenId, onOpenProfile, 
     /** Сохранённый результат проверки из строки общего списка. */
     accessStatus?: GroupAccessData['status'];
   };
+  /** Состояние и профиль привязаны к конкретному отправителю, даже в общей ленте. */
+  const accessTokenId = meta.isGroup ? user.tokenId ?? tokenId : replyTokenId ?? historyTokenId ?? tokenId;
+  const membership = user.botMemberships?.find(item => item.tokenId === accessTokenId);
+  /** Подпись отправителя использует общий кэш ботов проекта для всех размеров шапки. */
+  const tokensInfo = useProjectTokens([projectId]);
+  const bot = tokensInfo[0]?.tokens.find(item => item.id === accessTokenId);
+  const botName = bot?.botFirstName || bot?.name;
+  const botLabel = bot?.botUsername
+    ? `${botName ? `${botName} ` : ''}(@${bot.botUsername.replace(/^@/, '')})`
+    : botName || (accessTokenId != null ? `Бот #${accessTokenId}` : null);
   const chatType = meta.isGroup ? (meta.chatType ?? 'group') : 'private';
+  /** При прямом открытии чата его карточка может отсутствовать на загруженной странице списка. */
+  const missingTitle = meta.isGroup && (!user.firstName?.trim() || user.firstName.trim() === String(user.userId));
+  useSyncGroups(projectId, accessTokenId, missingTitle ? [user] : undefined);
   const { data, check, botAvailability } = useGroupAccess(projectId, accessTokenId, String(user.userId), chatType);
   /** Общая строка пользователя не подменяет признаки выбранного для ответа бота. */
   const accessEntry = !meta.isGroup && user.botMemberships

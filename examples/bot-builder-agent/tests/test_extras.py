@@ -124,6 +124,25 @@ class TestExtras(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Сервис", self.user["tool_result"])
         self.assertNotIn("web_task", self.user)
 
+    async def test_gateway(self):
+        """Ключ и запрос не попадают в URL, переход на другой сервер запрещён."""
+        from extra_steps.search import _search
+        import aiohttp
+        import os
+        def send(session, url, **kwargs):
+            """Проверяет заголовок сессии и тело запроса."""
+            self.assertEqual(session.headers["Authorization"], "Bearer example")
+            self.assertEqual(url, "https://gateway.example/search")
+            self.assertFalse(kwargs["allow_redirects"])
+            self.assertEqual(kwargs["json"]["q"], "пример")
+            return _Response([{"title":"Страница", "url":"https://example.org"}])
+        with patch.dict(os.environ, SEARXNG_API_KEY="example", SEARXNG_URL="https://gateway.example"):
+            with patch.object(aiohttp.ClientSession, "post", send):
+                self.assertIn("Страница", await _search("пример", 1))
+            os.environ["SEARXNG_URL"] = "http://gateway.example"
+            with self.assertRaises(ValueError):
+                await _search("пример", 1)
+
     async def test_status(self):
         await self.run_step("status_start")
         self.assertEqual(self.user["status_id"], 7)

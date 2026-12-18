@@ -78,7 +78,8 @@ export async function syncGroupHandler(req: Request, res: Response): Promise<voi
     }
 
     const chatInfo = chatResult.result;
-    const title: string = chatInfo.title || chatInfo.first_name || telegramGroupId;
+    /** Пустое название не должно затирать ранее сохранённое имя группы. */
+    const title = String(chatInfo.title ?? '').trim();
     const chatType: string = chatInfo.type || "group";
     const tokenId = botToken.id;
 
@@ -98,7 +99,7 @@ export async function syncGroupHandler(req: Request, res: Response): Promise<voi
 
     if (existingGroup) {
       const updated = await storage.updateBotGroup(existingGroup.id, {
-        name: title,
+        name: title || existingGroup.name,
         // Сохраняем публичное имя, не удаляя ссылку-приглашение приватной группы.
         url: chatInfo.username ? `https://t.me/${chatInfo.username}` :
           /^https?:\/\/t\.me\/[a-zA-Z0-9_]{5,32}\/?$/i.test(existingGroup.url ?? '') ? '' : existingGroup.url,
@@ -116,11 +117,18 @@ export async function syncGroupHandler(req: Request, res: Response): Promise<voi
       projectId,
       tokenId,
       groupId: telegramGroupId,
-      name: title,
+      name: title || telegramGroupId,
       url: chatInfo.username ? `https://t.me/${chatInfo.username}` : "",
       avatarUrl,
       chatType,
       isActive: 1,
+    }).catch(async (error: unknown) => {
+      /** Входящее сообщение могло сохранить группу между чтением и вставкой. */
+      const cause = error instanceof Error && 'cause' in error ? error.cause : error;
+      if (!cause || typeof cause !== 'object' || !('code' in cause) || cause.code !== '23505') throw error;
+      const saved = await storage.getBotGroupByProjectAndGroupId(projectId, telegramGroupId, tokenId);
+      if (!saved) throw error;
+      return saved;
     });
     const access = await saveChatAccess(projectId, tokenId, telegramGroupId, 'available');
     res.json({ synced: true, group: created, ...access });
