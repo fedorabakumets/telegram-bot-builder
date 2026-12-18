@@ -171,6 +171,12 @@ export class DatabaseCache {
 export class CachedDatabaseOperations {
   private cache = DatabaseCache.getInstance();
 
+  /** Общая с кэшем область учёта запросов, начатых после последнего сброса проекта. */
+  private static readonly projectReads = new Map<number, {
+    /** Число незавершённых запросов к одной версии проекта. */
+    count: number;
+  }>();
+
   /**
    * Кэширует данные проекта
    * @param id Идентификатор проекта
@@ -179,18 +185,25 @@ export class CachedDatabaseOperations {
    */
   async getProjectCached(id: number, fetcher: () => Promise<BotProject | undefined>): Promise<BotProject | undefined> {
     const key = `project:${id}`;
-    const cached = this.cache.get<BotProject>(key);
+    const active = CachedDatabaseOperations.projectReads;
+    while (true) {
+      const cached = this.cache.get<BotProject>(key);
+      if (cached) return cached;
 
-    if (cached) {
-      return cached;
+      const readers = active.get(id) ?? { count: 0 };
+      readers.count++;
+      active.set(id, readers);
+      try {
+        const project = await fetcher();
+        /** Если проект изменился во время запроса, заново читаем актуальный снимок. */
+        if (active.get(id) !== readers) continue;
+        if (project) this.cache.set(key, project);
+        return project;
+      } finally {
+        readers.count--;
+        if (readers.count === 0 && active.get(id) === readers) active.delete(id);
+      }
     }
-
-    const project = await fetcher();
-    if (project) {
-      this.cache.set(key, project);
-    }
-
-    return project;
   }
 
   /**
@@ -240,6 +253,7 @@ export class CachedDatabaseOperations {
    * @param id Идентификатор проекта для инвалидации
    */
   invalidateProject(id: number): void {
+    CachedDatabaseOperations.projectReads.delete(id);
     this.cache.delete(`project:${id}`);
     this.cache.clearByPattern(`project:${id}:.*`);
   }

@@ -25,6 +25,8 @@ export interface CanvasSyncMessage {
   timestamp: number;
   /** Ревизия подтверждённого сохранения; отсутствует у локальных черновиков. */
   revision?: number;
+  /** Ревизия, из которой создан черновик. Не подтверждает сохранение. */
+  baseRevision?: number;
   /** Актуальные данные проекта */
   data: BotDataWithSheets;
 }
@@ -51,6 +53,8 @@ export function isCanvasSyncMessage(msg: unknown): msg is CanvasSyncMessage {
     && typeof (msg as CanvasSyncMessage).projectId === 'number'
     && typeof (msg as CanvasSyncMessage).tabId === 'string'
     && typeof (msg as CanvasSyncMessage).timestamp === 'number'
+    && ((msg as CanvasSyncMessage).baseRevision === undefined
+      || (Number.isSafeInteger((msg as CanvasSyncMessage).baseRevision) && (msg as CanvasSyncMessage).baseRevision! >= 0))
     && ((msg as CanvasSyncMessage).revision === undefined
       || (Number.isSafeInteger((msg as CanvasSyncMessage).revision) && (msg as CanvasSyncMessage).revision! >= 0))
     && typeof (msg as CanvasSyncMessage).data === 'object'

@@ -1,53 +1,32 @@
-/**
- * @fileoverview Миграция устаревшего поля synonyms в узлы text_trigger
- *
- * При загрузке листа проверяет узлы на наличие устаревшего поля synonyms.
- * Если синонимы найдены — создаёт отдельный узел text_trigger для каждого синонима
- * с линией к исходному узлу. Исходный узел НЕ изменяется — synonyms остаются
- * как источник истины для отображения в панели свойств.
- *
- * @module canvas/utils/migrate-synonyms
- */
-
+/** @fileoverview Однократный перенос устаревших синонимов в текстовые триггеры. */
 import { Node } from '@shared/schema';
 import { nanoid } from 'nanoid';
 
 /**
- * Мигрирует устаревшие синонимы в узлы text_trigger.
- *
- * Для каждого синонима из data.synonyms исходного узла:
- * - проверяет, не существует ли уже text_trigger с этим синонимом и autoTransitionTo === node.id
- * - если не существует — создаёт отдельный узел text_trigger (один синоним = один триггер)
- * - размещает триггер левее исходного узла на 360px, смещая по Y на 120px для каждого следующего
- * - исходный узел остаётся без изменений (synonyms не очищаются)
- *
- * @param nodes - Массив узлов листа
- * @returns Новый массив узлов с добавленными text_trigger (исходные узлы не изменены)
+ * Переносит синонимы в триггеры и очищает устаревший список у источника.
+ * @param nodes - Узлы текущего листа.
+ * @param otherNodes - Узлы остальных листов для проверки уже перенесённых синонимов.
+ * @returns Узлы текущего листа с недостающими текстовыми триггерами.
  */
-export function migrateSynonymsToTextTriggers(nodes: Node[]): Node[] {
-  // Исходные узлы без изменений — synonyms остаются как источник истины
-  const result: Node[] = nodes.map((node) => ({
-    ...node,
-    data: { ...(node.data as any) },
-  })) as Node[];
+export function migrateSynonymsToTextTriggers(nodes: Node[], otherNodes: Node[] = []): Node[] {
+  const result = [...nodes];
+  const triggers = [...nodes, ...otherNodes].filter(node => node.type === 'text_trigger');
   const newTriggers: Node[] = [];
 
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
     const synonyms: string[] = (node.data as any)?.synonyms || [];
-    if (synonyms.length === 0) continue;
+    if (node.data?.synonymsMigrated || synonyms.length === 0) continue;
 
     const matchMode = (node.data as any)?.matchMode || 'exact';
 
-    for (const synonym of synonyms) {
+    for (const synonym of new Set(synonyms)) {
       if (!synonym.trim()) continue;
 
       // Проверяем: уже есть text_trigger для этого синонима и этого узла?
-      const alreadyExists = nodes.some(n =>
-        n.type === 'text_trigger' &&
-        (n.data as any).autoTransitionTo === node.id &&
-        Array.isArray((n.data as any).textSynonyms) &&
-        (n.data as any).textSynonyms.includes(synonym)
+      const alreadyExists = triggers.some(({ data }) =>
+        (data.autoTransitionTo === node.id || data.sourceNodeId === node.id) &&
+        Array.isArray(data.textSynonyms) && data.textSynonyms.includes(synonym)
       );
 
       if (alreadyExists) continue;
@@ -70,6 +49,7 @@ export function migrateSynonymsToTextTriggers(nodes: Node[]): Node[] {
           y: node.position.y + existingCount * 120,
         },
         data: {
+          sourceNodeId: node.id,
           textSynonyms: [synonym],
           textMatchType: matchMode === 'fuzzy' ? 'contains' : matchMode,
           autoTransitionTo: node.id,
@@ -165,7 +145,8 @@ export function migrateSynonymsToTextTriggers(nodes: Node[]): Node[] {
     result[index] = {
       ...result[index],
       data: {
-        ...(result[index].data as any),
+        ...node.data,
+        synonymsMigrated: true,
         synonyms: [],
       },
     };

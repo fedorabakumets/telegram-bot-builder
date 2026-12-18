@@ -30,11 +30,6 @@ function cloneValue<T>(value: T): T {
   return value === undefined ? value : JSON.parse(JSON.stringify(value));
 }
 
-function hasLinkedKeyboard(nodes: Node[], keyboardNodeId: string | null): boolean {
-  if (!keyboardNodeId) return false;
-  return nodes.some((node) => node.id === keyboardNodeId && node.type === 'keyboard');
-}
-
 function resolveKeyboardType(data: Record<string, unknown>): 'inline' | 'reply' {
   return data.keyboardType === 'reply' ? 'reply' : 'inline';
 }
@@ -49,29 +44,35 @@ function hasMigratableButtons(data: Record<string, unknown>): boolean {
  * Правила:
  * - мигрируем host-узлы с непустыми `buttons`
  * - если linked `keyboard` уже существует, узел пропускается
- * - если `keyboardNodeId` уже указан, но нода отсутствует, переиспользуем этот ID
+ * - не создаём заново клавиатуру по оставшейся после удаления ссылке
  * - данные клавиатуры удаляются из host, чтобы не дублировать UI
+ * @param nodes - Узлы текущего листа.
+ * @param otherNodes - Узлы остальных листов для поиска связанных клавиатур.
+ * @returns Узлы текущего листа с однократно перенесёнными клавиатурами.
  */
-export function migrateMessageKeyboardsToNodes(nodes: Node[]): Node[] {
+export function migrateMessageKeyboardsToNodes(nodes: Node[], otherNodes: Node[] = []): Node[] {
   const migratedNodes = nodes.map((node) => ({
     ...node,
     data: { ...(node.data as Record<string, unknown>) },
   })) as Node[];
   const appendedNodes: Node[] = [];
+  /** Клавиатуру можно перенести независимо от использующего её сообщения. */
+  const keyboards = new Set([...nodes, ...otherNodes].filter(node => node.type === 'keyboard').map(node => node.id));
 
   for (let index = 0; index < migratedNodes.length; index += 1) {
     const node = migratedNodes[index];
     if (!HOISTABLE_HOST_TYPES.has(node.type as string)) continue;
 
     const nodeData = node.data as Record<string, unknown>;
-    if (!hasMigratableButtons(nodeData)) continue;
+    if (nodeData.keyboardMigrated || !hasMigratableButtons(nodeData)) continue;
 
     const existingKeyboardNodeId = getKeyboardNodeId(nodeData);
-    if (hasLinkedKeyboard([...migratedNodes, ...appendedNodes], existingKeyboardNodeId)) {
+    if (existingKeyboardNodeId) {
+      if (keyboards.has(existingKeyboardNodeId)) nodeData.keyboardMigrated = true;
       continue;
     }
 
-    const keyboardNodeId = existingKeyboardNodeId || generateNewId(node.id, 'keyboard');
+    const keyboardNodeId = generateNewId(node.id, 'keyboard');
     const keyboardData: Record<string, unknown> = {
       keyboardType: resolveKeyboardType(nodeData),
       buttons: cloneValue(nodeData.buttons) || [],
@@ -101,6 +102,7 @@ export function migrateMessageKeyboardsToNodes(nodes: Node[]): Node[] {
       delete nextHostData[key];
     }
     nextHostData.keyboardType = 'none';
+    nextHostData.keyboardMigrated = true;
     nextHostData.buttons = [];
 
     migratedNodes[index] = {

@@ -1,5 +1,5 @@
 /** @fileoverview Адаптивные действия обучения, поддержки и сообщества в редакторе. */
-import { ChevronDown, CircleHelp, Ellipsis, Github, GraduationCap, MessageCircle, Send } from 'lucide-react';
+import { ChevronDown, CircleHelp, Ellipsis, FolderOpen, Github, GraduationCap, MessageCircle, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { WorkspaceHeaderActionItems } from '@/components/ui/workspace-header-action-items';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,8 @@ import { TELEGRAM_CHAT_URL } from './telegram-chat-invite';
 
 /** Свойства общей группы помощи. */
 interface EditorHelpActionsProps {
+  /** Открывает ту же библиотеку сценариев, что и кнопка боковой панели. */
+  onLoadTemplate?: () => void;
   /** Принудительно показывает единое меню для запасных входов в помощь. */
   compact?: boolean;
   /** Открывает чат поддержки для пользователей с доступом. */
@@ -44,13 +46,20 @@ function HelpLinks() {
  * @param props - Доступность действий для текущего пользователя и вкладки.
  * @returns Адаптивная группа помощи.
  */
-export function EditorHelpActions({ compact = false, canUseSupport, showLearning }: EditorHelpActionsProps) {
+export function EditorHelpActions({ compact = false, canUseSupport, showLearning, onLoadTemplate }: EditorHelpActionsProps) {
   /** На телефоне уроки размещаются в основном меню, где хватает ширины для описаний. */
   const inlineLessons = useMediaQuery('(max-width: 480px)');
   /** При каждом открытии помощи список уроков изначально свёрнут. */
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const learnActive = useEditorLearnActive();
   const helpTriggerRef = useRef<HTMLButtonElement>(null);
+  /** На широкой панели папка стоит перед «Ещё», на компактной — рядом с помощью. */
+  const loadButton = onLoadTemplate && (
+    <Button type="button" variant="outline" size="sm" className="h-8 w-8 shrink-0 p-0"
+      title="Загрузить сценарий" aria-label="Загрузить сценарий" onClick={onLoadTemplate}>
+      <FolderOpen className="h-4 w-4" aria-hidden="true" />
+    </Button>
+  );
   /** Использует один экземпляр панели поддержки для обоих вариантов шапки. */
   const renderActions = (openSupport?: (trigger?: HTMLElement) => void, unread = 0) => {
     const unreadLabel = unread > 0 ? (unread > 9 ? '9+' : unread) : null;
@@ -63,7 +72,8 @@ export function EditorHelpActions({ compact = false, canUseSupport, showLearning
             { id: 'support', content: openSupport && <Button type="button" variant="outline" size="sm"
             className="h-8 shrink-0 gap-1.5 px-2" data-testid="button-support-chat"
             onClick={(event) => openSupport(event.currentTarget)}>
-            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Поддержка
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            <span className={onLoadTemplate ? 'sr-only @[560px]:not-sr-only' : undefined}>Поддержка</span>
             {unreadLabel && <span className="tabular-nums text-primary" aria-label={`Непрочитанных ответов: ${unread}`}>{unreadLabel}</span>}
           </Button> },
             { id: 'github', content: <Button asChild variant="outline" size="sm" className="hidden h-8 gap-1.5 px-2 @[800px]:inline-flex">
@@ -72,6 +82,11 @@ export function EditorHelpActions({ compact = false, canUseSupport, showLearning
             { id: 'telegram', content: <Button asChild variant="outline" size="sm" className="hidden h-8 gap-1.5 px-2 @[800px]:inline-flex">
               <a href={TELEGRAM_CHAT_URL} target="_blank" rel="noopener noreferrer"><Send className="h-4 w-4" aria-hidden="true" /> Telegram</a>
             </Button> },
+          ]} />
+        </div>}
+        {loadButton}
+        {!compact && <div className="hidden shrink-0 @[480px]:flex @[800px]:hidden">
+          <WorkspaceHeaderActionItems items={[
             { id: 'more', content: <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 px-2 @[800px]:hidden">

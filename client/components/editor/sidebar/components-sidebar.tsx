@@ -19,6 +19,7 @@ import { componentCategories, commandPresets } from './constants';
 import { filterDisabledCategories } from './filter-disabled-categories';
 import type { ComponentsSidebarProps } from './types';
 import { useSidebarTabs } from './hooks/use-sidebar-tabs';
+import { usePaletteRequest } from './palette-request';
 import { useSidebarDragState } from './hooks/use-sidebar-drag-state';
 import { useSidebarEditing } from './hooks/use-sidebar-editing';
 import { useSidebarCategories } from './hooks/use-sidebar-categories';
@@ -350,13 +351,44 @@ export function ComponentsSidebar({
   const query = floatingProjects ? projectQuery.trim().toLowerCase() : '';
   const visibleProjects = projects.filter(project => project.name.toLowerCase().includes(query));
   /** Возвращает из проектов к раскрытому списку элементов. */
-  function showElements() {
+  const showElements = useCallback(() => {
     projectsFromSearch.current = false;
     setPaletteSearchOpen(true);
     setCurrentTab('elements');
-  }
+  }, [setCurrentTab, setPaletteSearchOpen]);
+  /** После открытия вкладки переводим фокус на поиск в этой палитре. */
+  const paletteRequest = usePaletteRequest();
+  const panel = useRef<HTMLDivElement>(null);
+  /** Сворачиваем плавающий список по нажатию снаружи, сохраняя запрос и действие на холсте. */
+  useEffect(() => {
+    if (!paletteSearchOpen || currentTab !== 'elements') return;
+    const palette = panel.current?.closest('[data-compact-palette]');
+    if (!palette?.closest('#combo-left-panel, [data-mobile-palette]')) return;
+
+    /**
+     * Учитывает границы всей панели, включая поиск, масштаб и полосу прокрутки.
+     * @param event - Нажатие мышью, пером или пальцем.
+     */
+    function collapseOutside(event: PointerEvent) {
+      if (event.button !== 0 || !palette || event.composedPath().includes(palette)) return;
+      setPaletteSearchOpen(false);
+    }
+
+    document.addEventListener('pointerdown', collapseOutside, true);
+    return () => document.removeEventListener('pointerdown', collapseOutside, true);
+  }, [paletteSearchOpen, currentTab, setPaletteSearchOpen]);
+
+  useEffect(() => {
+    if (!paletteRequest?.pending || !panel.current?.getClientRects().length) return;
+    if (currentTab !== 'elements' || !paletteSearchOpen) {
+      showElements();
+      return;
+    }
+    panel.current.querySelector<HTMLInputElement>('[data-component-list] [data-component-search] input')?.focus();
+    paletteRequest.setPending(false);
+  }, [paletteRequest, currentTab, paletteSearchOpen, showElements]);
   const sidebarContent = (
-    <div className={`flex min-h-0 flex-col overflow-hidden ${fitPalette ? "max-h-full" : "h-full"}`}>
+    <div ref={panel} className={`flex min-h-0 flex-col overflow-hidden ${fitPalette ? "max-h-full" : "h-full"}`}>
       {/* Sidebar Header */}
       {floatingProjects ? (
         <div data-component-search className="relative flex shrink-0 items-center gap-1 p-2">

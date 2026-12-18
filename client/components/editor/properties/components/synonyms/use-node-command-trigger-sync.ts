@@ -1,15 +1,14 @@
 /**
  * @fileoverview Хук синхронизации команды узла start/command с узлом command_trigger на холсте
  *
- * Если у узла типа `start` или `command` заполнено поле `node.data.command`,
- * автоматически создаёт соответствующий `command_trigger` узел на холсте.
+ * Выбор узла и удаление триггера не меняют команду и не создают узлы.
  * При изменении команды — обновляет триггер (удаляет старый, создаёт новый).
  * При очистке команды — удаляет триггер.
  *
  * @module properties/components/synonyms/use-node-command-trigger-sync
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Node } from '@shared/schema';
 import { nanoid } from 'nanoid';
 
@@ -172,8 +171,13 @@ export function useNodeCommandTriggerSync({
   onNodeUpdate,
 }: UseNodeCommandTriggerSyncProps): void {
   const command: string = (node.data as any).command || '';
+  /** Сравниваем команду в пределах одного выбранного узла. */
+  const previous = useRef({ id: node.id, command });
 
   useEffect(() => {
+    const before = previous.current;
+    previous.current = { id: node.id, command };
+    if (before.id !== node.id || before.command === command) return;
     if (!onNodeAdd || !onNodeDelete) return;
 
     const existing = findLinkedCommandTrigger(allNodes, node.id, command);
@@ -201,6 +205,5 @@ export function useNodeCommandTriggerSync({
         onNodeAdd(createCommandTriggerNode(command, node, allNodes));
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allNodes, command, node.id]);
+  }, [allNodes, command, node, onNodeAdd, onNodeDelete, onNodeUpdate]);
 }

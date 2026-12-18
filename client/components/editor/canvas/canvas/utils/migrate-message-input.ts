@@ -11,6 +11,7 @@ import { Node } from '@shared/schema';
 import {
   createInputNodeFromMessage,
   hasLegacyMessageInput,
+  resolveLegacyInputVariable,
 } from '../../../properties/utils/linked-input-node';
 
 /**
@@ -24,24 +25,44 @@ import {
  * - сохраняет исходные legacy-поля на `message`
  *
  * @param {Node[]} nodes - Исходный список узлов листа.
+ * @param otherNodes - Узлы остальных листов для проверки межлистовых переходов.
  * @returns {Node[]} Новый список узлов с добавленными `input`-узлами.
  */
-export function migrateLegacyMessageInputToLinkedInputs(nodes: Node[]): Node[] {
+export function migrateLegacyMessageInputToLinkedInputs(nodes: Node[], otherNodes: Node[] = []): Node[] {
   const migratedNodes = nodes.map((node) => ({ ...node, data: { ...(node.data as any) } })) as Node[];
   const appendedNodes: Node[] = [];
   let offsetIndex = 0;
 
-  const hasInputNode = (nodeId: string) =>
-    [...migratedNodes, ...appendedNodes].some((node) => node.id === nodeId && node.type === 'input');
+  /** Переход на обычный узел старой схемы переносится в поле цели нового ввода. */
+  const allNodes = [...otherNodes, ...nodes];
+  const targets = new Map(allNodes.map(node => [node.id, node.type]));
+  /** В старых снимках после разрыва связи отдельный ввод остаётся на холсте. */
+  const linked = new Set(allNodes.map(node => node.data.autoTransitionTo));
+  const detached = allNodes.filter(node => node.type === 'input' && node.id.startsWith('input-')
+    && !linked.has(node.id) && node.data.inputVariable && node.data.inputTargetNodeId);
 
   for (let index = 0; index < migratedNodes.length; index += 1) {
     const node = migratedNodes[index];
     if (node.type !== 'message') continue;
-    if (!hasLegacyMessageInput(node)) continue;
+    if (node.data.inputMigrated || !hasLegacyMessageInput(node)) continue;
 
-    const linkedNodeId = (node.data as any)?.autoTransitionTo || '';
-    if (linkedNodeId && hasInputNode(linkedNodeId)) {
+    const linkedNodeId = node.data.autoTransitionTo;
+    /** Не восстанавливаем явно выключенный переход и не создаём второй ввод для той же переменной и цели. */
+    if (!linkedNodeId && node.data.enableAutoTransition === false && detached.some(input =>
+      input.data.inputTargetNodeId === node.data.inputTargetNodeId &&
+      input.data.inputVariable === resolveLegacyInputVariable(node, input.data.inputType || 'any')
+    )) {
+      node.data.inputMigrated = true;
       continue;
+    }
+    if (linkedNodeId) {
+      /** Отсутствующая цель могла быть удалена. Сохраняем ссылку до явного выбора пользователя. */
+      const target = targets.get(linkedNodeId);
+      if (!target) continue;
+      if (target === 'input') {
+        node.data.inputMigrated = true;
+        continue;
+      }
     }
 
     const inputNode = createInputNodeFromMessage(node, offsetIndex);
@@ -53,6 +74,7 @@ export function migrateLegacyMessageInputToLinkedInputs(nodes: Node[]): Node[] {
       data: {
         ...(node.data as any),
         collectUserInput: true,
+        inputMigrated: true,
         enableAutoTransition: true,
         autoTransitionTo: inputNode.id,
       },

@@ -1,13 +1,4 @@
-/**
- * @fileoverview Миграция условных сообщений в узлы condition при загрузке проекта
- *
- * При загрузке листа проверяет узлы на наличие поля `enableConditionalMessages === true`
- * и непустого массива `conditionalMessages`. Если условия найдены — создаёт узел condition
- * и узлы message для каждого условия. Исходный узел НЕ изменяется.
- *
- * @module canvas/utils/migrate-conditional-messages
- */
-
+/** @fileoverview Однократный перенос старых условных сообщений в отдельные узлы сценария. */
 import { Node } from '@shared/schema';
 import { nanoid } from 'nanoid';
 import type { ConditionBranch } from '@shared/types/condition-node';
@@ -40,56 +31,48 @@ function mapConditionToBranch(cond: any): ConditionBranch {
 }
 
 /**
- * Мигрирует узлы с условными сообщениями в узлы condition + message.
- *
- * Для каждого узла с `enableConditionalMessages === true` и непустым `conditionalMessages`:
- * - проверяет, не существует ли уже узел condition с `sourceNodeId === node.id`
- * - если нет — создаёт узел condition с ветками и узлы message для каждого условия
- * - добавляет ветку `else` в конец списка веток
- * - исходный узел остаётся без изменений
- *
- * @param {Node[]} nodes - Массив узлов листа
- * @returns {Node[]} Новый массив узлов с добавленными condition и message узлами
+ * Переносит условия один раз, сохраняя редакторские изменения и удаление узлов.
+ * @param nodes - Узлы активного листа.
+ * @param otherNodes - Узлы остальных листов для поиска уже перенесённых условий.
+ * @returns Узлы активного листа с отметкой переноса и недостающими ветками старого формата.
  */
-export function migrateConditionalMessagesToConditionNodes(nodes: Node[]): Node[] {
-  /** Результирующий массив — исходные узлы без изменений */
-  const result: Node[] = [...nodes];
-  /** Новые узлы condition и message, добавляемые в конце */
+export function migrateConditionalMessagesToConditionNodes(nodes: Node[], otherNodes: Node[] = []): Node[] {
+  const result = [...nodes];
   const newNodes: Node[] = [];
-
-  for (const node of nodes) {
+  const existingIds = new Set<string>();
+  const conditionSources = new Set<string>();
+  const messageSources = new Set<string>();
+  for (const node of [...nodes, ...otherNodes]) {
+    existingIds.add(node.id);
     const data = node.data as any;
-
-    if (!data.enableConditionalMessages) continue;
-
-    const conditionalMessages: any[] = data.conditionalMessages || [];
-    if (conditionalMessages.length === 0) continue;
-
-    // Проверяем: уже есть узел condition для этого исходного узла?
-    const existingConditionIndex = result.findIndex(
-      n => n.type === 'condition' && (n.data as any).sourceNodeId === node.id
-    );
-
-    if (existingConditionIndex >= 0) {
-      /** Узел уже существует — обновляем variable если она пустая */
-      const existingCond = result[existingConditionIndex];
-      const existingVariable = (existingCond.data as any).variable || '';
-      if (!existingVariable) {
-        const firstCond = conditionalMessages[0];
-        const primaryVariable = (firstCond?.variableNames && firstCond.variableNames[0])
-          || firstCond?.variableName
-          || data.inputVariable
-          || '';
-        if (primaryVariable) {
-          result[existingConditionIndex] = {
-            ...existingCond,
-            data: { ...(existingCond.data as any), variable: primaryVariable },
-          };
-        }
-      }
-      continue;
+    if (node.type === 'condition' && data.sourceNodeId) conditionSources.add(data.sourceNodeId);
+    /** В старых сохранениях после удаления всей ветки остаётся ссылка триггера на вынесенное условие. */
+    if (data.sourceNodeId && typeof data.autoTransitionTo === 'string' && data.autoTransitionTo.startsWith('cond-sync-')) {
+      conditionSources.add(data.sourceNodeId);
     }
+    if (node.type === 'message' && data.condSourceId) messageSources.add(data.condSourceId);
+  }
 
+  for (let index = 0; index < nodes.length; index++) {
+    const node = nodes[index];
+    const data = node.data as any;
+    if (!data.enableConditionalMessages || data.conditionalMessagesMigrated) continue;
+    const conditions: any[] = data.conditionalMessages || [];
+    if (!conditions.length) continue;
+
+    // Исходный узел мог уже получить новый переход при обработке предыдущего условия.
+    result[index] = {
+      ...result[index],
+      data: { ...result[index].data, conditionalMessagesMigrated: true },
+    };
+    // У старых проектов отметки нет. Даже одно оставшееся сообщение означает,
+    // что пользователь мог удалить условие или перенести его на другой лист.
+    if (conditionSources.has(node.id) || conditions.some(cond =>
+      existingIds.has(`msg-cond-${cond.id}`) || messageSources.has(cond.id)
+    )) continue;
+
+    const conditionalMessages = Array.from(new Map(conditions.map(cond => [cond.id, cond] as const)).values());
+    conditionSources.add(node.id);
     /** ID нового узла condition */
     const conditionNodeId = `cond-sync-${nanoid(8)}`;
 
@@ -149,6 +132,7 @@ export function migrateConditionalMessagesToConditionNodes(nodes: Node[]): Node[
     // Создаём узлы message для каждого условия
     conditionalMessages.forEach((cond, index) => {
       const messageNode = createMessageNodeForCondition(cond, conditionNodeId, node, index);
+      existingIds.add(messageNode.id);
       newNodes.push(messageNode);
     });
   }

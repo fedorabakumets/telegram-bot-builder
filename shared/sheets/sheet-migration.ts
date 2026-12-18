@@ -14,6 +14,13 @@ import type { CanvasSheet, BotDataWithSheets, BotData, Node } from '../schema';
  * @returns Данные бота в новом формате с одним листом, содержащим все узлы
  */
 export function migrateLegacyData(legacyData: BotData): BotDataWithSheets {
+  /** Старые экспорты с листами без номера версии уже содержат пользовательский холст. */
+  if ('sheets' in legacyData && Array.isArray(legacyData.sheets) && legacyData.sheets.length
+    && legacyData.sheets.every(sheet => typeof sheet?.id === 'string' && Array.isArray(sheet.nodes))) {
+    const active = 'activeSheetId' in legacyData ? legacyData.activeSheetId : undefined;
+    const selected = legacyData.sheets.find(sheet => sheet.id === active) ?? legacyData.sheets[0];
+    return { ...legacyData, sheets: legacyData.sheets, activeSheetId: selected.id, version: 2 };
+  }
   const hasNodes = legacyData.nodes && legacyData.nodes.length > 0;
   const nodes: Node[] = hasNodes ? legacyData.nodes : ([
     {

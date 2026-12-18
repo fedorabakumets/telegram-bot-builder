@@ -52,6 +52,36 @@ beforeEach(() => {
   cachedOps.invalidateProject(state.row.id);
 });
 
+/** Первое чтение уже получило прежнюю ревизию, когда запись сбросила кэш. */
+it('не возвращает старые узлы из запоздавшего чтения после сохранения проекта', async () => {
+  const { id } = state.row;
+  const previous = { id, revision: 1, data: { nodes: [{ id: 'old' }] } } as BotProject;
+  const current = { id, revision: 2, data: { nodes: [] } } as BotProject;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const pending = cachedOps.getProjectCached(id, async () => {
+    await gate;
+    return previous;
+  });
+  cachedOps.invalidateProject(id);
+  await cachedOps.getProjectCached(id, async () => current);
+  release();
+  expect(await pending).toEqual(current);
+  expect(await cachedOps.getProjectCached(id, async () => undefined)).toEqual(current);
+});
+
+/** После удаления записи повторное чтение должно вернуть отсутствие проекта. */
+it('перечитывает проект, удалённый во время запроса к базе', async () => {
+  const { id } = state.row;
+  const read = vi.fn<() => Promise<BotProject | undefined>>()
+    .mockResolvedValueOnce({ id, revision: 1 } as BotProject)
+    .mockResolvedValue(undefined);
+  const pending = cachedOps.getProjectCached(id, read);
+  cachedOps.invalidateProject(id);
+  expect(await pending).toBeUndefined();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
 it('после сохранения сна следующий запуск получает direct без ожидания TTL', async () => {
   await prime();
   await saveProjectRuntimeDefaults(state.row.id, { sleepMode: 'direct' });

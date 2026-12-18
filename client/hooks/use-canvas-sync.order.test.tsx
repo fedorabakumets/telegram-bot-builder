@@ -18,6 +18,24 @@ function message(projectId: number, revision: number, timestamp: number) {
 beforeEach(() => { vi.useFakeTimers(); installCanvasTestTransport(); });
 afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+/** После сохранения даже более позднее время старого черновика не возвращает удалённые узлы. */
+it('после сохранения принимает только черновики на актуальной базе', () => {
+  const onRemoteUpdate = vi.fn();
+  const local = { sheets: [], version: 2, activeSheetId: 'local' };
+  const hook = renderHook((savedRevision: number) => useCanvasSync({
+    projectId: 1, savedRevision, botDataWithSheets: local, onRemoteUpdate,
+  }), { initialProps: 5 });
+  const draft = { ...message(1, 5, 999), revision: undefined };
+  hook.rerender(6);
+  const channel = Channel.instances[0];
+  act(() => channel.receive(draft));
+  act(() => channel.receive({ ...draft, baseRevision: 5 }));
+  act(() => channel.receive({ ...draft, baseRevision: 7 }));
+  expect(onRemoteUpdate).not.toHaveBeenCalled();
+  act(() => channel.receive({ ...draft, baseRevision: 6, timestamp: 1 }));
+  expect(onRemoteUpdate).toHaveBeenCalledExactlyOnceWith(draft.data);
+});
+
 it('сохраняет локальный черновик, затем применяет только наибольшую отложенную ревизию без обратного эха', () => {
   const onRemoteUpdate = vi.fn();
   const onRemoteSync = vi.fn();

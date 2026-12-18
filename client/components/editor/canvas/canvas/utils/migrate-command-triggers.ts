@@ -12,15 +12,13 @@
 import { Node } from '@shared/schema';
 import { nanoid } from 'nanoid';
 
-function hasTriggerableCommand(node: Node): boolean {
-  if (node.type === 'command_trigger' || node.type === 'text_trigger') {
-    return false;
-  }
-
-  const command: string = (node.data as any)?.command || '';
-  return Boolean(command.trim());
-}
-
+/**
+ * Размещает команду рядом с исходной нодой с учётом соседних триггеров.
+ * @param node - Источник команды.
+ * @param nodes - Узлы текущего листа.
+ * @param appendedTriggers - Уже добавленные триггеры.
+ * @returns Позиция нового узла.
+ */
 function getCommandTriggerPosition(node: Node, nodes: Node[], appendedTriggers: Node[]): { x: number; y: number } {
   const linkedTextTriggersCount =
     nodes.filter((n) => n.type === 'text_trigger' && (n.data as any).autoTransitionTo === node.id).length +
@@ -37,81 +35,27 @@ function getCommandTriggerPosition(node: Node, nodes: Node[], appendedTriggers: 
 }
 
 /**
- * Мигрирует узлы start/command в command_trigger узлы при загрузке листа.
- *
- * Для каждого узла типа `start` или `command` с непустым `data.command`:
- * - проверяет, не существует ли уже `command_trigger` с `sourceNodeId === node.id`
- * - если не существует — создаёт `command_trigger` левее исходного узла на 360px
- *
- * Проверка ведётся по полю `sourceNodeId`, а не `autoTransitionTo`, потому что
- * после миграции условных сообщений (`migrateConditionalMessagesToConditionNodes`)
- * поле `autoTransitionTo` у триггера может быть перенаправлено на `condition`-узел,
- * и проверка по `autoTransitionTo === node.id` ложно не находила бы существующий триггер.
- *
- * @param nodes - Массив узлов листа
- * @returns Новый массив узлов с добавленными command_trigger (исходные узлы не изменены)
+ * Однократно переносит устаревшие команды, сохраняя пользовательские триггеры и их переходы.
+ * @param nodes - Узлы текущего листа.
+ * @param otherNodes - Узлы остальных листов для проверки перенесённых триггеров.
+ * @returns Узлы листа с отметками миграции и недостающими командами.
  */
-export function migrateCommandsToCommandTriggers(nodes: Node[]): Node[] {
-  /**
-   * Дедупликация: если для одной команды есть несколько command_trigger узлов —
-   * оставляем только тот у которого autoTransitionTo указывает НЕ на start/command узел
-   * (т.е. уже перенаправлен на condition), либо первый найденный.
-   *
-   * Узлы с разными deepLinkParam считаются разными точками входа и не дедуплицируются —
-   * это позволяет иметь несколько /start узлов с разными deep link параметрами.
-   */
-  const sourceNodeIds = new Set(
-    nodes.filter(hasTriggerableCommand).map(n => n.id)
-  );
-  const seenCommands = new Map<string, string>(); // "command::deepLinkParam" → id первого триггера
-  const deduped = nodes.filter(n => {
-    if (n.type !== 'command_trigger') return true;
-    const cmd: string = (n.data as any).command || '';
-    if (!cmd) return true;
-    /** Ключ дедупликации: команда + deepLinkParam — узлы с разными параметрами не дедуплицируются */
-    const deepLinkParam: string = (n.data as any).deepLinkParam || '';
-    const dedupKey = `${cmd}::${deepLinkParam}`;
-    const autoTo: string = (n.data as any).autoTransitionTo || '';
-    // Предпочитаем триггер у которого autoTransitionTo НЕ ведёт на start/command узел
-    if (!seenCommands.has(dedupKey)) {
-      seenCommands.set(dedupKey, n.id);
-      return true;
-    }
-    // Уже есть триггер для этой команды с таким же deepLinkParam — оставляем "лучший"
-    const existingId = seenCommands.get(dedupKey)!;
-    const existing = nodes.find(x => x.id === existingId)!;
-    const existingAutoTo: string = (existing.data as any).autoTransitionTo || '';
-    // Если текущий ведёт на condition (не на start/command) — он лучше
-    if (!sourceNodeIds.has(autoTo) && sourceNodeIds.has(existingAutoTo)) {
-      seenCommands.set(dedupKey, n.id);
-      // Удаляем старый из результата — заменяем текущим
-      return true;
-    }
-    return false;
-  });
-  // Убираем вытесненные дубли
-  const keepIds = new Set(seenCommands.values());
-  const result: Node[] = deduped.filter(n =>
-    n.type !== 'command_trigger' || keepIds.has(n.id)
-  );
+export function migrateCommandsToCommandTriggers(nodes: Node[], otherNodes: Node[] = []): Node[] {
+  const result = [...nodes];
+  const triggers = [...nodes, ...otherNodes].filter(node => node.type === 'command_trigger');
   const newTriggers: Node[] = [];
 
-  for (const node of nodes) {
-    if (!hasTriggerableCommand(node)) continue;
+  for (const [index, node] of nodes.entries()) {
+    if (node.type === 'command_trigger' || node.type === 'text_trigger') continue;
+    const command = node.data?.command;
+    if (typeof command !== 'string' || !command.trim() || node.data.commandTriggerMigrated) continue;
 
-    const command: string = (node.data as any)?.command || '';
-
-    // Проверяем: уже есть command_trigger для этого узла?
-    // Проверяем по sourceNodeId (новые узлы), по autoTransitionTo (старые сохранённые узлы
-    // до добавления sourceNodeId), и по совпадению команды (крайний fallback).
-    const alreadyExists = result.some(n => {
-      if (n.type !== 'command_trigger') return false;
-      const d = n.data as any;
-      return d.sourceNodeId === node.id
-        || d.autoTransitionTo === node.id
-        || (d.command === command && !d.sourceNodeId);
-    });
-
+    /** Отметка нужна и для уже связанной команды, чтобы её удаление переживало перезагрузку. */
+    result[index] = { ...node, data: { ...node.data, commandTriggerMigrated: true } };
+    const alreadyExists = triggers.some(({ data }) =>
+      data.sourceNodeId === node.id || data.autoTransitionTo === node.id ||
+      (!data.sourceNodeId && data.command === command && (data.deepLinkParam || '') === (node.data.deepLinkParam || ''))
+    );
     if (alreadyExists) continue;
 
     const triggerNode: Node = {
@@ -120,6 +64,7 @@ export function migrateCommandsToCommandTriggers(nodes: Node[]): Node[] {
       position: getCommandTriggerPosition(node, nodes, newTriggers),
       data: {
         command,
+        deepLinkParam: node.data.deepLinkParam,
         description: (node.data as any).description || '',
         showInMenu: true,
         isPrivateOnly: false,

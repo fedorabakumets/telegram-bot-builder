@@ -18,6 +18,43 @@ function menu(collectUserInput?: boolean): Node {
 }
 
 describe('Миграция legacy-сбора ответа', () => {
+  /** Старое сообщение и отключённый ввод фото уже существуют независимо. */
+  it('не создаёт второй ввод после отключения перехода к нему', () => {
+    const message = menu(true);
+    Object.assign(message.data, { enableAutoTransition: false, inputVariable: '', photoInputVariable: 'photo', enablePhotoInput: true });
+    const input = { ...menu(false), id: 'input-photo', type: 'input' } as Node;
+    Object.assign(input.data, { inputType: 'photo', inputVariable: 'photo' });
+    const result = migrateLegacyMessageInputToLinkedInputs([message, input]);
+    expect(result.map(node => node.id)).toEqual([message.id, input.id]);
+    expect(result[0].data.autoTransitionTo).toBeUndefined();
+    expect(migrateLegacyMessageInputToLinkedInputs([result[0]])).toHaveLength(1);
+    input.data.inputVariable = 'another';
+    expect(migrateLegacyMessageInputToLinkedInputs([message, input])).toHaveLength(3);
+  });
+  /** Перенос ввода и последующее удаление связи не запускают миграцию повторно. */
+  it('сохраняет переход на другой лист и не восстанавливает удалённый ввод', () => {
+    const message = menu(true);
+    message.data.autoTransitionTo = 'external';
+    const input = { ...menu(false), id: 'external', type: 'input' } as Node;
+    const migrated = migrateLegacyMessageInputToLinkedInputs([message], [input]);
+    expect(migrated).toHaveLength(1);
+    expect(migrated[0].data.autoTransitionTo).toBe(input.id);
+    expect(migrateLegacyMessageInputToLinkedInputs([message])).toEqual([message]);
+    delete migrated[0].data.autoTransitionTo;
+    expect(migrateLegacyMessageInputToLinkedInputs(migrated)).toEqual(migrated);
+    expect(message.data.autoTransitionTo).toBe(input.id);
+  });
+  /** Старое сообщение может вести на обычный узел другого листа после ввода. */
+  it('сохраняет прежнюю цель после миграции и не повторяет её при удалении ввода', () => {
+    const message = menu(true);
+    delete message.data.inputTargetNodeId;
+    message.data.autoTransitionTo = 'next';
+    const result = migrateLegacyMessageInputToLinkedInputs([message], [{ ...menu(false), id: 'next' }]);
+    expect(result).toHaveLength(2);
+    expect(result[1].data.inputTargetNodeId).toBe('next');
+    delete result[0].data.autoTransitionTo;
+    expect(migrateLegacyMessageInputToLinkedInputs([result[0]])).toHaveLength(1);
+  });
   it.each([false, undefined])('при collectUserInput=%s сохраняет меню и не создаёт ввод', (enabled) => {
     const original = menu(enabled); const before = structuredClone(original);
     expect(hasLegacyMessageInput(original)).toBe(false);

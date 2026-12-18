@@ -57,9 +57,8 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
    */
   const addNode = useCallback((node: Node, place?: (existing: Node[]) => Node['position']) => {
     setNodes(prev => {
-      if (!node || !node.type) {
-        return [...prev, node];
-      }
+      /** Повторный вызов для той же ветки не дублирует уже размещённое сообщение. */
+      if (!node?.type || prev.some(existing => existing.id === node.id)) return prev;
 
       const normalizedData = { ...node.data };
       // Триггеры, management-ноды, condition и comment не нуждаются в служебных полях сообщения
@@ -89,8 +88,8 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
         data: normalizedData
       } as Node])[0];
 
-      const migratedWithSynonyms = migrateSynonymsToTextTriggers([normalizedNode]);
-      const migratedNodes = migrateCommandsToCommandTriggers(migratedWithSynonyms);
+      const migratedWithSynonyms = migrateSynonymsToTextTriggers([normalizedNode], prev);
+      const migratedNodes = migrateCommandsToCommandTriggers(migratedWithSynonyms, prev);
       return [...prev, ...migratedNodes];
     });
   }, []);
@@ -250,7 +249,10 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
    * @param preserveSelection - Не сбрасывать выделение (для remote sync)
    */
   const setBotData = useCallback((
-    botData: BotData,
+    botData: BotData & {
+      /** Соседние листы участвуют в проверке ссылок без добавления на холст. */
+      otherNodes?: Node[];
+    },
     templateName?: string,
     nodeSizes?: Map<string, { width: number; height: number }>,
     skipLayout?: boolean,
@@ -262,10 +264,10 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
     const normalizedNodes = (botData.nodes || []).map(normalizeNodeData);
 
     // Миграция устаревших синонимов в узлы text_trigger
-    const migratedNodes = migrateSynonymsToTextTriggers(normalizedNodes);
+    const migratedNodes = migrateSynonymsToTextTriggers(normalizedNodes, botData.otherNodes);
 
     // Миграция узлов start/command в command_trigger узлы
-    const migratedWithCommands = migrateCommandsToCommandTriggers(migratedNodes);
+    const migratedWithCommands = migrateCommandsToCommandTriggers(migratedNodes, botData.otherNodes);
 
     // Преобразуем устаревшие типы start/command → message
     const migratedWithTypes = migrateLegacyNodeTypes(migratedWithCommands);
@@ -277,13 +279,13 @@ export function useBotEditor(initialData?: BotData, historyScope?: string) {
     const migratedWithForwardSourceLinks = migrateForwardMessageSourceLinks(migratedWithAnimation);
 
     // Миграция узлов с условными сообщениями в узлы condition
-    const migratedWithConditions = migrateConditionalMessagesToConditionNodes(migratedWithForwardSourceLinks);
+    const migratedWithConditions = migrateConditionalMessagesToConditionNodes(migratedWithForwardSourceLinks, botData.otherNodes);
 
     // Переносим legacy-кнопки message в отдельные keyboard-узлы новой canvas-модели
-    const migratedWithKeyboardNodes = migrateMessageKeyboardsToNodes(migratedWithConditions);
+    const migratedWithKeyboardNodes = migrateMessageKeyboardsToNodes(migratedWithConditions, botData.otherNodes);
 
     // Применяем иерархическую компоновку только если не отключена
-    const migratedWithLinkedInputs = migrateLegacyMessageInputToLinkedInputs(migratedWithKeyboardNodes);
+    const migratedWithLinkedInputs = migrateLegacyMessageInputToLinkedInputs(migratedWithKeyboardNodes, botData.otherNodes);
 
     // Миграция autoTransitionTo → inputTargetNodeId для input-узлов
     const migratedWithInputTargets = migrateInputNodeTarget(migratedWithLinkedInputs);

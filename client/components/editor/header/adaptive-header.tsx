@@ -108,7 +108,8 @@ export function AdaptiveHeader({
         <ProjectArchiveBadge onUnarchive={onUnarchiveCurrentProject} disabled={isUnarchivePending} />
       )}
       help={<EditorHelpActions compact={isCompact || !hasWorkspaceSidebar} canUseSupport={!!user && isTelegramUser(user)}
-        showLearning={currentTab === 'editor'} />}
+        showLearning={currentTab === 'editor'}
+        onLoadTemplate={currentTab === 'editor' ? onLoadTemplate : undefined} />}
       fallbackActions={(!hasWorkspaceSidebar || adminModeContent) && (
         <>
           {adminModeContent}
