@@ -102,6 +102,7 @@ export function ButtonsPreview({ node, allNodes, onPortMouseDown, isConnectionSo
           buttons={previewButtons}
           keyboardLayout={previewKeyboardLayout}
           defaultColumns={previewDefaultColumns}
+          keyboardType={effectiveKeyboardType}
           buttonClassName=""
           renderButton={(button: any) => {
             if (button.action === 'complete') return <DoneButton button={button} />;
@@ -121,6 +122,7 @@ export function ButtonsPreview({ node, allNodes, onPortMouseDown, isConnectionSo
           buttons={previewButtons}
           keyboardLayout={previewKeyboardLayout}
           defaultColumns={previewDefaultColumns}
+          keyboardType={effectiveKeyboardType}
           buttonClassName=""
           renderButton={(button: any) => (
             <div className="relative">

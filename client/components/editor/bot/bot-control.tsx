@@ -222,7 +222,8 @@ export function BotControl({ projectId, onBotStarted, onBotStopped, onBotDeleted
         projectForNewBot={projectForNewBot}
         newBotToken={newBotToken}
         setNewBotToken={setNewBotToken}
-        isParsingBot={isParsingBot}
+        /** Сохраняем выбранный режим до завершения привязки существующего токена. */
+        isParsingBot={isParsingBot || attachExistingTokenMutation.isPending}
         createBotMutation={createBotMutation}
         handleAddBot={handleAddBot}
         allProjects={allProjects}

@@ -3,6 +3,7 @@
  * Отправляет сообщения с поддержкой медиа (локальные файлы и URL) и кнопок.
  * Возвращает типизированный результат с message_id для сохранения в БД.
  */
+import { getMaxKeyboardColumns } from '../../../../../shared/keyboard-layout-limits';
 import { getTelegramApiBaseUrl } from '../../../../utils/telegram-api-url';
 
 import { assertRemoteMediaReference } from './media-reference-security';
@@ -39,19 +40,19 @@ export interface TelegramSendResult {
 
 /**
  * Разбивает массив кнопок Telegram на ряды.
- * При buttonsPerRow >= 1 режет массив на чанки по N штук в каждом ряду,
- * иначе возвращает все кнопки одним рядом (обратная совместимость).
- * @param buttons - Массив кнопок в формате Telegram API
- * @param buttonsPerRow - Кол-во кнопок в ряду (0 или отсутствует = один ряд)
- * @returns Массив рядов кнопок для inline_keyboard
+ * Сохраняет порядок и переносит превышение ширины Inline в следующие ряды.
+ * @param buttons - Массив кнопок в формате Telegram API.
+ * @param buttonsPerRow - Ширина ряда; отсутствие или ноль использует максимум Inline.
+ * @returns Ряды, каждый из которых содержит не больше восьми кнопок.
  */
-function chunkButtons<T>(buttons: T[], buttonsPerRow?: number): T[][] {
-  if (!buttonsPerRow || buttonsPerRow < 1) {
-    return [buttons];
-  }
+export function chunkButtons<T>(buttons: T[], buttonsPerRow?: number): T[][] {
+  const maximum = getMaxKeyboardColumns('inline');
+  const width = typeof buttonsPerRow === 'number' && Number.isFinite(buttonsPerRow) && buttonsPerRow >= 1
+    ? Math.min(maximum, Math.trunc(buttonsPerRow)) : maximum;
+  if (!buttons.length) return [buttons];
   const rows: T[][] = [];
-  for (let i = 0; i < buttons.length; i += buttonsPerRow) {
-    rows.push(buttons.slice(i, i + buttonsPerRow));
+  for (let i = 0; i < buttons.length; i += width) {
+    rows.push(buttons.slice(i, i + width));
   }
   return rows;
 }
@@ -80,7 +81,7 @@ function buildButton(b: InlineButton): Record<string, unknown> {
  * Собирает inline-клавиатуру Telegram из массива кнопок.
  * Маппит каждую кнопку в формат Telegram и режет на ряды по buttonsPerRow.
  * @param buttons - Кнопки во внутреннем формате InlineButton
- * @param buttonsPerRow - Кол-во кнопок в ряду (0 или отсутствует = все в один ряд)
+ * @param buttonsPerRow - Число кнопок в ряду, максимум 8; ноль или отсутствие использует 8
  * @returns Объект reply_markup с полем inline_keyboard
  */
 export function buildInlineKeyboard(
@@ -101,7 +102,7 @@ export function buildInlineKeyboard(
  * @param mediaFiles - Медиафайлы
  * @param buttons - Кнопки
  * @param useHtml - Использовать HTML форматирование
- * @param buttonsPerRow - Кол-во кнопок в ряду (0 или отсутствует = все в один ряд)
+ * @param buttonsPerRow - Число кнопок в ряду, максимум 8; ноль или отсутствие использует 8
  * @param projectId - Проект для проверки владения локальными медиа
  * @returns Типизированный результат Telegram API с message_id
  */
@@ -125,8 +126,7 @@ export async function sendTelegramMessage(
   const hasMedia = mediaFiles.length > 0;
   const hasButtons = buttons.length > 0;
 
-  // Строим ряды инлайн-кнопок через переиспользуемый хелпер: при buttonsPerRow >= 1
-  // режем массив на чанки по N штук, иначе — все кнопки в один ряд.
+  /** Разбиваем кнопки на ряды допустимой ширины без потери элементов. */
   const replyMarkup = hasButtons ? buildInlineKeyboard(buttons, buttonsPerRow) : undefined;
 
   if (!hasMedia) {

@@ -44,8 +44,8 @@ interface SecretEnvelope<T> {
   projectId: number;
   /** Аккаунт, которому принадлежат данные. */
   accountId: number;
-  /** Назначение поля в хранилище. */
-  purpose: 'session' | 'proxy';
+  /** Для отдельного прокси в поле accountId хранится номер записи каталога. */
+  purpose: 'session' | 'proxy' | 'project-proxy';
   /** Секретные данные. */
   value: T;
 }

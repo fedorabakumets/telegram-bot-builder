@@ -88,8 +88,10 @@ export function installProjectTelegramAccountCutoverBindings(execution: Telegram
     }
 
     const accountScope = and(eq(projectTelegramAccounts.projectId, projectId), eq(projectTelegramAccounts.id, accountId));
-    const [account] = await tx.select({ fingerprint: projectTelegramAccounts.sessionFingerprint })
+    /** Перенос не должен возобновлять остановленное владельцем подключение. */
+    const [account] = await tx.select({ fingerprint: projectTelegramAccounts.sessionFingerprint, paused: projectTelegramAccounts.paused })
       .from(projectTelegramAccounts).where(accountScope);
+    if (account?.paused) throw new Error('Перед переносом возобновите сессию Telegram');
     if (!account || (account.fingerprint && account.fingerprint !== fingerprint)) {
       throw new Error('Целевой Telegram-аккаунт больше не соответствует плану');
     }
@@ -127,7 +129,8 @@ export function restoreProjectTelegramAccountCutoverBindings(execution: Telegram
         .where(and(eq(projectTelegramAccountBots.projectId, projectId), eq(projectTelegramAccountBots.accountId, accountId))).limit(1);
       if (other) throw new Error('Целевой аккаунт используется ботом вне плана переноса');
       await tx.update(projectTelegramAccounts).set({
-        sessionSecret: null, sessionFingerprint: null, sessionKind: null, sessionVerified: false, updatedAt: new Date(),
+        /** После отката переноса у пустой карточки не должно оставаться признака паузы. */
+        sessionSecret: null, sessionFingerprint: null, sessionKind: null, sessionVerified: false, paused: false, updatedAt: new Date(),
       }).where(and(eq(projectTelegramAccounts.projectId, projectId), eq(projectTelegramAccounts.id, accountId)));
     }
     await saveBindingMarker(tx, id, { ...binding, restored: true });

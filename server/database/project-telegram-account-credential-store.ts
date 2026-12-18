@@ -3,6 +3,8 @@ import { and, eq, isNotNull } from 'drizzle-orm';
 import { botTokens, projectTelegramAccounts } from '@shared/schema';
 import type { ProjectTelegramAccount, ProjectTelegramAccountProxyInput } from '@shared/project-telegram-accounts';
 import { db } from './db';
+import { readProxyLibrary } from './account-proxy-library';
+import { chooseEntry, encodeLibrary, saveEntry } from './account-proxy-library-model';
 import { lockTelegramAccountProject, readProjectTelegramAccounts } from './project-telegram-accounts-queries';
 import {
   maskProjectTelegramPhone, sealProjectTelegramSecret, type ProjectTelegramSessionInput,
@@ -74,7 +76,7 @@ export async function setProjectTelegramAccountSession(
 }
 
 /**
- * Записывает прокси и его отдельный зашифрованный секрет.
+ * Выбирает прокси при входе и сохраняет ранее добавленные варианты.
  * @param projectId - Проект аккаунта.
  * @param accountId - Идентификатор карточки.
  * @param input - Проверенные параметры прокси или null для отключения.
@@ -83,15 +85,16 @@ export async function setProjectTelegramAccountSession(
 export function setProjectTelegramAccountProxy(
   projectId: number, accountId: number, input: ProjectTelegramAccountProxyInput | null,
 ): Promise<ProjectTelegramAccount | undefined> {
-  const proxy = input ? { type: input.type, host: input.host, port: input.port, hasPassword: !!(input.username || input.password) } : null;
-  const proxySecret = proxy?.hasPassword ? sealProjectTelegramSecret(projectId, accountId, 'proxy', {
-    username: input?.username, password: input?.password,
-  }) : null;
   return db.transaction(async tx => {
     if (!(await lockTelegramAccountProject(tx, projectId))) return undefined;
     await assertProjectTelegramAccountEditable(tx, projectId);
     await assertProjectTelegramAccountUnbound(tx, projectId, accountId);
-    const [updated] = await tx.update(projectTelegramAccounts).set({ proxy, proxySecret, updatedAt: new Date() })
+    const library = await readProxyLibrary(projectId, accountId, tx);
+    if (!library) return undefined;
+    /** Явная очистка удаляет выбранный прокси вместе с его реквизитами. */
+    if (input) chooseEntry(library, saveEntry(library, input, true));
+    else library.current = null;
+    const [updated] = await tx.update(projectTelegramAccounts).set(encodeLibrary(projectId, accountId, library))
       .where(and(eq(projectTelegramAccounts.projectId, projectId), eq(projectTelegramAccounts.id, accountId)))
       .returning({ id: projectTelegramAccounts.id });
     return updated ? (await readProjectTelegramAccounts(projectId, accountId, tx))[0] : undefined;

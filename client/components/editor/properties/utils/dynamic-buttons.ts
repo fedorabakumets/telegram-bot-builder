@@ -1,3 +1,5 @@
+/** @fileoverview Нормализация и предпросмотр динамических кнопок в редакторе. */
+import { getMaxKeyboardColumns } from '@shared/keyboard-layout-limits';
 import type { DynamicButtonsConfig } from '../types/keyboard-layout';
 
 type LegacyDynamicButtonsConfig = Partial<DynamicButtonsConfig> & {
@@ -11,9 +13,14 @@ function cleanString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/**
+ * Ограничивает ряд динамической Inline-клавиатуры восемью кнопками.
+ * @param value - Число колонок из настроек проекта.
+ * @returns Число колонок либо две колонки по умолчанию.
+ */
 function clampColumns(value: number | undefined): number {
   const normalized = Number.isFinite(value) ? Math.trunc(value as number) : 2;
-  return Math.min(6, Math.max(1, normalized || 2));
+  return Math.min(getMaxKeyboardColumns('inline'), Math.max(1, normalized || 2));
 }
 
 function sampleValue(token: string, index: number): string {
@@ -50,6 +57,11 @@ function renderTemplate(template: string, index: number): string {
   return rendered.trim() || trimmed;
 }
 
+/**
+ * Нормализует настройки динамических кнопок для Inline-клавиатуры.
+ * @param config - Сохранённые настройки, включая устаревшие поля.
+ * @returns Настройки с шириной ряда от одной до восьми кнопок.
+ */
 export function normalizeDynamicButtonsConfig(config?: LegacyDynamicButtonsConfig | null): DynamicButtonsConfig {
   const sourceVariable = cleanString(config?.sourceVariable ?? config?.variable);
   const arrayPath = cleanString(config?.arrayPath ?? config?.arrayField);
@@ -99,9 +111,15 @@ export interface DynamicButtonsPreviewItem {
   style?: 'primary' | 'success' | 'danger';
 }
 
+/**
+ * Создаёт образцы кнопок для предпросмотра, включая полный широкий ряд.
+ * @param config - Настройки генерации кнопок.
+ * @returns Образцы кнопок с готовыми подписями и стилями.
+ */
 export function buildDynamicButtonsPreviewItems(config?: LegacyDynamicButtonsConfig | null): DynamicButtonsPreviewItem[] {
   const normalized = normalizeDynamicButtonsConfig(config);
-  const count = Math.max(2, Math.min(6, normalized.columns * 2));
+  /** Для узкой раскладки достаточно шести образцов, широкая показывает целый ряд. */
+  const count = Math.max(normalized.columns, Math.min(6, normalized.columns * 2));
   const items: DynamicButtonsPreviewItem[] = [];
 
   for (let index = 0; index < count; index += 1) {

@@ -103,6 +103,8 @@ export interface MultiSelectReplyNode {
   gotoButtons: GotoButton[];
   /** Код для adjust() */
   adjustCode?: string;
+  /** Ширина самого широкого ряда для сборщика клавиатуры. */
+  keyboardLayoutWidth?: number;
   /** Resize keyboard */
   resizeKeyboard?: boolean;
   /** One time keyboard */

@@ -18,9 +18,10 @@ export class ProjectTelegramBrokerError extends Error {
     this.status = code === 'FLOOD_WAIT' || code === 'ACCOUNT_BUSY' ? 429
       : code === 'BUTTON_NOT_FOUND' ? 404
       : code === 'BROKER_TIMEOUT' ? 504
-      : code === 'TELEGRAM_FAILED' ? 502
+      : code === 'TELEGRAM_FAILED' || code === 'RESET_NOT_CONFIRMED' ? 502
       : code === 'BROKER_FAILED' ? 500
-      : ['NOT_AUTHORIZED', 'SESSION_REVOKED', 'AUTH_KEY_DUPLICATED', 'ACCOUNT_BLOCKED', 'ACCOUNT_CLOSING', 'EVENT_CURSOR_EXPIRED'].includes(code) ? 409
+      : ['NOT_AUTHORIZED', 'SESSION_REVOKED', 'AUTH_KEY_DUPLICATED', 'ACCOUNT_BLOCKED', 'ACCOUNT_CLOSING', 'EVENT_CURSOR_EXPIRED',
+        'FRESH_RESET_AUTHORISATION_FORBIDDEN', 'SESSION_NOT_FOUND', 'CURRENT_SESSION_PROTECTED', 'CURRENT_SESSION_UNAVAILABLE'].includes(code) ? 409
       : ['INVALID_REQUEST', 'INVALID_ARGS', 'UNSUPPORTED_OPERATION'].includes(code) ? 400 : 503;
   }
 }
@@ -32,6 +33,7 @@ const safeCodes = new Set([
   'INVALID_SESSION', 'INVALID_API', 'INVALID_PROXY', 'BUTTON_NOT_FOUND', 'INLINE_NOT_FOUND', 'SESSION_UNAUTHORIZED',
   'TELEGRAM_FAILED', 'BROKER_FAILED', 'INVALID_ARGS',
   'EVENT_CURSOR_EXPIRED',
+  'FRESH_RESET_AUTHORISATION_FORBIDDEN', 'SESSION_NOT_FOUND', 'CURRENT_SESSION_PROTECTED', 'CURRENT_SESSION_UNAVAILABLE', 'RESET_NOT_CONFIRMED',
 ]);
 
 /**
@@ -41,7 +43,7 @@ const safeCodes = new Set([
  * @returns Результат брокера.
  */
 export async function callProjectTelegramBroker(
-  operation: 'execute' | 'verify' | 'disconnect',
+  operation: 'execute' | 'verify' | 'disconnect' | 'connection-info' | 'authorizations' | 'revoke-authorizations',
   payload: Record<string, unknown>,
 ): Promise<unknown> {
   const base = process.env.TELETHON_BROKER_URL?.trim();

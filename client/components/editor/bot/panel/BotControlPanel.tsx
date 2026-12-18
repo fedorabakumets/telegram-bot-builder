@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react';
+import { navigate } from 'wouter/use-browser-location';
 import { BotControlPanelHeader } from './BotControlPanelHeader';
 import { BotControlPanelLoading } from './BotControlPanelLoading';
 import { BotControlPanelEmpty } from './BotControlPanelEmpty';
@@ -94,10 +95,27 @@ export function BotControlPanel({
   const currentProjectIndex = projects.findIndex((p) => p.id === currentProjectId);
   const currentProjectTokens =
     currentProjectIndex >= 0 ? (allTokens[currentProjectIndex] || []) : [];
+  /** Окно подключения и холст используют одну подтверждённую личность. */
+  const actorId = !authLoading && user && !isGuest(user) ? user.id : null;
   /** Модель использует рабочие данные только при включённой функции и подтверждённом входе. */
   const accounts = useProjectTelegramAccounts(currentProjectId, currentProjectTokens.map(bot => ({
     id: `project-bot-${bot.id}`, name: bot.botFirstName || bot.name, username: bot.botUsername ?? '',
-  })), !authLoading && user && !isGuest(user) ? user.id : null);
+  })), actorId);
+
+  /**
+   * Возвращает общий холст без перекрывающей его панели аккаунта.
+   * Сохраняет режим до смены проекта, чтобы он пережил повторное монтирование.
+   * @param projectId - Проект, выбранный в окне подключения
+   */
+  function openConnectedAccount(projectId: number) {
+    if (!actorId) return;
+    accounts.selectAccount(null);
+    setWorkspaceMode('bots');
+    if (!isCanvas) setViewMode('canvas');
+    if (projectId === currentProjectId) return;
+    if (onProjectChange) onProjectChange(projectId);
+    else navigate(`/projects/${projectId}?tab=bot`);
+  }
 
   /** При открытии формы выбирает текущий проект, если он доступен. */
   const openConnectBot = () => {
@@ -159,6 +177,8 @@ export function BotControlPanel({
       </div>}
 
       {workspaceMode === 'bots' && <AddBotDialog
+        actorId={actorId}
+        onAccountConnected={openConnectedAccount}
         showAddBot={showAddBot}
         setShowAddBot={setShowAddBot}
         projectForNewBot={projectForNewBot}

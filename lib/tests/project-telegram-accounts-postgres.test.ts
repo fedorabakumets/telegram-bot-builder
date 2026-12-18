@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTelegramAccountCutoverJournal } from '../../server/database/project-telegram-account-cutover-journal';
 
 const url = process.env.TELEGRAM_ACCOUNTS_TEST_DATABASE_URL;
 const schema = `telegram_accounts_test_${randomBytes(8).toString('hex')}`;
@@ -35,6 +36,8 @@ describe.skipIf(!url)('Ограничения PostgreSQL для проектны
     await db.query(migration);
     await db.query(`INSERT INTO project_telegram_accounts(id, project_id, name) VALUES
       (101, 1, 'Первый'), (102, 1, 'Второй'), (201, 2, 'Чужой')`);
+    /** Миграция должна работать на уже существующих карточках. */
+    await db.query(await readFile(new URL('../../migrations/0051_project_telegram_account_pause.sql', import.meta.url), 'utf8'));
   });
 
   afterAll(async () => {
@@ -50,6 +53,16 @@ describe.skipIf(!url)('Ограничения PostgreSQL для проектны
     } finally {
       await pool?.end();
     }
+  });
+
+  it('оставляет существующие карточки активными и сохраняет паузу при повторной миграции', async () => {
+    const query = 'SELECT paused FROM project_telegram_accounts WHERE id = 102';
+    expect((await db.query(query)).rows).toEqual([{ paused: false }]);
+    await db.query('UPDATE project_telegram_accounts SET paused = true WHERE id = 102');
+    await db.query(await readFile(new URL('../../migrations/0051_project_telegram_account_pause.sql', import.meta.url), 'utf8'));
+    expect((await db.query(query)).rows).toEqual([{ paused: true }]);
+    await expect(db.query('UPDATE project_telegram_accounts SET paused = NULL WHERE id = 102'))
+      .rejects.toMatchObject({ code: '23502' });
   });
 
   it('разрешает несколько ботов на аккаунт и запрещает межпроектные и повторные привязки', async () => {
@@ -89,6 +102,24 @@ describe.skipIf(!url)('Ограничения PostgreSQL для проектны
     );
     await expect(insert(1)).resolves.toMatchObject({ rowCount: 1 });
     await expect(insert(2)).rejects.toMatchObject({ code: '23505' });
+  });
+
+  /** Откат не должен запускать прежнюю копию клиента в обход паузы. */
+  it('останавливает перенос и откат до передачи управления исполнителю при паузе', async () => {
+    const target = new URL(url!);
+    target.searchParams.set('options', `-c search_path=${schema}`);
+    const isolated = new Pool({ connectionString: target.toString(), max: 1 });
+    const plan = { id: 'пауза', projectId: 2, accountId: 201, botIds: [81] };
+    try {
+      const journal = createTelegramAccountCutoverJournal(isolated);
+      await db.query('UPDATE project_telegram_accounts SET paused=true WHERE id=201');
+      await expect(journal.exclusive(plan, 'cutover', async lease => lease.phase)).rejects.toThrow('возобновите');
+      await db.query(`INSERT INTO project_telegram_account_cutovers (id, project_id, account_id, bot_ids, phase)
+        VALUES ('пауза', 2, 201, '[81]', 'shared-ready')`);
+      await expect(journal.exclusive(plan, 'rollback', async lease => lease.phase)).rejects.toThrow('возобновите');
+    } finally {
+      await isolated.end();
+    }
   });
 
   it('сохраняет единственную активную миграцию проекта и освобождает слот после завершения', async () => {

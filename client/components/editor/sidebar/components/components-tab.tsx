@@ -4,6 +4,7 @@
  */
 
 import { useEditorAppearance } from '@/components/editor/shared/use-editor-appearance';
+import { CanvasZoomSlot } from '@/components/editor/canvas/canvas-zoom-slot';
 import { useRef, useState } from 'react';
 import { ComponentDefinition } from '@shared/schema';
 import type { CommandPreset } from '../massive/commands';
@@ -34,6 +35,8 @@ export interface ComponentsTabProps {
   onSearchOpenChange?: (open: boolean) => void;
   /** Открывает проекты из плавающей строки. */
   onShowProjects?: () => void;
+  /** Разрешает показывать кнопки масштаба рядом с поиском этой палитры. */
+  showCanvasZoomSlot?: boolean;
   /** Главные категории палитры */
   categories: PaletteMainCategory[];
   /** Пресеты команд */
@@ -73,6 +76,7 @@ export function ComponentsTab({
   searchOpen = false,
   onSearchOpenChange,
   onShowProjects,
+  showCanvasZoomSlot,
   commandPresets,
   collapsedCategories,
   touchState,
@@ -111,25 +115,28 @@ export function ComponentsTab({
 
   return (
     <div ref={listRoot} data-component-list onKeyDown={e => { if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && floating()) closeSearch(); }} className={`px-2 pb-2 pt-2 space-y-1.5 ${coloredIcons ? '' : '[&_[data-palette-icon-color]]:grayscale'}`}>
-      <div data-component-search className="relative mb-2 flex items-center">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-        <Input
-          aria-label="Поиск компонентов"
-          onFocus={() => { if (floating()) onSearchOpenChange?.(true); }}
-          onClick={() => { if (floating()) onSearchOpenChange?.(true); }}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Поиск компонентов..."
-          className="h-8 min-w-0 text-xs pl-8 pr-2"
-        />
-        <button type="button" data-search-projects className="hidden size-8 shrink-0 items-center justify-center rounded hover:bg-muted" aria-label="Проекты" title="Проекты" onClick={onShowProjects}><Folder className="size-4" /></button>
-        <button type='button' data-search-toggle aria-expanded={searchOpen}
-          aria-label={searchOpen ? 'Свернуть список элементов' : 'Раскрыть список элементов'}
-          title={searchOpen ? 'Свернуть список элементов' : 'Раскрыть список элементов'}
-          className='ml-1 hidden h-8 w-7 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground hover:text-foreground'
-          onClick={() => onSearchOpenChange?.(!searchOpen)}>
-          <Play aria-hidden='true' className={searchOpen ? 'size-3 rotate-180 fill-current' : 'size-3 fill-current'} />
-        </button>
+      <div data-component-search className="mb-2 flex flex-wrap items-center gap-1">
+        <div className="relative flex min-w-[min(100%,11rem)] flex-1 items-center gap-1">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <Input
+            aria-label="Поиск компонентов"
+            onFocus={() => { if (floating()) onSearchOpenChange?.(true); }}
+            onClick={() => { if (floating()) onSearchOpenChange?.(true); }}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Поиск компонентов..."
+            className="h-8 min-w-0 text-xs pl-8 pr-2"
+          />
+          <button type="button" data-search-projects className="hidden size-8 shrink-0 items-center justify-center rounded hover:bg-muted" aria-label="Проекты" title="Проекты" onClick={onShowProjects}><Folder className="size-4" /></button>
+          <button type='button' data-search-toggle aria-expanded={searchOpen}
+            aria-label={searchOpen ? 'Свернуть список элементов' : 'Раскрыть список элементов'}
+            title={searchOpen ? 'Свернуть список элементов' : 'Раскрыть список элементов'}
+            className='ml-1 hidden h-8 w-7 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground hover:text-foreground'
+            onClick={() => onSearchOpenChange?.(!searchOpen)}>
+            <Play aria-hidden='true' className={searchOpen ? 'size-3 rotate-180 fill-current' : 'size-3 fill-current'} />
+          </button>
+        </div>
+        {showCanvasZoomSlot && <CanvasZoomSlot />}
       </div>
 
       {showApiCollections && <ApiCollectionsEntry key={projectId} projectId={projectId} activeSheetId={activeSheetId}

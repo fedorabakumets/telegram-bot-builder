@@ -5,8 +5,9 @@
  * выпадающий список выбора масштаба и кнопку "Уместить всё".
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { CanvasZoomStepButton } from './canvas-zoom-step-button';
 
 /**
  * Свойства компонента управления масштабом
@@ -100,47 +101,6 @@ export function ZoomControls({
     onAutoFitOnSheetChangeToggle?.(value);
   };
 
-  /**
-   * Хелпер для long-press: сразу выполняет действие (одиночный клик),
-   * затем при удержании повторяет с ускорением. onClick не используется,
-   * чтобы не конфликтовать с pointer-событиями.
-   */
-  const repeatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Отменённый или размонтированный элемент не возобновляет цепочку повторов. */
-  const repeatActiveRef = useRef(false);
-  const stopRepeat = useCallback(() => {
-    repeatActiveRef.current = false;
-    if (repeatTimerRef.current) {
-      clearTimeout(repeatTimerRef.current);
-      repeatTimerRef.current = null;
-    }
-  }, []);
-  /** Новое удержание заменяет предыдущую цепочку и выполняет первый шаг сразу. */
-  const startRepeat = useCallback((action: () => void) => {
-    stopRepeat();
-    repeatActiveRef.current = true;
-    action();
-    let delay = 400;
-    const tick = () => {
-      if (!repeatActiveRef.current) return;
-      action();
-      delay = Math.max(delay * 0.7, 50);
-      if (repeatActiveRef.current) repeatTimerRef.current = setTimeout(tick, delay);
-    };
-    if (repeatActiveRef.current) repeatTimerRef.current = setTimeout(tick, delay);
-  }, [stopRepeat]);
-  /** Потеря окна, скрытие документа и размонтирование завершают владение удержанием. */
-  useEffect(() => {
-    const hidden = () => { if (document.hidden) stopRepeat(); };
-    window.addEventListener('blur', stopRepeat);
-    document.addEventListener('visibilitychange', hidden);
-    return () => {
-      stopRepeat();
-      window.removeEventListener('blur', stopRepeat);
-      document.removeEventListener('visibilitychange', hidden);
-    };
-  }, [stopRepeat]);
-
   if (hideScaleButtons) {
     return (
       <button
@@ -159,18 +119,14 @@ export function ZoomControls({
 
   return (
     <>
-      {/* Кнопка уменьшения масштаба */}
-      <button
-        onPointerDown={() => startRepeat(onZoomOut)}
-        onPointerUp={stopRepeat}
-        onPointerLeave={stopRepeat}
-        onPointerCancel={stopRepeat}
+      <CanvasZoomStepButton
+        onStep={onZoomOut}
         disabled={!canZoomOut}
         className={`${BUTTON_BASE_CLASSES} ${BUTTON_INACTIVE_CLASSES} ${!canZoomOut ? BUTTON_DISABLED_CLASSES : ''}`}
         title="Уменьшить масштаб (Ctrl + -)"
       >
         <i className={`fas fa-search-minus ${ICON_CLASSES}`} />
-      </button>
+      </CanvasZoomStepButton>
 
       {/* Выпадающий список выбора масштаба */}
       <Popover>
@@ -261,18 +217,14 @@ export function ZoomControls({
         </PopoverContent>
       </Popover>
 
-      {/* Кнопка увеличения масштаба */}
-      <button
-        onPointerDown={() => startRepeat(onZoomIn)}
-        onPointerUp={stopRepeat}
-        onPointerLeave={stopRepeat}
-        onPointerCancel={stopRepeat}
+      <CanvasZoomStepButton
+        onStep={onZoomIn}
         disabled={!canZoomIn}
         className={`${BUTTON_BASE_CLASSES} ${BUTTON_INACTIVE_CLASSES} ${!canZoomIn ? BUTTON_DISABLED_CLASSES : ''} flex items-center justify-center`}
         title="Увеличить масштаб (Ctrl + +)"
       >
         <i className={`fas fa-search-plus ${ICON_CLASSES}`} />
-      </button>
+      </CanvasZoomStepButton>
 
       {/* Кнопка уместить в экран */}
       <button

@@ -18,6 +18,8 @@ const publicFields = {
   telegramUsername: projectTelegramAccounts.telegramUsername,
   sessionKind: projectTelegramAccounts.sessionKind,
   sessionVerified: projectTelegramAccounts.sessionVerified,
+  /** Пауза отображается отдельно от статуса авторизации. */
+  paused: projectTelegramAccounts.paused,
   proxy: projectTelegramAccounts.proxy,
   botId: projectTelegramAccountBots.botTokenId,
 };

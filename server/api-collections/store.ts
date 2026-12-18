@@ -4,6 +4,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { projectApiCollections as table } from '@shared/schema/tables/project-api-collections';
 import type { CollectionDetail, CollectionMeta, ParsedCollection } from '@shared/api-collections/types';
 import { sanitizeDocument } from '@shared/api-collections/parser-sanitize';
+import { restoreOperationTags } from '@shared/api-collections/operation-tags';
 import { db } from '../database/db';
 
 /** Короткая проекция для списка без объёмного документа, операций и отпечатков. */
@@ -41,9 +42,12 @@ export async function listCollections(projectId: number): Promise<CollectionMeta
  * @returns Детали ресурса или null, если запись не принадлежит проекту.
  */
 export async function getCollection(projectId: number, id: string): Promise<CollectionDetail | null> {
-  const [row] = await db.select({ ...fields, servers: table.servers, warnings: table.warnings, operations: table.operations })
+  const [row] = await db.select({ ...fields, servers: table.servers, warnings: table.warnings, operations: table.operations, document: table.document })
     .from(table).where(and(eq(table.projectId, projectId), eq(table.id, id)));
-  return row ? { ...row, createdAt: row.createdAt.toISOString() } : null;
+  if (!row) return null;
+  /** Не передаёт исходный документ в ответ каталога. */
+  const { document, ...detail } = row;
+  return { ...detail, operations: restoreOperationTags(document, detail.operations), createdAt: detail.createdAt.toISOString() };
 }
 
 /**

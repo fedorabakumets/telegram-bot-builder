@@ -13,7 +13,7 @@ export interface KeyboardRow {
 export interface KeyboardLayout {
   /** Массив рядов кнопок */
   rows: KeyboardRow[];
-  /** Количество колонок (1-6) */
+  /** Количество колонок: 1–8 для Inline, 1–12 для Reply */
   columns: number;
   /** Использовать автоматическую раскладку */
   autoLayout: boolean;

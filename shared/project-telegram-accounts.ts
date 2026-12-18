@@ -47,6 +47,8 @@ export interface ProjectTelegramAccount {
   telegramUsername: string | null;
   /** Подтверждённая авторизация сессии, а не состояние соединения клиента. */
   status: 'connected' | 'disconnected';
+  /** Работа приостановлена владельцем, подтверждение сессии сохраняется. */
+  paused: boolean;
   /** Идентификаторы привязанных ботов. */
   botIds: number[];
   /** Способ записи подтверждённой сессии. */

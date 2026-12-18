@@ -35,6 +35,8 @@ interface HttpParameterValueProps {
   onOmit?: () => void;
   /** У прежней явно сохранённой пары было пустое значение. */
   storedEmpty?: boolean;
+  /** Даёт длинному тексту многострочное поле с изменяемой высотой. */
+  multiline?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ interface HttpParameterValueProps {
  * @returns Контрол для строкового значения запроса.
  */
 export function HttpParameterValue({ id, name, value, textVariables, onChange, type, enumValues, required, describedBy,
-    placeholder, onOmit, storedEmpty }: HttpParameterValueProps) {
+    placeholder, onOmit, storedEmpty, multiline }: HttpParameterValueProps) {
   const [mode, setMode] = useState<'auto' | 'raw' | 'schema'>('auto');
   const focusNext = useRef(false);
   const issueId = useId();
@@ -78,6 +80,9 @@ export function HttpParameterValue({ id, name, value, textVariables, onChange, t
       placeholder={kind === 'array' ? '[]' : '{}'} spellCheck={false} className="min-h-12 resize-y font-mono text-xs" />
     {issue && <p id={issueId} role="status" className="text-xs text-destructive">{issue}</p>}
   </div>{picker}</>;
+  if (multiline && !choices && !numeric) return <><Textarea {...attributes} value={value}
+    placeholder={placeholder} rows={3} className="min-h-16 min-w-0 flex-1 resize-y font-mono text-xs"
+    onChange={event => onChange(event.target.value)} />{picker}</>;
   if (!choices && !numeric) return <><Input {...attributes} value={value} placeholder={placeholder}
     className={inputClass} onChange={event => onChange(event.target.value)} />{picker}</>;
 

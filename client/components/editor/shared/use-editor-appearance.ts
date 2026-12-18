@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Ключи независимо сохраняемых параметров оформления. */
-type AppearanceKey = 'blockLabels' | 'coloredIcons' | 'underlineTabs' | 'miniVisible' | `miniTab-${string}`;
+type AppearanceKey = 'blockLabels' | 'coloredIcons' | 'underlineTabs' | 'zoomControlsAtTop' | 'miniVisible' | `miniTab-${string}`;
 const prefix = 'botcraft-editor-appearance-';
 const fallback = new Map<AppearanceKey, boolean>();
 

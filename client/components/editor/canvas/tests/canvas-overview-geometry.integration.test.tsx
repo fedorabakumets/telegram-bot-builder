@@ -37,17 +37,23 @@ function connectionPath(root: HTMLElement): string | null {
   return root.querySelector('path[marker-end]')?.getAttribute('d') ?? null;
 }
 
-it('переход full→overview→full сохраняет позиции, размеры и точки соединения без загрузки подробного медиа', () => {
+/** Изменение масштаба не перемонтирует прогретое медиа и не подменяет геометрию карточки. */
+it('переход full→overview→full сохраняет позиции, размеры, медиа и точки соединения', () => {
   const props = properties();
   const view = render(<CanvasContent {...props} />);
   const path = connectionPath(view.container); expect(path).not.toBeNull();
   expect(view.container.querySelectorAll('img')).toHaveLength(1);
+  const media = view.container.querySelector('img');
+  const originalCard = view.container.querySelector<HTMLElement>('[data-canvas-node]')!;
+  const originalCardSize = [originalCard.style.width, originalCard.style.height];
   view.rerender(<CanvasContent {...props} zoom={5} />);
-  expect(view.container.querySelectorAll('[data-node-overview="true"]')).toHaveLength(2);
-  expect(view.container.querySelectorAll('img')).toHaveLength(0);
+  expect(view.container.querySelectorAll('[data-node-overview="true"]')).toHaveLength(0);
+  expect(view.container.querySelector('img')).toBe(media);
   const wrapper = view.container.querySelector<HTMLElement>('[data-canvas-node-wrap="media-source"]')!;
   const card = wrapper.querySelector<HTMLElement>('[data-canvas-node]')!;
-  expect([wrapper.style.left, wrapper.style.top, card.style.width, card.style.height]).toEqual(['20px', '40px', '320px', '280px']);
+  expect([wrapper.style.left, wrapper.style.top]).toEqual(['20px', '40px']);
+  expect(card).toBe(originalCard);
+  expect([card.style.width, card.style.height]).toEqual(originalCardSize);
   expect(connectionPath(view.container)).toBe(path);
   view.rerender(<CanvasContent {...props} />);
   expect(view.container.querySelectorAll('[data-node-overview="true"]')).toHaveLength(0);
@@ -57,14 +63,18 @@ it('переход full→overview→full сохраняет позиции, р�
   expect(props.onNodeMove).not.toHaveBeenCalled(); expect(props.onNodesUpdate).not.toHaveBeenCalled();
 });
 
-it('живой zoom меняет подробность до коммита React, сохраняя непосредственно нарисованную камеру', () => {
+/** Живая камера меняет слой связей, но сохраняет DOM пространственно видимых нод. */
+it('живой zoom сохраняет прогретые тела до коммита React и непосредственно нарисованную камеру', () => {
   const props = properties(); const store = createCanvasOverviewStore();
   const view = render(<div data-testid="root"><CanvasContent {...props} overviewStore={store} /></div>);
   const root = view.getByTestId('root'); const content = root.querySelector<HTMLElement>('[data-canvas-content]')!;
   const path = connectionPath(root);
+  const media = root.querySelector('img');
+  expect(media).not.toBeNull();
   act(() => { paintEditorViewport(root, { x: 120, y: 80 }, 5, true); store.publishFrame(5); });
   expect(content.style.transform).toBe('translate(120px, 80px) scale(0.05) translateZ(0)');
-  expect(root.querySelectorAll('[data-node-overview="true"]')).toHaveLength(2);
+  expect(root.querySelectorAll('[data-node-overview="true"]')).toHaveLength(0);
+  expect(root.querySelector('img')).toBe(media);
   expect(connectionPath(root)).toBe(path);
   act(() => { paintEditorViewport(root, { x: 120, y: 80 }, 100, true); store.publishFrame(100); });
   expect(content.style.transform).toBe('translate(120px, 80px) scale(1) translateZ(0)');
@@ -72,24 +82,26 @@ it('живой zoom меняет подробность до коммита Reac
   expect(root.querySelectorAll('img')).toHaveLength(1);
 });
 
-it('bootstrap с неизвестными размерами согласует карточки и линии без изменения измеренного кэша', () => {
+/** Начальный обзор упрощает связи без принудительного скрытия содержимого видимых нод. */
+it('bootstrap с неизвестными размерами сохраняет видимые тела и линии без изменения измеренного кэша', () => {
   const props = { ...properties(), nodeSizes: new Map<string, { width: number; height: number }>() };
   const view = render(<CanvasContent {...props} initialOverview />);
-  expect(view.container.querySelectorAll('[data-node-overview="true"]')).toHaveLength(2);
-  expect(view.container.querySelectorAll('img')).toHaveLength(0);
+  expect(view.container.querySelectorAll('[data-node-overview="true"]')).toHaveLength(0);
+  expect(view.container.querySelectorAll('img')).toHaveLength(1);
   expect(connectionPath(view.container)).not.toBeNull();
   expect(connectionPath(view.container)).toMatch(/^M 340,140 C /);
   expect(connectionPath(view.container)).toMatch(/ 591,600$/);
   const card = view.container.querySelector<HTMLElement>('[data-canvas-node]')!;
-  expect([card.style.width, card.style.height]).toEqual(['320px', '200px']);
+  expect([card.style.width, card.style.height]).toEqual(['', '']);
   expect(props.nodeSizes.size).toBe(0);
 });
 
-it('выбранная нода сохраняет подробное содержимое при обзорном масштабе', () => {
+/** Выбор ноды и низкий масштаб не понижают детализацию видимых карточек. */
+it('выбранная и соседняя видимые ноды сохраняют подробное содержимое при обзорном масштабе', () => {
   const props = properties();
   const view = render(<CanvasContent {...props} zoom={5} selectedNodeId="media-source" />);
   expect(view.container.querySelectorAll('img')).toHaveLength(1);
-  expect(view.container.querySelectorAll('[data-node-overview="true"]')).toHaveLength(1);
+  expect(view.container.querySelectorAll('[data-node-overview="true"]')).toHaveLength(0);
   expect(view.container.querySelector('[data-canvas-node-wrap="media-source"] [data-node-overview]')).toBeNull();
   expect(connectionPath(view.container)).not.toBeNull();
 });

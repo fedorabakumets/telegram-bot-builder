@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { MAX_INLINE_KEYBOARD_COLUMNS, MAX_KEYBOARD_COLUMNS, normalizeKeyboardColumns } from '../../../shared/keyboard-layout-limits';
 
 export const dynamicButtonsParamsSchema = z.preprocess((value) => {
   if (!value || typeof value !== 'object') {
@@ -13,6 +14,7 @@ export const dynamicButtonsParamsSchema = z.preprocess((value) => {
   const config = value as Record<string, unknown>;
   return {
     ...config,
+    columns: normalizeKeyboardColumns(config.columns),
     sourceVariable: typeof config.sourceVariable === 'string' ? config.sourceVariable : config.variable,
     arrayPath: typeof config.arrayPath === 'string' ? config.arrayPath : config.arrayField,
     textTemplate: typeof config.textTemplate === 'string' ? config.textTemplate : config.textField,
@@ -33,8 +35,8 @@ export const dynamicButtonsParamsSchema = z.preprocess((value) => {
   styleField: z.string().default(''),
   /** Шаблон стиля */
   styleTemplate: z.string().default(''),
-  /** Количество колонок */
-  columns: z.number().min(1).max(6).default(2),
+  /** Число динамических Inline кнопок в ряду, от одной до восьми. */
+  columns: z.number().min(1).max(MAX_INLINE_KEYBOARD_COLUMNS).default(2),
 }).passthrough());
 
 /** Схема для валидации параметров клавиатуры */
@@ -81,7 +83,8 @@ export const keyboardParamsSchema = z.object({
   /** Раскладка клавиатуры */
   keyboardLayout: z.object({
     rows: z.array(z.object({ buttonIds: z.array(z.string()) })),
-    columns: z.number(),
+    /** Число кнопок в ряду: до восьми для Inline и до двенадцати для Reply. */
+    columns: z.number().min(1).max(MAX_KEYBOARD_COLUMNS).default(2),
     autoLayout: z.boolean(),
   }).optional(),
   /** Клавиатура скрывается после использования */

@@ -47,7 +47,10 @@ export function BotAccountCanvasCard({
   const suppressClick = useRef(false);
   const connected = account.status === 'connected';
   const botNames = linkedBots.map(({ name }) => name).join(', ');
-  const status = connected ? 'Подключён' : 'Отключён';
+  /** Подтверждённая сессия на паузе не считается активным подключением. */
+  const status = account.paused ? 'На паузе' : connected ? 'Подключён' : 'Отключён';
+  const statusColor = account.paused ? 'text-amber-700 dark:text-amber-400'
+    : connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground';
 
   /**
    * Перемещает карточку с учётом масштаба, если указатель вышел за порог нажатия.
@@ -74,6 +77,7 @@ export function BotAccountCanvasCard({
       style={position}
       aria-pressed={selected}
       aria-label={account.name}
+      aria-description={status}
       className={[
         'absolute w-[240px] touch-none overflow-hidden rounded-xl border bg-card text-left shadow-sm',
         'cursor-grab transition-[border-color,box-shadow] active:cursor-grabbing',
@@ -122,7 +126,7 @@ export function BotAccountCanvasCard({
           <Bot className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           <span className="text-muted-foreground">Боты: {linkedBots.length}</span>
         </span>
-        <span className={connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+        <span className={statusColor}>
           {status}
         </span>
       </span>

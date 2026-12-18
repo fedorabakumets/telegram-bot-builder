@@ -11,6 +11,13 @@ export function createFrontendServer({ backendUrl, distPath }) {
     let pathname;
     try { pathname = new URL(req.url, 'http://frontend').pathname; } catch { res.writeHead(400).end(); return; }
     if (pathname === '/frontend-health') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end('{"ok":true}'); return; }
+    /** Переносим страницы панели с www, сохраняя API и вебхуки на месте. */
+    const host = req.headers.host?.split(':')[0].toLowerCase();
+    const alias = host === 'www.telegram-bot-builder.com';
+    if (alias && ['GET', 'HEAD'].includes(req.method) && req.url.startsWith('/') && !isBackendPath(pathname)) {
+      res.writeHead(308, { Location: 'https://telegram-bot-builder.com' + req.url }).end();
+      return;
+    }
     if (isBackendPath(pathname)) proxyHttp(req, res, backend, () => serveStatic(req, res, distPath, true));
     else void serveStatic(req, res, distPath, false, () => proxyHttp(req, res, backend, () => serveStatic(req, res, distPath, true))).catch(() => { if (!res.headersSent) res.writeHead(500).end(); else res.destroy(); });
   });

@@ -1,7 +1,7 @@
 /** @fileoverview Раскрываемая группа коллекций проекта в панели элементов редактора. */
 import { lazy, Suspense, useId, useRef, useState } from 'react';
 import { ChevronDown, Library, Settings2, Upload } from 'lucide-react';
-import type { ComponentDefinition } from '@shared/schema';
+import type { ComponentDefinition, Node } from '@shared/schema';
 import { Button } from '@/components/ui/button';
 import { PaletteApiCollectionList } from './palette-api-collection-list';
 
@@ -16,7 +16,7 @@ export interface ApiCollectionsEntryProps {
   /** Активный лист для отмены незавершённого добавления после перехода. */
   activeSheetId?: string;
   /** Добавляет подготовленный компонент штатным действием редактора. */
-  onComponentAdd?: (component: ComponentDefinition) => void;
+  onComponentAdd?: (component: ComponentDefinition, position?: Node['position']) => void;
 }
 
 /**

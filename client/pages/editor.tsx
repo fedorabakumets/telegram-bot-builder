@@ -55,6 +55,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { useLocation } from 'wouter';
 
 import { UserMessagesLiveProvider } from '@/components/editor/database/user-database/contexts/user-messages-live-context';
+import { CanvasZoomSlotProvider } from '@/components/editor/canvas/canvas-zoom-slot';
 import type { AttachTarget } from '@/components/editor/files';
 import {
   AgentTokensPanel,
@@ -1621,7 +1622,7 @@ export default function Editor() {
   const [addedCollectionNodeId, setAddedCollectionNodeId] = useState<string>();
   const clearAddedCollectionNode = useCallback(() => setAddedCollectionNodeId(undefined), []);
 
-  const handleComponentAdd = useCallback((component: ComponentDefinition) => {
+  const handleComponentAdd = useCallback((component: ComponentDefinition, dropPosition?: Node['position']) => {
     // Prevent adding nodes during template loading
     if (isLoadingTemplate) {
       return;
@@ -1634,9 +1635,9 @@ export default function Editor() {
       (clonedData as any).buttons = (clonedData as any).buttons.map((btn: any) => ({ ...btn, id: generateButtonId() }));
     }
 
-    const collectionView = component.type === 'http_request' && clonedData.httpCollectionOperation
+    const collectionView = !dropPosition && component.type === 'http_request' && clonedData.httpCollectionOperation
       ? collectionPlacementViewport() : undefined;
-    const position = collectionView ? { x: 0, y: 0 } : { x: 200 + Math.random() * 100, y: 200 + Math.random() * 100 };
+    const position = dropPosition ?? (collectionView ? { x: 0, y: 0 } : { x: 200 + Math.random() * 100, y: 200 + Math.random() * 100 });
 
     /** Счёт — сразу с соседней клавиатурой «Оплатить» */
     if ((component.type as string) === 'send_invoice') {
@@ -2391,6 +2392,7 @@ export default function Editor() {
 
   return (
     <>
+      <CanvasZoomSlotProvider>
       {useFlexibleLayout ? (
         renderFlexibleLayoutContent()
       ) : (
@@ -2643,6 +2645,7 @@ export default function Editor() {
         />
         </UserMessagesLiveProvider>
       )}
+      </CanvasZoomSlotProvider>
 
       <StartPet tab={currentTab} />
 

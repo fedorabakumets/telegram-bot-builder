@@ -14,7 +14,7 @@ export function hasPathLiteral(pattern: string) {
  * Извлекает буквальное значение из сегмента с единственным обозначением параметра.
  * @param pattern - Исходный сегмент маршрута.
  * @param segment - Соответствующий сегмент исполняемого URL.
- * @returns Значение, имя и наличие неизменной части вокруг параметра.
+ * @returns Значение, имя и наличие неизменной части либо undefined при несовпадении.
  */
 export function readPathSlot(pattern: string, segment: string) {
   const names = httpPathParameters(pattern);
@@ -29,13 +29,14 @@ export function readPathSlot(pattern: string, segment: string) {
     const value = decodeURIComponent(text);
     if (!/[{}]/.test(value)) return { name, value, anchored: Boolean(left || right) };
   } catch { return; }
+  return undefined;
 }
 
 /**
  * Восстанавливает прежнее значение только при совпадении маршрута коллекции с концом пути.
  * @param operationPath - Путь операции OpenAPI, без префикса сервера.
  * @param pathname - Сохранённый путь HTTP-ноды, включая префикс сервера.
- * @returns Полный шаблон с извлечёнными значениями при проверенном совпадении.
+ * @returns Полный шаблон с извлечёнными значениями либо undefined при несовпадении.
  */
 export function recoverCollectionPath(operationPath: string, pathname: string) {
   if (!operationPath.startsWith('/') || /[?#]/.test(operationPath) || !httpPathParameters(operationPath).length) return;
@@ -59,4 +60,5 @@ export function recoverCollectionPath(operationPath: string, pathname: string) {
   const template = [...actual.slice(0, offset), ...route].join('/');
   const pairs = [...values].map(([name, value]) => ({ name, value }));
   if (renderHttpPath(template, pairs) === pathname) return { template, values: pairs };
+  return undefined;
 }

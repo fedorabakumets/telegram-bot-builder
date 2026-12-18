@@ -3,6 +3,7 @@
  * @module templates/edit-message/edit-message.renderer
  */
 
+import { getMaxKeyboardColumns, normalizeKeyboardColumns } from '@shared/keyboard-layout-limits';
 import type { Node } from '@shared/schema';
 import type { EditMessageEntry, EditMessageTemplateParams } from './edit-message.params';
 import { editMessageParamsSchema } from './edit-message.schema';
@@ -91,8 +92,18 @@ export function collectEditMessageEntries(nodes: Node[]): EditMessageEntry[] {
 export function generateEditMessage(params: EditMessageTemplateParams): string {
   if (params.entries.length === 0) return '';
   const validated = editMessageParamsSchema.parse(params);
+  /** Старые проекты могли сохранять дробное число колонок или ширину вне диапазона. */
+  const entries = validated.entries.map(({ keyboardLayout, keyboardDynamicButtons, ...entry }) => ({
+    ...entry,
+    keyboardLayout: keyboardLayout && { ...keyboardLayout, columns: normalizeKeyboardColumns(keyboardLayout.columns, 'inline') },
+    keyboardDynamicButtons: keyboardDynamicButtons && {
+      ...keyboardDynamicButtons,
+      columns: normalizeKeyboardColumns(keyboardDynamicButtons.columns, 'inline'),
+    },
+  }));
   return renderPartialTemplate('edit-message/edit-message.py.jinja2', {
-    entries: validated.entries,
+    entries,
+    maxKeyboardColumns: getMaxKeyboardColumns('inline'),
   });
 }
 

@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import { mayLogApiResponse } from '../utils/api-log-policy';
 import { createHttpRequestTestHandler } from './handler';
+import { prepareHttpTestResponse } from './response';
 import type { HttpTestTransportRequest } from './transport';
 
 test('проверяет один запрос, сохраняет статус сервиса и скрывает учётные данные', async t => {
@@ -53,7 +54,8 @@ test('проверяет один запрос, сохраняет статус 
   assert.equal(outbound.length, 1);
   assert.equal(outbound[0].method, 'POST');
   assert.equal(outbound[0].url, 'https://api.telegram.org/bot432100000:secret-preview-token/getMe');
-  assert.equal(Object.hasOwn(outbound[0], 'autoTransitionTo'), false);
+  /** Проверяет собственное поле без зависимости от Object.hasOwn из ES2022. */
+  assert.equal(Object.prototype.hasOwnProperty.call(outbound[0], 'autoTransitionTo'), false);
 
   /** Стандартный путь из коллекции Telegram получает тот же токен подключения. */
   const collectionData = { ...body.data, httpRequestUrl: 'https://api.telegram.org/bot{token}/getMyCommands' };
@@ -63,4 +65,16 @@ test('проверяет один запрос, сохраняет статус 
   const collection = await post({ ...body, data: collectionData });
   assert.equal(collection.status, 200);
   assert.equal(outbound[1]?.url, 'https://api.telegram.org/bot432100000:secret-preview-token/getMyCommands');
+});
+
+/** Повторяющийся секрет заменяется буквально, включая символы регулярных выражений и подстановок. */
+test('скрывает все буквальные вхождения секрета в тексте и JSON', () => {
+  const credential = 'key.$&[token]';
+  const repeated = credential + ' / ' + credential;
+  assert.deepEqual(prepareHttpTestResponse(repeated, [credential]), {
+    format: 'text', body: '[скрыто] / [скрыто]',
+  });
+  assert.deepEqual(prepareHttpTestResponse(JSON.stringify({ value: repeated }), [credential]), {
+    format: 'json', body: { value: '[скрыто] / [скрыто]' },
+  });
 });

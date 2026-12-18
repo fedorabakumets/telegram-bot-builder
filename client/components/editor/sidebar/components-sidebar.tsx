@@ -648,6 +648,7 @@ export function ComponentsSidebar({
             searchOpen={paletteSearchOpen}
             onSearchOpenChange={setPaletteSearchOpen}
             onShowProjects={() => { projectsFromSearch.current = true; setPaletteSearchOpen(false); setProjectsOpen(true); setCurrentTab('projects'); }}
+            showCanvasZoomSlot={mobilePalette || (!isActuallyMobile && !isMobile)}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}

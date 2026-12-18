@@ -12,13 +12,26 @@
 ```sh
 npm ci
 npm run build
-npm start
+npm run start:local
 ```
 
 `build` последовательно собирает клиент и сервер. Для повторной сборки только
 сервера доступна `npm run build:server`. Она создаёт `dist/server/index.js` через
 esbuild; `node dist/server/index.js` запускает результат без `tsx`, npm и esbuild
 в цепочке выполнения. `npm start` — удобная оболочка этой команды.
+`npm run start:local` запускает её с `NODE_ENV=production` и `HOST=127.0.0.1`, чтобы
+панель отдавала собранный клиент и была доступна только на этом компьютере.
+По умолчанию адрес панели — <http://127.0.0.1:5000>. Если там ещё работает `npm run dev`,
+остановите его перед запуском сборки.
+
+Если локальный PostgreSQL сообщает `The server does not support SSL connections`,
+задайте `PGSSLMODE=disable` в локальном `.env`. Можно задать настройку только для
+текущего сеанса PowerShell:
+
+```powershell
+$env:PGSSLMODE = 'disable'
+npm run start:local
+```
 
 Сборка проверяет преобразование модулей, но не выполняет полную проверку типов.
 Не запускайте полный `tsc` или `npm run check`: для изменённых файлов применяется

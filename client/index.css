@@ -1973,6 +1973,10 @@
   margin: 0;
   gap: .25rem;
 }
+/** Выделяет место для кнопок масштаба, когда они стоят в строке поиска. */
+#combo-left-panel [data-compact-palette]:has([data-canvas-zoom-slot]:not(:empty)) {
+  width: min(30rem, calc(48cqw + 9rem), calc(var(--canvas-toolbar-width, 100cqw) - 1.5rem));
+}
 :is(#combo-left-panel, [data-mobile-palette]) [data-compact-palette] [data-component-search] input {
   border-color: transparent;
   box-shadow: none;

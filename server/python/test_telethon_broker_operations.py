@@ -89,6 +89,41 @@ class BrokerOperationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, {"message": "Нажато", "response": None})
         click.assert_awaited_once()
 
+    async def test_fast_click_releases_chat_only_after_real_change(self):
+        """Проверяет правки, новые сообщения, изоляцию чатов и отсутствие повторного клика."""
+        for kind in ("edited", "new"):
+            client = ScriptedClient()
+            handlers = []
+            client.add_event_handler = lambda handler, builder: handlers.append(handler)
+            started = asyncio.Event()
+
+            async def delayed():
+                """Имитирует долгое ожидание подтверждения после обновления экрана."""
+                started.set()
+                await asyncio.sleep(15)
+
+            click = AsyncMock(side_effect=delayed)
+            btn = SimpleNamespace(data=b"value", text="Демо", button=Button.inline("Демо", b"value"),
+                                  url=None, click=click)
+            original = message(1, buttons=[[btn]])
+            original.sender_id = 7
+            client.get_messages = AsyncMock(return_value=original)
+            args = {"target": 7, "message_id": 1, "data_b64": "dmFsdWU=", "response_mode": "screen_change"}
+            task = asyncio.create_task(OPERATIONS["click_button"](client, args))
+            await asyncio.wait_for(started.wait(), 1)
+            await handlers[1](SimpleNamespace(chat_id=7, message=original))
+            await handlers[0](SimpleNamespace(chat_id=34, message=message(2)))
+            await asyncio.sleep(0)
+            self.assertFalse(task.done())
+            reply = message(1 if kind == "edited" else 2)
+            reply.sender_id = 7
+            reply.text = "Введите сумму"
+            await handlers[int(kind == "edited")](SimpleNamespace(chat_id=7, message=reply))
+            result = await asyncio.wait_for(task, 1)
+            self.assertEqual(result["response"]["text"], reply.text)
+            click.assert_awaited_once()
+            await asyncio.wait_for(OPERATIONS["send_message"](client, {"target": 7, "text": "15031"}), 1)
+
     async def test_limits_reject_improper_requests_before_network(self):
         """Отсекает слишком долгие ожидания и некорректный режим разметки."""
         client = ScriptedClient()

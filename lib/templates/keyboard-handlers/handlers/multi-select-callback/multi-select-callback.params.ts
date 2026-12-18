@@ -81,6 +81,8 @@ export interface MultiSelectNode {
   keyboardLayoutAuto?: boolean;
   /** Код для adjust() */
   adjustCode?: string;
+  /** Ширина самого широкого ряда для сборщика клавиатуры. */
+  keyboardLayoutWidth?: number;
   /** Общее количество кнопок */
   totalButtonsCount?: number;
   /** Имя переменной multi-select */

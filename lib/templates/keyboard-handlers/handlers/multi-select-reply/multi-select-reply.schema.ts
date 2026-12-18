@@ -107,6 +107,8 @@ const multiSelectReplyNodeSchema = z.object({
   // --- Поведение ---
   /** Код для adjust() */
   adjustCode: z.string().optional(),
+  /** Ширина самого широкого ряда для сборщика клавиатуры. */
+  keyboardLayoutWidth: z.number().optional(),
   /** Resize keyboard */
   resizeKeyboard: z.boolean().optional(),
   /** One time keyboard */

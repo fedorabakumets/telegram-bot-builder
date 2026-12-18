@@ -24,9 +24,68 @@ import {
   validParamsRequestManagedBot,
 } from './keyboard.fixture';
 import { keyboardParamsSchema } from './keyboard.schema';
+import type { ButtonWithShortId } from './keyboard.params';
 
 describe('keyboard.py.jinja2 шаблон', () => {
   describe('generateKeyboard()', () => {
+    /** Кнопки для проверки раскладок шире стандартных границ aiogram. */
+    const wideButtons: ButtonWithShortId[] = Array.from({ length: 13 }, (_, index) => ({
+      id: 'key_' + index, text: String(index), action: 'goto', target: 'next',
+      buttonType: 'normal', skipDataCollection: false, hideAfterClick: false,
+    }));
+
+    it('ограничивает ширину обычной инлайн-клавиатуры восемью колонками', () => {
+      const code = generateKeyboard({
+        keyboardType: 'inline', buttons: wideButtons,
+        keyboardLayout: { autoLayout: true, columns: 12, rows: [] },
+      });
+      assert.match(code, /builder\.adjust\(8\)/);
+    });
+
+    /** Дробная ширина из старых сохранённых данных преобразуется до генерации вызова aiogram. */
+    it('использует целые параметры сборщика для старых дробных значений колонок', () => {
+      const code = generateKeyboard({
+        keyboardType: 'inline', buttons: wideButtons,
+        keyboardLayout: { autoLayout: true, columns: 11.5, rows: [] },
+      });
+      assert.match(code, /builder\.adjust\(8\)/);
+    });
+
+    it('сохраняет все кнопки из слишком широкого ряда старой reply-раскладки', () => {
+      const code = generateKeyboard({
+        keyboardType: 'reply', buttons: wideButtons,
+        keyboardLayout: { autoLayout: false, columns: 2, rows: [{ buttonIds: wideButtons.map(button => button.id) }] },
+      });
+      assert.match(code, /builder\.max_width = 12\s+builder\.adjust\(12, 1\)/);
+      assert.strictEqual((code.match(/builder\.add\(KeyboardButton/g) ?? []).length, 13);
+    });
+
+    it('ограничивает динамический ряд восемью колонками в смешанной раскладке', () => {
+      const code = generateKeyboard({
+        ...validParamsDynamicInline, buttons: wideButtons,
+        dynamicButtons: { ...validParamsDynamicInline.dynamicButtons!, columns: 12 },
+      });
+      assert.match(code, /builder = InlineKeyboardBuilder\(\)\s+_dynamic_added = 0/);
+      assert.ok(code.includes('if len(_dynamic_row) == 8:'));
+      assert.match(code, /_dynamic_builder = builder\s+builder = InlineKeyboardBuilder\(\)/);
+      assert.match(code, /builder\.adjust\(2\)\s+_dynamic_builder\.attach\(builder\)/);
+    });
+
+    /** Старая ручная раскладка не должна превращаться в ряд шире границы Telegram. */
+    it('разбивает широкий ручной ряд перед динамическим блоком без потери кнопок', () => {
+      const code = generateKeyboard({
+        ...validParamsDynamicInline, buttons: wideButtons,
+        keyboardLayout: {
+          autoLayout: false, columns: 2,
+          rows: [{ buttonIds: wideButtons.map(button => button.id) }, { buttonIds: ['__dynamic__'] }],
+        },
+      });
+      const staticCode = code.split('import json as _json')[0];
+      assert.match(staticCode, /builder\.row\(/);
+      assert.strictEqual((staticCode.match(/builder\.row\(/g) ?? []).length, 2);
+      assert.strictEqual((staticCode.match(/InlineKeyboardButton\(/g) ?? []).length, 13);
+    });
+
     describe('Валидные данные', () => {
       it('должен генерировать inline клавиатуру', () => {
         const result = generateKeyboard(validParamsInline);

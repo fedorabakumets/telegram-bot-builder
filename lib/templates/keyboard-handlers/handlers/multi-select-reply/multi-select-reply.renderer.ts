@@ -6,6 +6,7 @@
 import type { MultiSelectReplyTemplateParams } from './multi-select-reply.params';
 import { multiSelectReplyParamsSchema } from './multi-select-reply.schema';
 import { renderPartialTemplate } from '../../../template-renderer';
+import { normalizeMultiSelectAdjust } from '../multi-select-layout';
 
 /**
  * Генерация Python кода обработчика multi-select reply с валидацией параметров
@@ -31,6 +32,14 @@ import { renderPartialTemplate } from '../../../template-renderer';
  * ```
  */
 export function generateMultiSelectReply(params: MultiSelectReplyTemplateParams): string {
-  const validated = multiSelectReplyParamsSchema.parse(params);
+  /** Повторный выбор соблюдает тот же предел ширины, что и первое сообщение. */
+  const validated = multiSelectReplyParamsSchema.parse({
+    ...params,
+    multiSelectNodes: params.multiSelectNodes.map(node => ({
+      ...node,
+      adjustCode: normalizeMultiSelectAdjust(node.adjustCode, 'reply'),
+      keyboardLayoutWidth: Math.min(node.keyboardLayoutWidth ?? 0, 12),
+    })),
+  });
   return renderPartialTemplate('keyboard-handlers/handlers/multi-select-reply/multi-select-reply.py.jinja2', validated);
 }

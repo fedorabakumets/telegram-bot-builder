@@ -42,9 +42,10 @@ function AppearanceSwitch({ setting, label }: {
   );
 }
 
-/** Показывает настройки листов, холста и палитры. */
+/** Показывает настройки листов, расположения масштаба и оформления редактора. */
 export function EditorTabViewSettings() {
   const underlineTabs = useEditorAppearance('underlineTabs');
+  const zoomControlsAtTop = useEditorAppearance('zoomControlsAtTop');
   const sheetsPosition = useCanvasSheetsPosition();
   return (
     <div className="min-w-0 space-y-2">
@@ -55,6 +56,14 @@ export function EditorTabViewSettings() {
       }}>
         <SelectTrigger id="profile-canvas-sheets-position"><SelectValue /></SelectTrigger>
         <SelectContent>{canvasSheetsPositions.map(([position, label]) => <SelectItem key={position} value={position}>{label}</SelectItem>)}</SelectContent>
+      </Select>
+      <Label htmlFor="profile-canvas-zoom-position" className="block pt-2">Положение кнопок масштаба</Label>
+      <Select value={zoomControlsAtTop ? 'top' : 'bottom'} onValueChange={value => setEditorAppearance('zoomControlsAtTop', value === 'top')}>
+        <SelectTrigger id="profile-canvas-zoom-position"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="top">Сверху, рядом с поиском</SelectItem>
+          <SelectItem value="bottom">Снизу слева</SelectItem>
+        </SelectContent>
       </Select>
       <AppearanceSwitch setting="blockLabels" label="Подписи над содержимым блоков на холсте" />
       <AppearanceSwitch setting="coloredIcons" label="Цветные иконки в панелях компонентов и свойств" />

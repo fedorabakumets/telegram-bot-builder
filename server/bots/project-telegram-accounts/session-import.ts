@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { ProjectTelegramSessionInput } from '../../database/project-telegram-account-secrets';
 import { ProjectTelegramInputError, telegramApiCredentials, telegramInput } from './input';
 import { encodeTelegramSession, validateTelegramStringSession } from './session-format';
+import { readTdataSessionImport } from './tdata-import';
 
 const maxFileBytes = 1024 * 1024;
 
@@ -52,7 +53,9 @@ async function readSqliteSession(raw: unknown): Promise<string> {
  * @returns Секрет для записи сервером.
  */
 export async function readProjectTelegramSessionImport(raw: unknown): Promise<ProjectTelegramSessionInput> {
-  const { kind, apiId, apiHash, fileBase64, sessionString, metadata } = telegramInput(raw);
+  const input = telegramInput(raw);
+  if (input.kind === 'tdata') return readTdataSessionImport(raw);
+  const { kind, apiId, apiHash, fileBase64, sessionString, metadata } = input;
   if (kind !== 'session' && kind !== 'session-json' && kind !== 'string-session') {
     throw new ProjectTelegramInputError('Поддерживаются файлы Telethon .session и строки StringSession.');
   }

@@ -77,16 +77,26 @@ it('отключает запуск для пакетного запроса и 
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('показывает составные ссылки без OpenAPI и ждёт тестовых значений перед запросом', () => {
+it('показывает составные ссылки, отличает пропуск от null и выводит ошибку внешнего API', async () => {
   open({
     httpRequestUrl: 'https://api.telegram.org/bot{bot_token}/sendMessage?text=Я+{info.result.first_name}+(@{info.result.username})&chat_id={chat_id}',
   });
   fireEvent.click(screen.getByRole('button', { name: 'Параметры проверки' }));
   const json = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Тестовые переменные (JSON)' });
   expect(JSON.parse(json.value)).toEqual({ 'info.result.first_name': null, 'info.result.username': null, chat_id: null });
+  fireEvent.change(json, { target: { value: '{"info.result.first_name":"Демо","info.result.username":"demo"}' } });
   fireEvent.change(screen.getByRole('combobox', { name: 'Подключение бота' }), { target: { value: '9' } });
   fireEvent.click(screen.getByRole('button', { name: 'Проверить запрос' }));
+  expect(json).toHaveFocus();
+  expect(screen.getByRole('alert')).toHaveTextContent('Добавьте недостающие переменные');
   expect(fetch).not.toHaveBeenCalled();
+  fireEvent.change(json, { target: { value: '{"info.result.first_name":"Демо","info.result.username":"demo","chat_id":null}' } });
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ...result, status: 400, format: 'json',
+    body: { ok: false, error_code: 400, description: 'Bad Request: chat_id is empty' } }));
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить запрос' }));
+  expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body)).variables.chat_id).toBeNull();
+  expect(await screen.findByText('HTTP 400')).toBeVisible();
+  expect(screen.getByText(/Bad Request: chat_id is empty/)).toBeVisible();
 });
 
 it('показывает пример для пустого query-поля при раскрытии и отправляет его только в тест', async () => {

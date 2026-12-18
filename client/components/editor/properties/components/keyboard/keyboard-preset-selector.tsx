@@ -10,12 +10,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { KEYBOARD_PRESETS } from '../../utils/keyboard-presets';
+import { getPresetByColumns, getKeyboardPresets } from '../../utils/keyboard-presets';
 
 /** Свойства компонента KeyboardPresetSelector */
 export interface KeyboardPresetSelectorProps {
   /** Текущее количество колонок */
   columns: number;
+  /** Тип клавиатуры для ограничения доступной ширины. */
+  keyboardType?: string;
   /** Обработчик изменения количества колонок */
   onColumnsChange: (columns: number) => void;
   /** Отключён ли селектор */
@@ -24,13 +26,17 @@ export interface KeyboardPresetSelectorProps {
 
 /**
  * Компонент выбора пресета раскладки клавиатуры
- * Позволяет выбрать количество колонок из предустановленных вариантов
+ * Позволяет выбрать количество колонок из предустановленных вариантов.
+ * @param props - Ширина, изменение и доступность выбора.
+ * @returns Поле выбора количества колонок.
  */
 export function KeyboardPresetSelector({
   columns,
+  keyboardType,
   onColumnsChange,
   disabled,
 }: KeyboardPresetSelectorProps) {
+  const description = getPresetByColumns(columns, keyboardType)?.description;
   return (
     <div className="space-y-2">
       <label className="text-sm font-medium">Пресет раскладки</label>
@@ -39,20 +45,18 @@ export function KeyboardPresetSelector({
         onValueChange={(value) => onColumnsChange(parseInt(value))}
         disabled={disabled}
       >
-        <SelectTrigger>
+        <SelectTrigger aria-label="Количество колонок">
           <SelectValue placeholder="Выберите пресет" />
         </SelectTrigger>
         <SelectContent>
-          {KEYBOARD_PRESETS.map((preset) => (
+          {getKeyboardPresets(keyboardType).map((preset) => (
             <SelectItem key={preset.name} value={preset.columns.toString()}>
               {preset.name}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">
-        {KEYBOARD_PRESETS.find(p => p.columns === columns)?.description || ''}
-      </p>
+      {description && <p className="text-xs text-muted-foreground">{description}</p>}
     </div>
   );
 }

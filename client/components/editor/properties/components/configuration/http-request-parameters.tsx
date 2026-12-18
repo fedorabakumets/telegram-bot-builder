@@ -101,6 +101,7 @@ export function HttpRequestParameters({ data, location, parameterHints, textVari
       label={isHeader ? 'Добавить заголовок из коллекции' : 'Добавить query-параметр из коллекции'}
       onAdd={addParameter} />}
     <KeyValueEditor pairs={rows} onChange={savePairs} getHint={name => hints.get(normalize(name))}
+      expandableValues={!isHeader}
       textVariables={textVariables}
       onOmit={row => savePairs(rows, undefined, row.id)}
       isStoredEmpty={id => savedEmpty.has(id)}
@@ -108,6 +109,8 @@ export function HttpRequestParameters({ data, location, parameterHints, textVari
       fixedRow={id => {
         const parameter = fixed.get(id);
         if (parameter) return !parameter.required && savedEmpty.has(id) ? 'saved-empty' : 'initial';
+        /** Обычная строка не закрепляется среди обязательных параметров. */
+        return undefined;
       }}
       keyPlaceholder={isHeader ? 'Content-Type' : 'param'}
       valuePlaceholder={isHeader ? 'application/json' : 'значение'} />

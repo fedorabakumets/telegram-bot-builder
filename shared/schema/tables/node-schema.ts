@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { HTTP_REQUEST_METHODS } from "../../api-collections/types";
 import { isHttpTokenVariableName } from "../../http-path-token-variable";
+import { MAX_KEYBOARD_COLUMNS } from "../../keyboard-layout-limits";
 import { assignmentSchema } from "./assignment-schema";
 import { buttonSchema } from "./button-schema";
 import { conditionBranchSchema } from "./condition-branch-schema";
@@ -54,8 +55,8 @@ const dynamicButtonsSchema = z.preprocess((value) => {
   styleField: z.string().default(''),
   /** Шаблон стиля */
   styleTemplate: z.string().default(''),
-  /** Количество колонок */
-  columns: z.number().min(1).max(6).default(2),
+  /** Число динамических Inline-кнопок в ряду: 1–8; старые значения до 12 нормализуются при генерации. */
+  columns: z.number().min(1).max(MAX_KEYBOARD_COLUMNS).default(2),
 }).passthrough());
 
 /** Схема узла бота */
@@ -155,8 +156,8 @@ export const nodeSchema = z.object({
         /** Идентификаторы кнопок в строке */
         buttonIds: z.array(z.string()),
       })).default([]),
-      /** Количество колонок при авто-раскладке (1–6) */
-      columns: z.number().min(1).max(6).default(2),
+      /** Число кнопок в ряду: Inline 1–8, Reply 1–12; старые значения нормализуются при генерации. */
+      columns: z.number().min(1).max(MAX_KEYBOARD_COLUMNS).default(2),
       /** Использовать автоматическую раскладку */
       autoLayout: z.boolean().default(true),
     }).optional(),

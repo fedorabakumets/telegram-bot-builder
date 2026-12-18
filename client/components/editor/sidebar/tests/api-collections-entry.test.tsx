@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiCollectionsEntry } from '../components/api-collections-entry';
 import { watchCollectionSession } from '@/utils/collection-session-cache';
+import { takeCollectionOperationDrag } from '@/components/editor/api-collections/operation-drag';
 
 /** Тестовый проект с двумя методами и техническим идентификатором в шаблоне пути. */
 const base = '/api/projects/17/api-collections';
@@ -17,10 +18,10 @@ const template = { ...findItem, servers: ['https://stock.example'], parameters: 
  * @param operationReply - Ответ на отдельное чтение подробностей операции.
  * @returns Транспорт, доступный для проверки числа и адреса запросов.
  */
-function serve(operationReply: (options?: RequestInit) => Promise<Response>) {
+function serve(operationReply: (options?: RequestInit) => Promise<Response>, listed = operations) {
   const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
     if (url === base) return Response.json({ items: [metadata] });
-    if (url === base + '/my-api') return Response.json({ ...metadata, operations });
+    if (url === base + '/my-api') return Response.json({ ...metadata, operations: listed });
     if (url === base + '/my-api/operation?method=GET&path=%2Fitems%2F%7Bid%7D') return operationReply(options);
     throw new Error('Неожиданный ресурс');
   });
@@ -96,6 +97,37 @@ it('отменяет отложенный плюс после перехода �
   expect(view.add).not.toHaveBeenCalled();
   fireEvent.click(plus);
   await waitFor(() => expect(view.add).toHaveBeenCalledTimes(1));
+});
+
+it('передаёт перетаскиваемый метод штатному добавлению с координатами холста один раз', async () => {
+  const request = serve(async () => Response.json(template));
+  const view = palette();
+  const row = (await expand()).closest('li')!;
+  const data = new Map<string, string>();
+  const transfer = { setData: data.set.bind(data), getData: data.get.bind(data) } as unknown as DataTransfer;
+  fireEvent.dragStart(row, { dataTransfer: transfer });
+  expect(request).toHaveBeenCalledTimes(2);
+  const place = takeCollectionOperationDrag(transfer, 17, 'first');
+  expect(takeCollectionOperationDrag(transfer, 17, 'first')).toBeUndefined();
+  const position = { x: 420, y: 180 };
+  place?.(position);
+  fireEvent.dragEnd(row, { dataTransfer: transfer });
+  await waitFor(() => expect(view.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ type: 'http_request', defaultData: expect.objectContaining({
+      httpRequestUrl: 'https://stock.example/items/{id}',
+    }) }), position));
+});
+
+it('группирует методы по тегам и раскрывает совпадения при поиске', async () => {
+  serve(async () => Response.json(template), operations.map((operation, index) => ({
+    ...operation, tags: [index === 0 ? 'Чтение' : 'Запись'],
+  })));
+  palette();
+  await expand();
+  expect(screen.getByRole('button', { name: /Запись/ })).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Найти метод' }), { target: { value: 'Запись' } });
+  expect(screen.getByRole('button', { name: /Добавить createItem/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Добавить findItem/ })).toBeNull();
 });
 
 it('поздний ответ на плюс после смены аккаунта не записывает справку и не добавляет ноду', async () => {

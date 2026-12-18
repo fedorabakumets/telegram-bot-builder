@@ -43,7 +43,8 @@ export function BotDemoAccountSetting({ tokenId, fallback }: BotDemoAccountSetti
   if (!model?.bots.some(bot => bot.id === botId)) return <>{fallback}</>;
   if (model.pending) return <div className="px-3.5 py-3 text-xs text-muted-foreground" role="status">Загрузка Telegram-аккаунтов…</div>;
   if (model.error) return <div className="px-3.5 py-3 text-xs text-muted-foreground" role="alert">Не удалось загрузить Telegram-аккаунты</div>;
-  const accountId = model.accounts.find(account => account.botIds.includes(botId))?.id;
+  /** На паузе привязка сохраняется до возобновления сессии. */
+  const current = model.accounts.find(account => account.botIds.includes(botId));
 
   return (
     <div className="flex items-start gap-3 px-3.5 py-3">
@@ -53,18 +54,21 @@ export function BotDemoAccountSetting({ tokenId, fallback }: BotDemoAccountSetti
       <div className="min-w-0 flex-1 pt-0.5">
         <Label htmlFor={field} className="block text-sm font-medium text-foreground">Telegram-аккаунт</Label>
         <p id={`${field}-hint`} className="mt-0.5 text-xs text-muted-foreground">
-          {model.demo ? 'Выберите аккаунт проекта или добавьте по номеру. Демо-режим.'
+          {current?.paused ? 'Чтобы изменить привязку, возобновите сессию аккаунта.'
+            : model.demo ? 'Выберите аккаунт проекта или добавьте по номеру. Демо-режим.'
             : 'Выберите аккаунт проекта. Или подключите новый по номеру.'}
         </p>
-        <Select disabled={!model.canManage || model.busy} value={accountId ?? 'none'} onValueChange={id => model.changeBotAccount(botId, id === 'none' ? null : id)}>
+        <Select disabled={!model.canManage || model.busy || !!current?.paused} value={current?.id ?? 'none'} onValueChange={id => model.changeBotAccount(botId, id === 'none' ? null : id)}>
           <SelectTrigger id={field} aria-describedby={`${field}-hint`} className="mt-2.5 h-8 text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="none">Без привязки</SelectItem>
             {model.accounts.map(account => <SelectItem key={account.id} value={account.id}
-              disabled={!model.demo && account.status !== 'connected'}>{account.name}</SelectItem>)}
+              disabled={!model.demo && (account.status !== 'connected' || !!account.paused)}>
+              {account.name}{account.paused && ' · На паузе'}
+            </SelectItem>)}
           </SelectContent>
         </Select>
-        {!model.demo && model.canManage && (newAccountId ? (
+        {!model.demo && model.canManage && !current?.paused && (newAccountId ? (
           <AccountLiveSession url={model.path + '/' + newAccountId} onSaved={async verified => {
             await model.refreshAccounts();
             if (!verified) return;

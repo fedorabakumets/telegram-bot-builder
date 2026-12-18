@@ -64,7 +64,7 @@ function errorMessage(cause: unknown): string {
  * Отправляет ровно один запрос по нажатию и игнорирует запоздавшие результаты после смены контекста.
  * @param projectId - Текущий проект.
  * @param nodeId - Идентификатор открытой ноды.
- * @returns Команды запуска, отмены и очистки, состояние и последний полученный ответ.
+ * @returns Команды запуска, отмены и очистки, состояние и ответ; неудачный запуск возвращает undefined.
  */
 export function useHttpRequestTest(projectId: number | undefined, nodeId: string) {
   const cache = useQueryClient();
@@ -114,6 +114,7 @@ export function useHttpRequestTest(projectId: number | undefined, nodeId: string
     } finally {
       if (active.current === request) active.current = null;
     }
+    return undefined;
   }, [projectId, nodeId, scope]);
   return { ...state, run, cancel, reset };
 }

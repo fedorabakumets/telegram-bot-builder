@@ -16,11 +16,14 @@
 
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import ErrorBoundary from "./components/ErrorBoundary";
+import { installChunkLoadRecovery } from "./lib/chunk-load-recovery";
 import { installVisualViewportSync } from "./lib/sync-visual-viewport";
 import { scrubLegacyLocalRecords } from "./storage/local-storage-credentials";
 import "./index.css";
 
 installVisualViewportSync();
+installChunkLoadRecovery();
 scrubLegacyLocalRecords();
 
 /**
@@ -32,4 +35,4 @@ scrubLegacyLocalRecords();
  * @note Используется восклицательный знак (!) при обращении к getElementById,
  *       потому что мы предполагаем, что элемент "root" всегда существует в DOM.
  */
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<ErrorBoundary><App /></ErrorBoundary>);

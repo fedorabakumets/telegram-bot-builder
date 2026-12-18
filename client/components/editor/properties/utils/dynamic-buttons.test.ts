@@ -29,16 +29,18 @@ describe('normalizeDynamicButtonsConfig() (клиентская версия)', 
   });
 
   /**
-   * columns clamp: 0 → 2 (дефолт, т.к. 0 falsy), > 6 → 6
+   * Нулевая ширина использует прежнее значение по умолчанию.
    */
   it('columns = 0 → 2 (дефолт)', () => {
     const result = normalizeDynamicButtonsConfig({ columns: 0 });
     assert.strictEqual(result.columns, 2);
   });
 
-  it('columns > 6 → 6', () => {
+  /** Сохраняет широкие раскладки и ограничивает неподдерживаемые значения. */
+  it('динамические Inline-колонки ограничены восемью', () => {
+    assert.strictEqual(normalizeDynamicButtonsConfig({ columns: 8 }).columns, 8);
     const result = normalizeDynamicButtonsConfig({ columns: 99 });
-    assert.strictEqual(result.columns, 6);
+    assert.strictEqual(result.columns, 8);
   });
 
   /**
@@ -161,6 +163,12 @@ describe('buildDynamicButtonsPreviewItems()', () => {
   it('columns=3 → 6 items', () => {
     const items = buildDynamicButtonsPreviewItems({ columns: 3 });
     assert.strictEqual(items.length, 6);
+  });
+
+  /** Старая ширина двенадцать ограничивается восемью колонками Inline. */
+  it('наполняет все колонки широкого ряда', () => {
+    const items = buildDynamicButtonsPreviewItems({ columns: 12 });
+    assert.strictEqual(items.length, 8);
   });
 
   /**

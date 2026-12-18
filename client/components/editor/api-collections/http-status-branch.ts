@@ -24,23 +24,25 @@ interface HttpStatusBranchPlan {
  * @param nodes - Узлы всех доступных листов.
  * @returns Целевой узел либо undefined при пустом идентификаторе или удалённой цели.
  */
-function activeTarget(source: Node, nodes: readonly Node[]) {
+function activeTarget(source: Node, nodes: readonly Node[]): Node | undefined {
   const { httpRequestRoutingMode, httpRequestErrorTarget, autoTransitionTo } = source.data;
   const id = (httpRequestRoutingMode === 'success_error' ? httpRequestErrorTarget : autoTransitionTo)?.trim();
   if (id) return nodes.find(node => node.id === id);
+  return undefined;
 }
 
 /**
  * Проверяет, ведёт ли HTTP-запрос в условие по его текущей переменной статуса.
  * @param source - Настраиваемый узел.
  * @param nodes - Узлы проекта, включая возможную цель на другом листе.
- * @returns Связанное условие с сохранёнными ветками.
+ * @returns Связанное условие с сохранёнными ветками либо undefined, если связи нет.
  */
 export function findHttpStatusCondition(source: Node, nodes: readonly Node[]): Node | undefined {
   const variable = source.data.httpRequestStatusVariable;
-  if (source.type !== 'http_request' || source.data.httpRequestBatchEnabled || !variable?.trim()) return;
+  if (source.type !== 'http_request' || source.data.httpRequestBatchEnabled || !variable?.trim()) return undefined;
   const target = activeTarget(source, nodes);
   if (target?.type === 'condition' && target.data.variable === variable) return target;
+  return undefined;
 }
 
 /**

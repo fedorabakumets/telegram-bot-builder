@@ -52,9 +52,10 @@ describe('generateEditMessage()', () => {
     expect(r).toContain('await bot.edit_message_reply_markup(');
   });
 
+  /** Переход явно передаёт отсутствие состояния в обработчик следующего узла. */
   it('вызывает handle_callback следующего узла', () => {
     const r = generateEditMessage(validParamsSingle);
-    expect(r).toContain('await handle_callback_next_node(callback_query)');
+    expect(r).toContain('await handle_callback_next_node(callback_query, state=None)');
   });
 
   it('не вызывает handle_callback если targetNodeId пустой', () => {

@@ -27,13 +27,13 @@ export function httpTestAuthSources(data: Node['data']): (string | undefined)[] 
 }
 
 /**
- * Читает тестовое значение по точному ключу или вложенному пути.
+ * Читает тестовое значение по собственному ключу или вложенному пути без методов ES2022.
  * @param values - JSON тестовых переменных.
  * @param name - Имя ссылки из запроса.
  * @returns Значение, если путь существует.
  */
 export function readHttpTestVariable(values: Record<string, unknown>, name: string): unknown {
-  if (Object.hasOwn(values, name)) return values[name];
+  if (Object.prototype.hasOwnProperty.call(values, name)) return values[name];
   let value: unknown = values;
   for (const part of name.match(/[^.\[\]]+|\[-?\d+\]/g) ?? []) {
     if (typeof value === 'string') {
@@ -44,7 +44,7 @@ export function readHttpTestVariable(values: Record<string, unknown>, name: stri
       const index = Number(part.slice(1, -1));
       key = String(index < 0 ? value.length + index : index);
     }
-    if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return undefined;
+    if (!value || typeof value !== 'object' || !Object.prototype.hasOwnProperty.call(value, key)) return undefined;
     value = (value as Record<string, unknown>)[key];
   }
   return value;

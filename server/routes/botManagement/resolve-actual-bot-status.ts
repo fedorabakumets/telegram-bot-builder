@@ -21,6 +21,10 @@ export interface ActualBotInstance extends LiveBotInstanceRef {
   status?: string;
   /** Явное намерение пользователя. */
   desiredStatus?: string | null;
+  /** Время последней команды пользователя. */
+  desiredUpdatedAt?: Date | null;
+  /** Подтверждённое завершение экземпляра. */
+  stoppedAt?: Date | null;
   /** Ошибка завершившегося запуска или системный маркер восстановления. */
   errorMessage?: string | null;
 }
@@ -64,6 +68,10 @@ export async function resolveActualBotStatus(
     || stopReason === 'Синхронизация: процесс не найден';
   if (instance?.status === 'stopped' && instance.desiredStatus === 'running'
     && stopReason && !serviceStop) return 'error';
+  /** Завершённый запуск не остаётся в очереди из-за сохранённого намерения. */
+  if (placement.runnerId && instance?.status === 'stopped' && instance.desiredStatus === 'running'
+    && stopReason !== '__server_restart__' && instance.stoppedAt && instance.desiredUpdatedAt
+    && instance.stoppedAt > instance.desiredUpdatedAt) return 'stopped';
   if (placement.runnerId && instance?.desiredStatus === 'running') return 'requested';
   if (instance?.status === 'requested' || instance?.status === 'starting') return instance.status;
   return 'stopped';

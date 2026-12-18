@@ -81,6 +81,8 @@ const multiSelectNodeSchema = z.object({
   keyboardLayoutAuto: z.boolean().optional(),
   /** Код для adjust() */
   adjustCode: z.string().optional(),
+  /** Ширина самого широкого ряда для сборщика клавиатуры. */
+  keyboardLayoutWidth: z.number().optional(),
   /** Общее количество кнопок */
   totalButtonsCount: z.number().optional(),
   /** Имя переменной multi-select */

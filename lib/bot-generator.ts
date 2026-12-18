@@ -24,7 +24,7 @@ import { generateDatabaseCode } from './templates/database/database-code.rendere
 import { generateHttpRequestFields } from './templates/http-request/http-request.renderer';
 import { generateSafeEditOrSend, generateHeader, generateUniversalHandlers, generateMain, generateImports, generateConfig, generateUtils } from './templates/typed-renderer';
 import { generateNodeHandlers } from './templates/node-handlers/node-handlers.dispatcher';
-import { filterInlineNodes, hasInlineButtons, identifyNodesRequiringMultiSelectLogic } from './templates/keyboard/keyboard.renderer';
+import { computeKeyboardRowWidths, filterInlineNodes, hasInlineButtons, identifyNodesRequiringMultiSelectLogic } from './templates/keyboard/keyboard.renderer';
 import { resolveSelectionMarkSymbols } from './templates/keyboard/selection-mark-symbols';
 import { generateButtonResponse, generateMultiSelectCallback, generateMultiSelectDone, generateMultiSelectReply, generateReplyButtonHandlers, generateCommandCallbackHandler } from './templates/keyboard-handlers/handlers';
 import { generateInteractiveCallbackHandlers } from './templates/keyboard-handlers/interactive-callback-handlers';
@@ -613,12 +613,10 @@ function generateCodeSections(
     const layout = node.data?.keyboardLayout;
     const hasKeyboardLayout = !!(layout && (layout.rows?.length > 0 || layout.autoLayout));
     const keyboardLayoutAuto = !!(layout?.autoLayout);
-    let adjustCode: string | undefined;
-    if (hasKeyboardLayout && !keyboardLayoutAuto && layout.rows?.length > 0) {
-      adjustCode = layout.rows.map((r: any) => r.buttonIds?.length ?? 1).join(', ');
-    } else if (hasKeyboardLayout && keyboardLayoutAuto && layout.columns) {
-      adjustCode = String(layout.columns);
-    }
+    /** Повторная отрисовка использует те же размеры рядов, что и первое сообщение. */
+    const rowWidths = computeKeyboardRowWidths(layout, node.data?.keyboardType);
+    const adjustCode = rowWidths.length ? rowWidths.join(', ') : undefined;
+    const keyboardLayoutWidth = Math.max(0, ...rowWidths);
 
     // Вычисляем shortNodeId и кнопки для generateMultiSelectCallback
     const shortNodeId = String(node.id).slice(-10).replace(/^_+/, '');
@@ -663,6 +661,7 @@ function generateCodeSections(
       hasKeyboardLayout,
       keyboardLayoutAuto,
       adjustCode,
+      keyboardLayoutWidth,
       shortNodeId,
       selectionButtons,
       regularButtons,
@@ -711,7 +710,11 @@ function generateCodeSections(
     });
     multiSelectHandlers += generateMultiSelectReply({
       allNodes: nodes as any[],
-      multiSelectNodes: multiSelectNodesWithLayout as any[],
+      /** Reply-шаблон ожидает готовый вызов Python, inline-шаблон получает аргументы. */
+      multiSelectNodes: multiSelectNodesWithLayout.map(node => ({
+        ...node,
+        adjustCode: node.adjustCode ? 'builder.adjust(' + node.adjustCode + ')' : undefined,
+      })),
       allNodeIds: context.allNodeIds,
     });
   }

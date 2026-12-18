@@ -13,7 +13,7 @@ export interface KeyboardRow {
 export interface KeyboardLayout {
   /** Массив рядов кнопок */
   rows: KeyboardRow[];
-  /** Количество колонок (1-6) */
+  /** Количество колонок: Inline 1–8, Reply 1–12 */
   columns: number;
   /** Использовать автоматическую раскладку */
   autoLayout: boolean;
@@ -23,7 +23,7 @@ export interface KeyboardLayout {
 export interface KeyboardPreset {
   /** Название пресета */
   name: string;
-  /** Количество колонок */
+  /** Количество колонок с учётом предела Inline 8 или Reply 12 */
   columns: number;
   /** Описание пресета */
   description: string;
@@ -31,6 +31,7 @@ export interface KeyboardPreset {
 
 /** Конфигурация динамических кнопок */
 export interface DynamicButtonsConfig {
+  /** Дополнительные поля сохранённой конфигурации */
   [key: string]: unknown;
   /** Имя переменной с HTTP-ответом */
   sourceVariable: string;
@@ -46,14 +47,14 @@ export interface DynamicButtonsConfig {
   styleField: string;
   /** Шаблон стиля кнопки, когда styleMode=template */
   styleTemplate: string;
-  /** Количество колонок (1-6) */
+  /** Количество колонок динамической Inline-клавиатуры (1–8) */
   columns: number;
-  /** Legacy alias for backward compatibility */
+  /** Устаревший псевдоним для совместимости */
   variable?: string;
-  /** Legacy alias for backward compatibility */
+  /** Устаревший псевдоним для совместимости */
   arrayField?: string;
-  /** Legacy alias for backward compatibility */
+  /** Устаревший псевдоним для совместимости */
   textField?: string;
-  /** Legacy alias for backward compatibility */
+  /** Устаревший псевдоним для совместимости */
   callbackField?: string;
 }

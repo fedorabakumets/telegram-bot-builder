@@ -1,6 +1,19 @@
 /** @fileoverview Чтение выбранных файлов для подключения Telegram-аккаунта. */
 
 /**
+ * Кодирует байты файла порциями, чтобы не превысить лимит аргументов.
+ * @param bytes - Содержимое файла.
+ * @returns Строка base64.
+ */
+export function encodeTelegramUploadBase64(bytes: Uint8Array): string {
+  let content = '';
+  for (let index = 0; index < bytes.length; index += 8192) {
+    content += String.fromCharCode(...bytes.subarray(index, index + 8192));
+  }
+  return btoa(content);
+}
+
+/**
  * Кодирует небольшой файл из поля формы для передачи защищённому API.
  * @param file - Выбранный пользователем файл.
  * @returns Байты файла в base64.
@@ -9,12 +22,7 @@ export async function readTelegramSessionUpload(file: FormDataEntryValue | null)
   if (!(file instanceof File) || file.size === 0 || file.size > 1024 * 1024) {
     throw new Error('Выберите файл сессии размером до 1 МБ');
   }
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let content = '';
-  for (let index = 0; index < bytes.length; index += 8192) {
-    content += String.fromCharCode(...bytes.subarray(index, index + 8192));
-  }
-  return btoa(content);
+  return encodeTelegramUploadBase64(new Uint8Array(await file.arrayBuffer()));
 }
 
 /**

@@ -45,12 +45,14 @@ async function claim(
       || JSON.stringify(existing.bot_ids) !== JSON.stringify(plan.botIds))) {
       throw new Error('Сохранённый план переноса не совпадает с запросом');
     }
+    /** Пауза запрещает и начало переноса, и откат с повторным запуском прежнего клиента. */
+    const account = await client.query<{ paused: boolean }>(
+      'SELECT paused FROM project_telegram_accounts WHERE id = $1 AND project_id = $2',
+      [plan.accountId, plan.projectId],
+    );
+    if (account.rows[0]?.paused) throw new Error('Перед переносом или откатом возобновите сессию Telegram');
     if (!existing) {
       if (mode === 'rollback') throw new Error('Запись переноса для отката не найдена');
-      const account = await client.query(
-        'SELECT id FROM project_telegram_accounts WHERE id = $1 AND project_id = $2',
-        [plan.accountId, plan.projectId],
-      );
       const bots = await client.query(
         'SELECT id FROM bot_tokens WHERE id = ANY($1::int[]) AND project_id = $2',
         [plan.botIds, plan.projectId],

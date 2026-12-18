@@ -28,6 +28,8 @@ export const projectTelegramAccounts = pgTable('project_telegram_accounts', {
   sessionFingerprint: text('session_fingerprint'),
   /** Telegram подтвердил, что сохранённая сессия авторизована. */
   sessionVerified: boolean('session_verified').notNull().default(false),
+  /** Владелец приостановил работу аккаунта, сохранив подтверждённую сессию. */
+  paused: boolean('paused').notNull().default(false),
   /** Сведения о прокси, которые отображаются пользователю. */
   proxy: jsonb('proxy').$type<ProjectTelegramAccountProxy>(),
   /** Зашифрованные параметры входа в прокси. */

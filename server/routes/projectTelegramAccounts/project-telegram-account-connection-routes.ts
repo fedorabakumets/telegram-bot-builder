@@ -1,5 +1,5 @@
 /** @fileoverview Маршруты подключения сессии Telegram и проверки адреса прокси. */
-import type { Express, Request, RequestHandler } from 'express';
+import type { Express, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { ProjectTelegramInputError } from '../../bots/project-telegram-accounts/input';
 import { continueProjectTelegramPhoneAuth, startProjectTelegramPhoneAuth } from '../../bots/project-telegram-accounts/phone-auth';
@@ -9,33 +9,20 @@ import { verifyImportedProjectTelegramSession } from '../../bots/project-telegra
 import { callProjectTelegramBroker, ProjectTelegramBrokerError } from '../../bots/project-telegram-broker-client';
 import type { ProjectTelegramSessionInput } from '../../database/project-telegram-account-secrets';
 import {
-  DuplicateProjectTelegramSessionError, getProjectTelegramAccount,
+  getProjectTelegramAccount,
   getProjectTelegramAccountSecrets, ProjectTelegramSessionReplacementError, setProjectTelegramAccountSession,
 } from '../../database/project-telegram-accounts-store';
 import { getOwnerIdFromRequest } from '../../telegram/auth-middleware';
-
+import { handleConnection, type ConnectionScope } from './handle-account-connection';
+import { exportAccountTdata } from './export-account-tdata';
+import { readAccountConnectionInfo } from './account-connection-info';
+import { readAccountAuthorizations } from './account-authorizations';
+import { revokeAccountAuthorizations } from './revoke-account-authorizations';
+import { readProxyCountry } from './proxy-country';
+import { saveTelegramProfilePhone } from '../../database/save-telegram-profile-phone';
+import { checkAccountSpam } from './check-account-spam';
+import { checkProxyConnection } from './check-proxy-connection';
 const path = '/api/projects/:projectId/telegram-accounts/:accountId';
-
-/** Идентификаторы карточки и пользователя для этапов авторизации. */
-interface ConnectionScope {
-  /** Проект, проверенный предварительным обработчиком. */
-  projectId: number;
-  /** Карточка в указанном проекте. */
-  accountId: number;
-  /** Ключ временной авторизации для текущего владельца. */
-  key: string;
-}
-
-/**
- * Формирует изолированный ключ последовательности авторизации.
- * @param req - Запрос после проверки URL и прав владельца.
- * @returns Идентификаторы карточки и ключ последовательности.
- */
-function connectionScope(req: Request): ConnectionScope {
-  const projectId = Number(req.params.projectId);
-  const accountId = Number(req.params.accountId);
-  return { projectId, accountId, key: `${getOwnerIdFromRequest(req)}:${projectId}:${accountId}` };
-}
 
 /**
  * Записывает сессию и возвращает только публичную карточку.
@@ -49,31 +36,7 @@ async function saveConnection(scope: ConnectionScope, session: ProjectTelegramSe
 }
 
 /**
- * Проверяет существование карточки и преобразует только известные ошибки в ответы API.
- * @param run - Операция сессии или прокси.
- * @returns Обработчик защищённого маршрута.
- */
-function handleConnection(run: (scope: ConnectionScope, body: unknown) => Promise<unknown>): RequestHandler {
-  return (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    const scope = connectionScope(req);
-    void getProjectTelegramAccount(scope.projectId, scope.accountId)
-      .then(account => account ? run(scope, req.body) : null)
-      .then(result => {
-        if (result === null) res.status(404).json({ ok: false, message: 'Аккаунт не найден' });
-        else res.json(result);
-      })
-      .catch(error => {
-        if (error instanceof ProjectTelegramInputError) res.status(400).json({ ok: false, message: error.message });
-        else if (error instanceof DuplicateProjectTelegramSessionError || error instanceof ProjectTelegramSessionReplacementError) {
-          res.status(409).json({ ok: false, message: error.message });
-        } else res.status(500).json({ ok: false, message: 'Не удалось завершить операцию с аккаунтом' });
-      });
-  };
-}
-
-/**
- * Регистрирует операции подключения для владельца проекта.
+ * Регистрирует операции подключения с учётом паузы аккаунта.
  * @param app - Приложение Express.
  * @param access - Проверка доступа к проекту и доступности функции.
  * @param manager - Проверка прав управления аккаунтом.
@@ -82,6 +45,13 @@ export function registerProjectTelegramAccountConnectionRoutes(app: Express, acc
   const limit = rateLimit({ windowMs: 60_000, limit: 10, keyGenerator: req => String(getOwnerIdFromRequest(req)),
     message: { ok: false, message: 'Подождите минуту перед повторной попыткой' }, standardHeaders: 'draft-8', legacyHeaders: false });
   const scoped = [access, manager, limit];
+  app.get(`${path}/proxy-country`, scoped, readProxyCountry);
+  app.post(`${path}/spam-check`, scoped, checkAccountSpam);
+  app.post(`${path}/proxy/check-connection`, scoped, checkProxyConnection);
+  app.post(`${path}/export-tdata`, scoped, exportAccountTdata);
+  app.post(`${path}/connection-info`, scoped, readAccountConnectionInfo);
+  app.post(`${path}/authorizations`, scoped, readAccountAuthorizations);
+  app.post(`${path}/authorizations/revoke`, scoped, revokeAccountAuthorizations);
   app.post(`${path}/auth/send-code`, scoped, handleConnection(async (scope, body) => {
     const account = await getProjectTelegramAccountSecrets(scope.projectId, scope.accountId);
     if (!account) return null;
@@ -113,9 +83,11 @@ export function registerProjectTelegramAccountConnectionRoutes(app: Express, acc
     if (!secrets?.session) return null;
     const { apiId, apiHash, sessionString } = secrets.session;
     try {
-      return await callProjectTelegramBroker('verify', {
+      const profile = await callProjectTelegramBroker('verify', {
         accountId: scope.accountId, apiId: Number(apiId), apiHash, sessionString, proxy: secrets.proxy, includeProfile: true,
       });
+      await saveTelegramProfilePhone(scope.projectId, scope.accountId, sessionString, profile.phone);
+      return profile;
     } catch (error) {
       if (!(error instanceof ProjectTelegramBrokerError)) throw error;
       throw new ProjectTelegramInputError('Не удалось получить профиль из Telegram.');

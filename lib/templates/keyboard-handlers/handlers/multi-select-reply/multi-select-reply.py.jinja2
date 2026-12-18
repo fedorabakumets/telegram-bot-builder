@@ -109,6 +109,10 @@ async def handle_multi_select_reply(message: types.Message):
 {% endfor %}
 
                 # Применяем настройки клавиатуры
+{% if node.keyboardLayoutWidth and node.keyboardLayoutWidth > 10 %}
+                # Сохраняем широкий ряд при повторной отправке панели выбора.
+                builder.max_width = {{ node.keyboardLayoutWidth }}
+{% endif %}
                 {{ node.adjustCode or 'builder.adjust(2)' }}
                 keyboard = builder.as_markup(resize_keyboard={{ node.resizeKeyboard|to_python_boolean }}, one_time_keyboard={{ node.oneTimeKeyboard|to_python_boolean }})  # builder variable is used here
                 text = """{{ node.messageText or 'Выберите опции:' }}"""

@@ -165,7 +165,8 @@ async def handle_multi_select_option(callback_query: types.CallbackQuery, state:
 {% if node.completeButton %}
 {{ indent }}        builder.add(InlineKeyboardButton(text="{{ node.completeButton.text }}", callback_data="{{ node.doneCallbackData }}"{% if node.completeButton.style %}, style="{{ node.completeButton.style }}"{% endif %}))
 {% endif %}
-{% if node.hasKeyboardLayout and not node.keyboardLayoutAuto %}
+{% if node.hasKeyboardLayout and node.adjustCode %}
+{# Inline сохраняет стандартный предел сборщика: восемь кнопок в ряду. #}
 {{ indent }}        builder.adjust({{ node.adjustCode }})
 {% else %}
 {{ indent }}        builder.adjust(calculate_optimal_columns({{ node.totalButtonsCount }}))

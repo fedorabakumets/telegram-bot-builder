@@ -1,4 +1,4 @@
-/** @fileoverview Проверяет недоступные форматы и подтверждение переноса сессий. */
+/** @fileoverview Проверяет вход по номеру и подтверждение переноса сессий. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -7,7 +7,8 @@ import { AccountMigrationActions } from './account-migration-actions';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/queryClient', () => ({ apiRequest: api }));
-afterEach(() => vi.resetAllMocks());
+/** Этап входа предыдущего теста не должен влиять на открытие следующей формы. */
+afterEach(() => { sessionStorage.clear(); vi.resetAllMocks(); });
 
 const path = '/api/projects/9/telegram-accounts/migration';
 
@@ -34,12 +35,19 @@ function renderMigration() {
   );
 }
 
-it('помечает tdata как недоступный и не отправляет запрос', () => {
-  render(<AccountLiveSession url="/api/projects/9/telegram-accounts/4" onSaved={vi.fn()} />);
-  fireEvent.change(screen.getByLabelText('Способ подключения'), { target: { value: 'tdata' } });
-  expect(screen.getByText(/Импорт tdata пока недоступен/)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Импортировать' })).not.toBeInTheDocument();
+/** Оба окна сохраняют импорт tdata без подсказки Desktop. */
+it.each([true, false])('скрывает подсказку Telegram Desktop, компактная форма %s', async compact => {
+  const url = '/api/projects/9/telegram-accounts/4';
+  render(<AccountLiveSession compactImport={compact} url={url} onSaved={vi.fn()} />);
+  expect(screen.queryByText(/Уже вошли в Telegram Desktop/)).toBeNull();
+  expect(screen.getByRole('option', { name: /tdata/i })).toBeInTheDocument();
   expect(api).not.toHaveBeenCalled();
+  api.mockResolvedValueOnce({ stage: 'code' });
+  fireEvent.submit(screen.getByLabelText('Номер телефона').closest('form')!);
+  await screen.findByLabelText('Код из Telegram');
+  expect(screen.queryByText(/Уже вошли в Telegram Desktop/)).toBeNull();
+  expect(api.mock.calls[0][1]).toBe(url + '/auth/send-code');
+  expect(api).toHaveBeenCalledTimes(1);
 });
 
 it('не предлагает перенос, если локальная среда его не подтверждает', async () => {

@@ -604,6 +604,28 @@ ADMIN_API_KEY=any-random-string-for-local
 
 > 💡 Telegram Login is configured via Setup Wizard on first launch — no manual setup needed.
 
+### Studio sessions over HTTP on a VPN
+
+In development, Studio issues session cookies over direct HTTP between private IPv4 addresses. Set `COOKIE_HTTP_ALLOWED_CIDR` to limit issuance to clients in that subnet. Serving HTTP sessions over a network in production requires an explicit subnet.
+
+```env
+HOST=192.168.1.116
+PORT=5000
+COOKIE_HTTP_ALLOWED_CIDR=192.168.1.0/24
+```
+
+| Variable | Purpose |
+|---|---|
+| `HOST` | The server address that Studio listens on. Use a specific private IPv4 address for network HTTP sessions in production. |
+| `PORT` | The listening port. Use the same port in the browser URL. |
+| `COOKIE_HTTP_ALLOWED_CIDR` | The private IPv4 subnet of clients eligible for a Studio session cookie over direct HTTP. Studio checks the TCP peer address seen by the server. |
+
+The VPN client subnet can differ from the server subnet. If `HOST` and `PORT` are already configured, add only `COOKIE_HTTP_ALLOWED_CIDR`. Use the firewall to restrict access to the port to trusted VPN clients.
+
+After updating the source, run `npm run build:server` and restart the compiled server with `npm start` from the project root. For development, restart `npm run dev`. Open the configured address, such as `http://192.168.1.116:5000`, and sign in again.
+
+For an eligible direct HTTP request, Studio sets an `HttpOnly`, `SameSite=Lax` cookie without `Secure`. HTTPS connections, proxy headers, `COOKIE_SECURE=true`, and an HTTPS `API_BASE_URL` (or `WEBHOOK_BASE_URL` when `API_BASE_URL` is unset) retain `Secure`. Use HTTPS for public deployments.
+
 </details>
 
 ---

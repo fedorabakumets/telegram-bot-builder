@@ -8,7 +8,8 @@ import { overviewTestNode, OverviewSizeObserver } from './node-overview-fixture'
 beforeEach(() => { OverviewSizeObserver.instances = []; vi.stubGlobal('ResizeObserver', OverviewSizeObserver); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it('сохраняет путь связи и измеренные размеры при уменьшении детализации и возврате полного масштаба', () => {
+/** Обзорный слой упрощает связи, сохраняя прогретые тела видимых нод. */
+it('сохраняет путь связи, тела видимых нод и измеренные размеры при уменьшении масштаба', () => {
   const base = overviewTestNode();
   const source = { ...base, data: { ...base.data, enableAutoTransition: true, autoTransitionTo: 'overview-target' } } as Node;
   const target = { id: 'overview-target', type: 'delay', position: { x: 650, y: 220 }, data: { buttons: [], delay: 5 } } as unknown as Node;
@@ -30,12 +31,15 @@ it('сохраняет путь связи и измеренные размер�
   const view = render(content(100));
   const line = () => view.container.querySelector('path[marker-end]')!;
   const path = line().getAttribute('d');
+  const media = view.container.querySelector('img');
+  expect(media).not.toBeNull();
   const fullPaths = view.container.querySelectorAll('svg path').length;
   expect(path).toBeTruthy();
   view.rerender(content(1));
   expect(line().getAttribute('d')).toBe(path);
   expect(view.container.querySelectorAll('svg path').length).toBeLessThan(fullPaths);
-  expect(view.container.querySelector('[data-node-overview="true"]')).not.toBeNull();
+  expect(view.container.querySelector('[data-node-overview="true"]')).toBeNull();
+  expect(view.container.querySelector('img')).toBe(media);
   expect(JSON.stringify([...nodeSizes])).toBe(originalSizes);
   view.rerender(content(100));
   expect(line().getAttribute('d')).toBe(path);

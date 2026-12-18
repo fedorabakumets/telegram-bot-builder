@@ -85,16 +85,16 @@ describe('normalizeDynamicButtonsConfig()', () => {
   });
 
   /**
-   * columns clamp: < 1 → 1, > 6 → 6, дробные → truncate, NaN → default 2
+   * Целые колонки лежат в диапазоне от 1 до 8; прежнее значение по умолчанию равно 2.
    */
   it('columns < 1 → 1', () => {
     const result = normalizeDynamicButtonsConfig({ sourceVariable: 'x', columns: 0 });
     assert.strictEqual(result!.columns, 1);
   });
 
-  it('columns > 6 → 6', () => {
-    const result = normalizeDynamicButtonsConfig({ sourceVariable: 'x', columns: 10 });
-    assert.strictEqual(result!.columns, 6);
+  it('ограничивает инлайн раскладку восемью колонками', () => {
+    assert.strictEqual(normalizeDynamicButtonsConfig({ sourceVariable: 'x', columns: 12 })?.columns, 8);
+    assert.strictEqual(normalizeDynamicButtonsConfig({ sourceVariable: 'x', columns: 24 })?.columns, 8);
   });
 
   it('дробные columns → truncate', () => {

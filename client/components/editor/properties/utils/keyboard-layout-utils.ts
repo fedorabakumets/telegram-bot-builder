@@ -4,6 +4,7 @@
  */
 
 import { Button } from '@lib/bot-generator';
+import { getMaxKeyboardColumns, normalizeKeyboardColumns } from '@shared/keyboard-layout-limits';
 import { KeyboardLayout, KeyboardRow } from '../types/keyboard-layout';
 
 /** Специальный ID для блока динамических кнопок */
@@ -14,13 +15,16 @@ export const DYNAMIC_BUTTONS_PLACEHOLDER_ID = '__dynamic__';
  * @param buttons - Статические кнопки
  * @param columns - Количество колонок
  * @param dynamicPosition - Позиция динамического блока: 'before' | 'after'
+ * @param keyboardType - Тип клавиатуры: Reply допускает до 12 колонок, Inline до 8.
  * @returns Раскладка клавиатуры с виртуальным рядом __dynamic__
  */
 export function createLayoutWithDynamic(
   buttons: Button[],
   columns: number,
-  dynamicPosition: 'before' | 'after' = 'after'
+  dynamicPosition: 'before' | 'after' = 'after',
+  keyboardType?: string,
 ): KeyboardLayout {
+  columns = normalizeKeyboardColumns(columns, keyboardType);
   const staticRows: KeyboardRow[] = [];
   for (let i = 0; i < buttons.length; i += columns) {
     staticRows.push({ buttonIds: buttons.slice(i, i + columns).map(b => b.id) });
@@ -45,9 +49,11 @@ export function layoutHasDynamic(layout: KeyboardLayout): boolean {
  * Создаёт раскладку из массива кнопок
  * @param buttons - Массив кнопок
  * @param columns - Количество колонок
+ * @param keyboardType - Тип клавиатуры для ограничения ширины.
  * @returns Раскладка клавиатуры
  */
-export function createLayoutFromButtons(buttons: Button[], columns: number): KeyboardLayout {
+export function createLayoutFromButtons(buttons: Button[], columns: number, keyboardType?: string): KeyboardLayout {
+  columns = normalizeKeyboardColumns(columns, keyboardType);
   const rows: KeyboardRow[] = [];
   
   for (let i = 0; i < buttons.length; i += columns) {
@@ -59,66 +65,86 @@ export function createLayoutFromButtons(buttons: Button[], columns: number): Key
 }
 
 /**
- * Обновляет раскладку после изменения количества колонок
+ * Перераскладывает статические кнопки по сторонам от отдельного динамического ряда.
  * @param layout - Текущая раскладка
  * @param buttons - Все кнопки
  * @param newColumns - Новое количество колонок
+ * @param keyboardType - Тип клавиатуры для ограничения ширины.
  * @returns Обновлённая раскладка
  */
-export function updateLayoutColumns(layout: KeyboardLayout, buttons: Button[], newColumns: number): KeyboardLayout {
+export function updateLayoutColumns(layout: KeyboardLayout, buttons: Button[], newColumns: number, keyboardType?: string): KeyboardLayout {
+  newColumns = normalizeKeyboardColumns(newColumns, keyboardType);
   if (layout.autoLayout) {
-    return createLayoutFromButtons(buttons, newColumns);
+    return createLayoutFromButtons(buttons, newColumns, keyboardType);
   }
   
-  const allButtonIds = layout.rows.flatMap(row => row.buttonIds);
   const rows: KeyboardRow[] = [];
-  
-  for (let i = 0; i < allButtonIds.length; i += newColumns) {
-    rows.push({ buttonIds: allButtonIds.slice(i, i + newColumns) });
+  let buttonIds: string[] = [];
+  for (const id of layout.rows.flatMap(row => row.buttonIds)) {
+    if (id === DYNAMIC_BUTTONS_PLACEHOLDER_ID) {
+      if (buttonIds.length) rows.push({ buttonIds });
+      rows.push({ buttonIds: [id] });
+      buttonIds = [];
+      continue;
+    }
+    buttonIds.push(id);
+    if (buttonIds.length === newColumns) {
+      rows.push({ buttonIds });
+      buttonIds = [];
+    }
   }
-  
+  if (buttonIds.length) rows.push({ buttonIds });
+
   return { rows, columns: newColumns, autoLayout: layout.autoLayout };
 }
 
 /**
- * Перемещает кнопку между рядами
+ * Перемещает кнопку в пределах допустимой ширины и сохраняет динамический блок отдельным рядом.
  * @param layout - Текущая раскладка
  * @param buttonId - ID перемещаемой кнопки
  * @param toRow - Индекс целевого ряда
  * @param toIndex - Позиция в ряду
+ * @param keyboardType - Тип клавиатуры для ограничения ручного ряда.
  * @returns Новая раскладка
  */
-export function moveButton(layout: KeyboardLayout, buttonId: string, toRow: number, toIndex: number): KeyboardLayout {
-  const newRows = layout.rows.map(row => ({ ...row, buttonIds: [...row.buttonIds] }));
-  
-  // Находим и удаляем кнопку из старого места
-  let fromRow = -1;
-  
-  for (let r = 0; r < newRows.length; r++) {
-    const idx = newRows[r].buttonIds.indexOf(buttonId);
-    if (idx !== -1) {
-      fromRow = r;
-      newRows[r].buttonIds.splice(idx, 1);
-      break;
-    }
-  }
-  
-  if (fromRow === -1) return layout;
-  
-  // Удаляем пустые ряды
-  for (let r = newRows.length - 1; r >= 0; r--) {
-    if (newRows[r].buttonIds.length === 0) {
-      newRows.splice(r, 1);
-    }
-  }
-  
-  // Вставляем кнопку в новое место
-  if (toRow >= 0 && toRow < newRows.length) {
-    newRows[toRow].buttonIds.splice(toIndex, 0, buttonId);
-  } else {
-    newRows.push({ buttonIds: [buttonId] });
+export function moveButton(layout: KeyboardLayout, buttonId: string, toRow: number, toIndex: number, keyboardType?: string): KeyboardLayout {
+  const rows = layout.rows.map(row => ({ ...row, buttonIds: [...row.buttonIds] }));
+  const source = rows.find(row => row.buttonIds.includes(buttonId));
+  if (!source) return layout;
+
+  const target = rows[toRow];
+  const separateRow = buttonId === DYNAMIC_BUTTONS_PLACEHOLDER_ID
+    || target?.buttonIds.includes(DYNAMIC_BUTTONS_PLACEHOLDER_ID);
+  if (target === source && separateRow) return layout;
+  if (target && target !== source && !separateRow && target.buttonIds.length >= getMaxKeyboardColumns(keyboardType)) {
+    return layout;
   }
 
-  // При ручном перемещении отключаем авто-раскладку
-  return { rows: newRows, columns: layout.columns, autoLayout: false };
+  source.buttonIds.splice(source.buttonIds.indexOf(buttonId), 1);
+  if (target && !separateRow) {
+    target.buttonIds.splice(toIndex, 0, buttonId);
+  } else {
+    const rowIndex = target ? toRow + Number(toIndex > 0) : rows.length;
+    rows.splice(rowIndex, 0, { buttonIds: [buttonId] });
+  }
+
+  return { ...layout, rows: rows.filter(row => row.buttonIds.length > 0), autoLayout: false };
+}
+
+/**
+ * Ограничивает ширину сохранённых рядов, сохраняя порядок идентификаторов кнопок.
+ * @param layout - Исходная раскладка.
+ * @param keyboardType - Тип клавиатуры для выбора предела.
+ * @returns Раскладка с допустимыми колонками и рядами.
+ */
+export function normalizeKeyboardLayout(layout: KeyboardLayout, keyboardType?: string): KeyboardLayout {
+  const maxColumns = getMaxKeyboardColumns(keyboardType);
+  const rows: KeyboardRow[] = [];
+  for (const row of layout.rows) {
+    for (let index = 0; index < row.buttonIds.length; index += maxColumns) {
+      rows.push({ ...row, buttonIds: row.buttonIds.slice(index, index + maxColumns) });
+    }
+    if (!row.buttonIds.length) rows.push(row);
+  }
+  return { ...layout, rows, columns: normalizeKeyboardColumns(layout.columns, keyboardType) };
 }

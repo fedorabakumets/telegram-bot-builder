@@ -169,10 +169,9 @@ test('6 кнопок, 6 колонок → 1 ряд [6]', () => {
   eq(rows.map(r => r.length), [6]);
 });
 
-test('columns=100 → все кнопки в одном ряду', () => {
+test('columns=100 → Inline ограничен восемью кнопками в ряду', () => {
   const rows = getKeyboardRows(btns(ids(10)), undefined, 100);
-  assert(rows.length === 1, `Ожидался 1 ряд, получено ${rows.length}`);
-  assert(rows[0].length === 10, `Ожидалось 10 кнопок, получено ${rows[0].length}`);
+  eq(rows.map(row => row.length), [8, 2]);
 });
 
 test('columns из keyboardLayout.autoLayout=true используется', () => {
@@ -440,6 +439,27 @@ test('keyboardLayout без columns → использует defaultColumns', ()
   // defaultColumns=3, но layout.columns отсутствует → должен использоваться defaultColumns
   const total = rows.reduce((s, r) => s + r.length, 0);
   assert(total === 5, `Ожидалось 5 кнопок, получено ${total}`);
+});
+
+/** Проверяет ширину старых сохранённых раскладок и сохранность порядка кнопок. */
+test('предпросмотр ограничивает ручные и автоматические ряды по типу клавиатуры', () => {
+  const buttons = btns(ids(13));
+  for (const [type, widths] of [['inline', [8, 5]], ['reply', [12, 1]]] as const) {
+    for (const layout of [manualLayout([ids(13)]), autoLayout(100)]) {
+      const rows = getKeyboardRows(buttons, layout as any, 2, type);
+      eq(rows.map(row => row.length), widths);
+      eq(rows.flat(), buttons);
+    }
+  }
+});
+
+/** Проверяет, что некорректная ширина не приводит к бесконечному циклу. */
+test('некорректные колонки нормализуются перед построением предпросмотра', () => {
+  for (const columns of [0, -4, NaN, Infinity, 2.8]) {
+    const rows = getKeyboardRows(btns(ids(4)), autoLayout(columns) as any);
+    assert(rows.every(row => row.length >= 1 && row.length <= 8), 'Ряды имеют допустимую ширину');
+    assert(rows.flat().length === 4, 'Все кнопки сохранены');
+  }
 });
 
 // ─── Итог ─────────────────────────────────────────────────────────────────────
