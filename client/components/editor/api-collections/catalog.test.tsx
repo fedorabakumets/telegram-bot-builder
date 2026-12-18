@@ -1,6 +1,6 @@
 /** @fileoverview Проверка изоляции открытого каталога при переключении проекта с незавершённым запросом. */
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 import { ApiCollectionsCatalog } from './catalog';
@@ -8,6 +8,36 @@ import { ApiCollectionsCatalog } from './catalog';
 /** Навигационный тест использует только выход из импорта. */
 vi.mock('./import-panel', () => ({ ApiCollectionImport: ({ onCancel }: { /** Вернуться к месту входа. */ onCancel: () => void }) =>
   <button onClick={onCancel}>Отмена</button> }));
+
+/** Проверяет группировку старых записей без признака встроенной коллекции и общий поиск. */
+it('разделяет встроенные и свои коллекции и ищет в обоих разделах', async () => {
+  const cache = new QueryClient();
+  const fetchRequest = vi.mocked(fetch);
+  const metadata = { apiVersion: '1', openapiVersion: '3.1.0', operationCount: 1 };
+  fetchRequest.mockResolvedValueOnce(Response.json({ items: [
+    { ...metadata, id: 'custom', title: 'Склад' },
+    { ...metadata, id: 'builtin', title: 'Telegram Bot API', builtin: true },
+  ] }));
+  const view = render(<QueryClientProvider client={cache}>
+    <ApiCollectionsCatalog open projectId={31} onOpenChange={vi.fn()} />
+  </QueryClientProvider>);
+  const search = await screen.findByRole('searchbox', { name: 'Поиск коллекций' });
+  const builtins = screen.getByRole('region', { name: 'Встроенные' });
+  const custom = screen.getByRole('region', { name: 'Мои коллекции' });
+  expect(within(builtins).getByRole('button')).toHaveTextContent('Telegram Bot API');
+  expect(within(custom).getByRole('button')).toHaveTextContent('Склад');
+  fireEvent.change(search, { target: { value: ' TELEgram ' } });
+  expect(screen.queryByText('Склад')).not.toBeInTheDocument();
+  expect(screen.getByText('Telegram Bot API')).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'нет совпадений' } });
+  expect(screen.getByText('Коллекции не найдены')).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'склад' } });
+  expect(screen.getByText('Склад')).toBeInTheDocument();
+  expect(screen.queryByText('Telegram Bot API')).not.toBeInTheDocument();
+  view.unmount();
+  cache.clear();
+  fetchRequest.mockReset();
+});
 
 it('отмена прямой загрузки из палитры закрывает диалог', () => {
   const cache = new QueryClient();

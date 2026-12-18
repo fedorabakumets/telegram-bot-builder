@@ -48,6 +48,8 @@ interface CollectionInfo {
 
 /** Метаданные сохранённой коллекции. */
 export interface CollectionMeta extends CollectionInfo {
+  /** Операции встроенной библиотеки, доступной каждому проекту. */
+  builtin?: boolean;
   /** Идентификатор записи в проекте. */
   id: string;
   /** Момент создания в UTC. */

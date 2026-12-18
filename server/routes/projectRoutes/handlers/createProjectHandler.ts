@@ -50,8 +50,9 @@ export async function createProjectHandler(req: Request, res: Response): Promise
         };
 
         await durableProjectCreation(req, res, ownerId, "create_project", async () => {
-        const project = transfer.collections.length
-            ? await createProjectWithCollections(projectData, transfer.collections)
+        /** Сохраняет настройки встроенных операций в одной транзакции со сценарием. */
+        const project = transfer.collections.length || transfer.settings.length
+            ? await createProjectWithCollections(projectData, transfer.collections, transfer.settings)
             : await storage.createBotProject(projectData);
         const persistence = { confirmed: true, method: 'returning', projectId: project.id, revision: project.revision };
         await res.locals.actionRequestCheckpoint?.({ id: project.id, name: project.name, revision: project.revision, persistence });

@@ -11734,6 +11734,9 @@
       "ApiCollectionMeta": {
         "type": "object",
         "properties": {
+          "builtin": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -54462,10 +54465,53 @@
                       "items": {
                         "$ref": "#/components/schemas/ApiCollectionDocument"
                       }
+                    },
+                    "builtinApiSettings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "collectionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "in": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "in",
+                                "name"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "collectionId",
+                          "path",
+                          "method",
+                          "fields"
+                        ]
+                      }
                     }
                   },
                   "required": [
-                    "apiCollections"
+                    "apiCollections",
+                    "builtinApiSettings"
                   ]
                 }
               }

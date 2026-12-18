@@ -70,6 +70,22 @@ export function registerApiCollectionsPaths(registry: OpenAPIRegistry, security:
     responses: { ...errors, 200: jsonResponse('Пакет очищенных документов', z.object({
       /** Документы для импорта коллекций в целевой проект. */
       apiCollections: z.array(collectionDocument),
+      /** Настройки отображения общих операций без значений параметров. */
+      builtinApiSettings: z.array(z.object({
+        /** Постоянный идентификатор встроенного API. */
+        collectionId: z.string().uuid(),
+        /** Шаблон пути операции. */
+        path: z.string(),
+        /** Метод HTTP. */
+        method: z.string(),
+        /** Имена и расположение выбранных полей. */
+        fields: z.array(z.object({
+          /** Источник параметра. */
+          in: z.string(),
+          /** Имя параметра. */
+          name: z.string(),
+        })),
+      })),
     })) },
   });
   registry.registerPath({

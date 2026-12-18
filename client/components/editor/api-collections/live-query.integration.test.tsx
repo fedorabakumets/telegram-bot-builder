@@ -40,7 +40,8 @@ it('показывает ввод, добавление и удаление ст
   fireEvent.change(form.getAllByPlaceholderText('param')[1], { target: { value: 'parse_mode' } });
   fireEvent.change(form.getAllByPlaceholderText('значение')[1], { target: { value: 'HTML' } });
   expect(card).toHaveTextContent('parse_mode: HTML');
-  fireEvent.click(form.getAllByRole('button')[0]);
+  /** Выбираем удаление по имени параметра независимо от порядка кнопок разворачивания и очистки. */
+  fireEvent.click(form.getByRole('button', { name: 'Удалить text' }));
   expect(card).not.toHaveTextContent('Привет');
   expect(card).toHaveTextContent('parse_mode: HTML');
 });

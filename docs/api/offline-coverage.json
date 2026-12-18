@@ -1040,42 +1040,42 @@
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 62,
+      "line": 63,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections'",
       "resolvedPath": "/api/projects/{id}/api-collections"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 65,
+      "line": 66,
       "method": "POST",
       "expression": "'/api/projects/:id/api-collections'",
       "resolvedPath": "/api/projects/{id}/api-collections"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 71,
+      "line": 72,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections/export'",
       "resolvedPath": "/api/projects/{id}/api-collections/export"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 74,
+      "line": 78,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections/:collectionId/operation'",
       "resolvedPath": "/api/projects/{id}/api-collections/{collectionId}/operation"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 76,
+      "line": 80,
       "method": "PUT",
       "expression": "'/api/projects/:id/api-collections/:collectionId/operation/visible-fields'",
       "resolvedPath": "/api/projects/{id}/api-collections/{collectionId}/operation/visible-fields"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 78,
+      "line": 82,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections/:collectionId'",
       "resolvedPath": "/api/projects/{id}/api-collections/{collectionId}"

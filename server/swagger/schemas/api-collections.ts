@@ -20,6 +20,8 @@ export const collectionDocument = z.looseObject({
 
 /** Краткое описание записи в списке коллекций. */
 export const collectionMeta = z.object({
+  /** Встроенная коллекция из общей библиотеки. */
+  builtin: z.boolean().optional(),
   /** Идентификатор записи проекта. */
   id: z.string().uuid(),
   /** Название сервиса из описания. */

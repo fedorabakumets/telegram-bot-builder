@@ -37,14 +37,16 @@ export function sendOperation(res: Response, operation: OperationTemplate | null
 
 /**
  * Создаёт обработчик выбора операции по HTTP-методу и шаблону пути.
- * @param readDocument - Читает очищенный документ по паре идентификаторов проекта и коллекции.
+ * @param readDocument - Загружает схему с настройками выбранной операции проекта.
  * @returns Обработчик маршрута с предварительно проверенным доступом к проекту.
  */
-export function createOperationHandler(readDocument: (projectId: number, id: string) => Promise<Record<string, unknown> | null>) {
+export function createOperationHandler(readDocument: (
+  projectId: number, id: string, path: string, method: string,
+) => Promise<Record<string, unknown> | null>) {
   return async (req: Request, res: Response): Promise<void> => {
     const target = readOperationTarget(req, res);
     if (!target) return;
-    const document = await readDocument(Number(req.params.id), req.params.collectionId);
+    const document = await readDocument(Number(req.params.id), req.params.collectionId, target.path, target.method);
     sendOperation(res, document ? resolveOperationTemplate(document, target.path, target.method) : undefined);
   };
 }
