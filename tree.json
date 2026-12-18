@@ -2333,6 +2333,23 @@
     "author": ""
   },
   {
+    "path": "futures/features/builtin-bot-scenarios",
+    "title": "Встроенная библиотека сценариев ботов",
+    "excerpt": "**Статус — идея для обсуждения.** Версия выпуска и сроки пока не определены.",
+    "parts": [
+      "futures",
+      "features",
+      "builtin-bot-scenarios"
+    ],
+    "folder_titles": {
+      "futures": "🔮 Планы развития",
+      "features": "✨ Фичи"
+    },
+    "updated_at": "2026-12-18T08:58:03+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
     "path": "futures/features/content-table",
     "title": "Фича: Таблица контента (_content)",
     "excerpt": "| Компонент | Статус | Описание |",
