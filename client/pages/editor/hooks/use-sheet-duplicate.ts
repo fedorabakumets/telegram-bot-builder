@@ -7,6 +7,7 @@
  * @module UseSheetDuplicate
  */
 
+import { sheetForEditor } from '../utils/sheet-for-editor';
 import { useCallback } from 'react';
 import type { BotDataWithSheets } from '@shared/schema';
 import { SheetsManager } from '@/utils/sheets/sheets-manager';
@@ -82,7 +83,8 @@ export function useSheetDuplicate(params: UseSheetDuplicateParams) {
       const newSheet = SheetsManager.getActiveSheet(updatedData);
       if (newSheet) {
         // При дублировании листа всегда применяем автоиерархию
-        setBotData({ nodes: newSheet.nodes }, undefined, currentNodeSizes, false);
+        /** Проверяем существующие связи на остальных листах перед миграцией. */
+        setBotData(sheetForEditor(updatedData.sheets, newSheet), undefined, currentNodeSizes, false);
       }
 
       /** Черновик сохраняется через общую панель или общий таймер редактора. */

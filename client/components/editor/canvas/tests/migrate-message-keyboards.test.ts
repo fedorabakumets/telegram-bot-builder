@@ -1,7 +1,23 @@
+/** @fileoverview Проверка переноса встроенных клавиатур и сохранения межлистовых ссылок. */
 import { describe, expect, it } from 'vitest';
 import { migrateMessageKeyboardsToNodes } from '../canvas/utils/migrate-message-keyboards';
 
 describe('migrateMessageKeyboardsToNodes', () => {
+  /** Проверяет удалённую клавиатуру и связь между листами со старыми кнопками. */
+  it('не создаёт копию клавиатуры после смены листа или удаления', () => {
+    const message = {
+      id: 'message', type: 'message', position: { x: 0, y: 0 },
+      data: { keyboardNodeId: 'external', buttons: [{ id: 'yes', text: 'Да' }] },
+    } as any;
+    const keyboard = { ...message, type: 'keyboard', id: 'external' };
+    const migrated = migrateMessageKeyboardsToNodes([message], [keyboard]);
+    expect(migrated).toHaveLength(1);
+    expect(migrated[0].data.keyboardNodeId).toBe(keyboard.id);
+    expect(migrateMessageKeyboardsToNodes([message])).toEqual([message]);
+    delete migrated[0].data.keyboardNodeId;
+    expect(migrateMessageKeyboardsToNodes(migrated)).toEqual(migrated);
+    expect(message.data.keyboardNodeId).toBe(keyboard.id);
+  });
   it('переносит встроенные кнопки message в отдельную keyboard-ноду', () => {
     const nodes = [
       {

@@ -1,4 +1,5 @@
 /** @fileoverview Переключение листов без записи проекта и потери локальных правок. */
+import { sheetForEditor } from '../utils/sheet-for-editor';
 import { useCallback } from 'react';
 import type { BotData, BotDataWithSheets } from '@shared/schema';
 import type { ToasterToast } from '@/hooks/use-toast';
@@ -44,7 +45,8 @@ export function useSheetSelect({
       sheet.id === botDataWithSheets.activeSheetId && sheet.nodes !== nodes ? { ...sheet, nodes } : sheet,
     );
     setBotDataWithSheets({ ...botDataWithSheets, sheets, activeSheetId: sheetId });
-    setBotData({ nodes: nextSheet.nodes }, undefined, currentNodeSizes, true);
+    /** Проверяем существующие связи на остальных листах перед миграцией. */
+    setBotData(sheetForEditor(sheets, nextSheet), undefined, currentNodeSizes, true);
     onAfterSelect?.();
   }, [botDataWithSheets, getBotData, setBotDataWithSheets, setBotData, toast, currentNodeSizes, onAfterSelect]);
 

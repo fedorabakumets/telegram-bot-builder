@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useEditorAutosave } from './use-editor-autosave';
+import { HttpResponseError } from '../../../lib/http-response-error';
 
 /** Свойства автосохранения, передаваемые редактором. */
 type Options = Parameters<typeof useEditorAutosave>[0];
@@ -26,6 +27,45 @@ async function advance(delay = 700): Promise<void> {
 
 beforeEach(() => { vi.useFakeTimers(); localStorage.setItem('editor-autosave', '1'); });
 afterEach(() => { cleanup(); localStorage.removeItem('editor-autosave'); vi.useRealTimers(); });
+
+/** До подтверждения записи предупреждение нужно независимо от настройки автосохранения. */
+it.each(['0', '1'])('защищает несохранённый холст при перезагрузке, режим %s', async mode => {
+  localStorage.setItem('editor-autosave', mode);
+  const save = vi.fn<Options['onSave']>().mockResolvedValue('saved');
+  const initial = options(save);
+  const view = renderHook(useEditorAutosave, { initialProps: initial });
+  const unload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  expect(unload()).toBe(false);
+  await advance();
+  expect(save).toHaveBeenCalledTimes(Number(mode));
+  view.rerender({ ...initial, hasLocalChanges: false });
+  expect(unload()).toBe(true);
+});
+
+it('учитывает задержку сервера и ограничивает повтор одной попыткой', async () => {
+  const error = new HttpResponseError(new Response(null, { status: 503, headers: { 'Retry-After': '3' } }));
+  const save = vi.fn<Options['onSave']>().mockRejectedValue(error);
+  renderHook(useEditorAutosave, { initialProps: options(save) });
+  await advance();
+  await advance(2999);
+  expect(save).toHaveBeenCalledOnce();
+  await advance(1);
+  await advance(60000);
+  expect(save).toHaveBeenCalledTimes(2);
+});
+
+it.each([{ projectId: 2 }, { draftRevision: 2 }])('заменяет повтор актуальным снимком %o', async change => {
+  const stale = vi.fn<Options['onSave']>().mockRejectedValue(new TypeError('Сеть недоступна'));
+  const latest = vi.fn<Options['onSave']>().mockResolvedValue('saved');
+  const initial = options(stale);
+  const view = renderHook(useEditorAutosave, { initialProps: initial });
+  await advance();
+  view.rerender({ ...initial, ...change, onSave: latest });
+  await advance();
+  await advance(60000);
+  expect(stale).toHaveBeenCalledOnce();
+  expect(latest).toHaveBeenCalledOnce();
+});
 
 it('не повторяет автоматически неудавшуюся запись того же черновика', async () => {
   const save = vi.fn<Options['onSave']>().mockResolvedValue('failed');

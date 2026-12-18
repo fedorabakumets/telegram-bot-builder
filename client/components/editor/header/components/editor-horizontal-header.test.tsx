@@ -15,9 +15,13 @@ let updateWidth = () => {};
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class {
     /** Сохраняет обратный вызов измерения вместо реального наблюдателя размеров. */
-    constructor(callback: () => void) { updateWidth = callback; }
-    /** Подключает заглушку к элементу. */
-    observe() {}
+    constructor(private callback: ResizeObserverCallback) {}
+    /** Передаёт наблюдателю элемент и его ширину на момент изменения. */
+    observe(target: HTMLElement) {
+      updateWidth = () => this.callback([
+        { target, contentRect: { width: target.clientWidth } } as unknown as ResizeObserverEntry,
+      ], this as unknown as ResizeObserver);
+    }
     /** Отключает заглушку. */
     disconnect() {}
   });

@@ -79,6 +79,16 @@ export const nodeSchema = z.object({
   /** Данные узла */
   data: z.object({
     ...nodeUserbotFields.shape,
+    /** Команда уже вынесена в отдельный триггер. */
+    commandTriggerMigrated: z.boolean().optional(),
+    /** Синонимы уже обработаны при загрузке листа. */
+    synonymsMigrated: z.boolean().optional(),
+    /** Условия уже перенесены в отдельные ветки. */
+    conditionalMessagesMigrated: z.boolean().optional(),
+    /** Сбор ответа уже перенесён в узел ввода. */
+    inputMigrated: z.boolean().optional(),
+    /** Встроенные кнопки уже перенесены в клавиатуру. */
+    keyboardMigrated: z.boolean().optional(),
     /** Текст команды, например "/start" или "/help" */
     /** @deprecated Legacy command text for `start`/`command` nodes. New projects should use `command_trigger`. */
     command: z.string().optional(),

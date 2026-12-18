@@ -65,7 +65,7 @@ export function initializeCanvasWebSocket(): WebSocketServer {
             if (parsed.projectId !== projectId) return;
 
             const actor = enrichCanvasActor(sessionUser, parsed.actor, parsed.tabId);
-            /** Черновик клиента не может выдавать себя за подтверждённую серверную ревизию. */
+            /** Передаём baseRevision только для сравнения черновиков. Подтверждать revision может только сервер. */
             const { revision: _untrustedRevision, ...draft } = parsed;
             const outbound = { ...draft, actor, userId: actor.userId };
             broadcastCanvasSync(projectId, outbound, ws);

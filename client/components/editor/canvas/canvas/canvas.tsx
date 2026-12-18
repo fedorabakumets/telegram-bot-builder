@@ -57,6 +57,7 @@ import { collectCrossSheetLinks, collectIncomingCrossSheetLinks } from './utils/
 
 import { toast } from '@/hooks/use-toast';
 import { Node, ComponentDefinition } from '@/types/bot';
+import { usePaletteRequest } from '@/components/editor/sidebar/palette-request';
 import type { CommandPreset } from '@/components/editor/sidebar/massive/commands';
 import { BotDataWithSheets } from '@shared/schema';
 import { SheetsManager } from '@/utils/sheets/sheets-manager';
@@ -342,6 +343,8 @@ export function Canvas({
   /** Ref для onConnectionCreate чтобы handleConnectionComplete не устаревал */
   const onConnectionCreateRef = useRef(onConnectionCreate);
   useEffect(() => { onConnectionCreateRef.current = onConnectionCreate; }, [onConnectionCreate]);
+  /** Открывает панель элементов, в том числе когда пользователь скрыл её на компьютере. */
+  const paletteRequest = usePaletteRequest();
   const [isDragOver, setIsDragOver] = useState(false);
   const [lastClickPosition, setLastClickPosition] = useState({ x: 100, y: 100 });
   const [clickTransform, setClickTransform] = useState({ pan: { x: 0, y: 0 }, zoom: 100 });
@@ -1952,12 +1955,19 @@ export function Canvas({
               поэтому рендерится вне трансформируемого CanvasContent */}
           <MarqueeOverlay rect={marqueeRect} />
           {nodes.length === 0 && (
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-gray-200/50 dark:border-slate-600/50 p-12 w-96 text-center transition-all duration-500 hover:scale-105">
-              <div className="w-20 h-20 bg-gradient-to-br from-blue-500/10 via-purple-500/10 to-pink-500/10 dark:from-blue-400/20 dark:via-purple-400/20 dark:to-pink-400/20 rounded-3xl flex items-center justify-center mx-auto mb-8 border border-blue-200/50 dark:border-blue-600/30 transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-blue-500/20">
-                <i className="fas fa-plus text-blue-600 dark:text-blue-400 text-3xl drop-shadow-sm"></i>
-              </div>
-              <h3 className="text-gray-800 dark:text-gray-200 mb-4 font-bold text-xl bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Перетащите элемент сюда</h3>
-              <p className="text-gray-600 dark:text-gray-400 text-base leading-relaxed">Выберите компонент из левой панели и перетащите на холст для создания бота</p>
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-gray-200/50 dark:border-slate-600/50 p-12 w-96 max-w-[95%] text-center">
+              <button type="button" aria-label="Открыть список элементов" title="Открыть список элементов"
+                onMouseDown={event => event.stopPropagation()}
+                onClick={event => {
+                  event.stopPropagation();
+                  if (!mobilePalette && sidebarVisible === false) onToggleSidebar?.();
+                  paletteRequest?.setPending(true);
+                }}
+                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 w-20 h-20 bg-gradient-to-br from-blue-500/10 via-purple-500/10 to-pink-500/10 dark:from-blue-400/20 dark:via-purple-400/20 dark:to-pink-400/20 rounded-3xl flex items-center justify-center mx-auto mb-8 border border-blue-200/50 dark:border-blue-600/30 motion-safe:transition-transform motion-safe:hover:scale-105 hover:shadow-lg hover:shadow-blue-500/20">
+                <i aria-hidden="true" className="fas fa-plus text-blue-600 dark:text-blue-400 text-3xl drop-shadow-sm"></i>
+              </button>
+              <h3 className="text-gray-800 dark:text-gray-200 mb-4 font-bold text-xl bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Добавьте первый элемент</h3>
+              <p className="text-gray-600 dark:text-gray-400 text-base leading-relaxed">Нажмите «+», чтобы открыть список элементов, или перетащите компонент на холст.</p>
             </div>
           )}
         </div>

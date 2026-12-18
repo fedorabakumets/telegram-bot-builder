@@ -2,7 +2,7 @@
  * @fileoverview Синхронизация синонимов с узлами text_trigger на холсте.
  */
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Node } from '@shared/schema';
 import { nanoid } from 'nanoid';
 
@@ -169,44 +169,14 @@ export function useSynonymSync({
     };
   }, [linkedTextTriggers.length, selectedNode]);
 
-  useEffect(() => {
-    if (!onNodeAdd) {
-      return;
-    }
-
-    const normalizedLinkedSynonyms = new Set(
-      linkedTextTriggers.flatMap((trigger) =>
-        getTextSynonyms(trigger).map(normalizeSynonym).filter(Boolean)
-      )
-    );
-
-    const missingSynonyms = (selectedNode.data.synonyms || []).filter((synonym) => {
-      const normalized = normalizeSynonym(synonym);
-      return normalized && !normalizedLinkedSynonyms.has(normalized);
-    });
-
-    if (missingSynonyms.length === 0) {
-      return;
-    }
-
-    missingSynonyms.forEach((synonym, index) => {
-      onNodeAdd(createTriggerNode(synonym, index));
-    });
-
-    onNodeUpdate(selectedNode.id, { synonyms: [] });
-  }, [
-    createTriggerNode,
-    linkedTextTriggers,
-    normalizeSynonym,
-    onNodeAdd,
-    onNodeUpdate,
-    selectedNode.id,
-    selectedNode.data.synonyms,
-  ]);
-
+  /**
+   * Изменяет триггеры только при редактировании списка пользователем.
+   * @param newSynonyms - Синонимы после редактирования.
+   */
   const handleSynonymsUpdate = useCallback((newSynonyms: string[]) => {
     const oldSynonyms = displaySynonyms;
-    const draftSynonyms = newSynonyms.filter((synonym) => !normalizeSynonym(synonym));
+    const draftSynonyms = newSynonyms.filter((synonym) => !normalizeSynonym(synonym)
+      || (oldSynonyms.includes(synonym) && !findTriggerForSynonym(synonym)));
 
     onNodeUpdate(selectedNode.id, { synonyms: draftSynonyms });
 

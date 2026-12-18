@@ -14,6 +14,19 @@ vi.mock('@/components/support/support-chat-button', () => ({
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+/** Библиотека открывается напрямую при любой ширине шапки. */
+it.each([true, false])('открывает сценарии отдельной кнопкой, компактный режим %s', compact => {
+  const load = vi.fn();
+  render(<EditorHelpActions compact={compact} showLearning canUseSupport onLoadTemplate={load} />);
+  const loadButton = screen.getByRole('button', { name: 'Загрузить сценарий' });
+  if (!compact) {
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[buttons.indexOf(loadButton) + 1]).toHaveAccessibleName('Ещё');
+  }
+  fireEvent.click(loadButton);
+  expect(load).toHaveBeenCalledOnce();
+});
+
 /** Гостю доступны ссылки группы помощи. */
 it('показывает одну кнопку помощи в компактном режиме и ведёт на существующие страницы', () => {
   render(<EditorHelpActions compact showLearning={false} canUseSupport={false} />);

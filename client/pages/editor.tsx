@@ -15,6 +15,7 @@ import { AppSidebar } from '@/components/editor/app-sidebar';
 import { StartPet } from '@/components/editor/no-projects/StartPet';
 import { useSidebarState } from '@/components/editor/app-sidebar/hooks/use-sidebar-state';
 import { ComponentsSidebar } from '@/components/editor/sidebar/components-sidebar';
+import { PaletteRequestProvider } from '@/components/editor/sidebar/palette-request';
 import { PropertiesPanel } from '@/components/editor/properties/components/main/properties-panel';
 import { Canvas } from '@/components/editor/canvas/canvas/canvas';
 import { BotLayout } from '@/components/editor/bot/panel/BotLayout';
@@ -103,6 +104,7 @@ import type { CanvasSyncMessage } from '@shared/canvas-sync/canvas-sync-message'
 import { isSavedProjectReceipt, preferNewerProject, rollbackProjectList } from './editor/utils/project-cache-revision';
 import { apiRequest } from '@/queryClient';
 import { SheetsManager } from '@/utils/sheets/sheets-manager';
+import { sheetForEditor } from './editor/utils/sheet-for-editor';
 import { clearKeyboardNodeId } from '@/components/editor/canvas/canvas-node/keyboard-connection';
 import { BotData, BotDataWithSheets, BotProject, UserBotData } from '@shared/schema';
 import type { ComponentDefinition, Node } from '@shared/schema';
@@ -565,7 +567,10 @@ export default function Editor() {
    * @param options - Параметры явного сохранения.
    * @returns Подтверждённый исход попытки либо конфликт.
    */
-  const saveProject = useCallback(async (options: { restartOnUpdate?: boolean; newName?: string; commitMessage?: string; data?: BotDataWithSheets } = {}) => {
+  const saveProject = useCallback(async (options: { restartOnUpdate?: boolean; newName?: string; commitMessage?: string; data?: BotDataWithSheets;
+    /** Передаёт временную ошибку планировщику автосохранения. */
+    autosaveAttempt?: boolean;
+  } = {}) => {
     const id = activeProject?.id;
     if (!id || activeSaveProjectRef.current !== id || lastLoadedProjectId !== id) return 'failed' as const;
     if (conflictRef.current === id) return 'conflict' as const;
@@ -575,7 +580,9 @@ export default function Editor() {
       const receipt = await persistProject({ ...options, data: options.data ?? appliedJsonRef.current ?? undefined, draftEdit: draftEditRef.current });
       return isSavedProjectReceipt(receipt) ? 'saved' as const : 'failed' as const;
     } catch (error) {
-      return (error as { code?: string })?.code === 'PROJECT_CONFLICT' ? 'conflict' as const : 'failed' as const;
+      if ((error as { code?: string })?.code === 'PROJECT_CONFLICT') return 'conflict' as const;
+      if (options.autosaveAttempt) throw error;
+      return 'failed' as const;
     } finally {
       saveInFlightRef.current.delete(id);
     }
@@ -770,23 +777,15 @@ export default function Editor() {
     if (activeSheet) {
       // Применяем миграции и получаем итоговые узлы (без автоиерархии)
       // preserveSelection=true — не сбрасываем выделение при remote sync
-      const migratedNodes = setBotData({ nodes: activeSheet.nodes }, undefined, currentNodeSizes, true, true);
+      const migratedNodes = setBotData(sheetForEditor(updatedData.sheets, activeSheet), undefined, currentNodeSizes, true, true);
 
-      // Сохраняем мигрированные узлы обратно в botDataWithSheets
-      // чтобы при следующем вызове handleBotDataUpdate не было дублей
-      if (migratedNodes && migratedNodes.length !== activeSheet.nodes.length) {
-        const updatedWithMigrated = {
-          ...updatedData,
-          sheets: updatedData.sheets.map(sheet =>
-            sheet.id === activeSheet.id
-              ? { ...sheet, nodes: migratedNodes }
-              : sheet
-          ),
-        };
-        setBotDataWithSheets(updatedWithMigrated);
-      } else {
-        setBotDataWithSheets(updatedData);
-      }
+      /** Отметки переноса нужны и при неизменном числе узлов. */
+      setBotDataWithSheets({
+        ...updatedData,
+        sheets: updatedData.sheets.map(sheet =>
+          sheet.id === activeSheet.id ? { ...sheet, nodes: migratedNodes } : sheet
+        ),
+      });
     } else {
       setBotDataWithSheets(updatedData);
     }
@@ -873,7 +872,7 @@ export default function Editor() {
         setBotDataWithSheets(sheetsData);
         const activeSheet = SheetsManager.getActiveSheet(sheetsData);
         if (activeSheet) {
-          setBotData({ nodes: activeSheet.nodes }, undefined, undefined, true);
+          setBotData(sheetForEditor(sheetsData.sheets, activeSheet), undefined, undefined, true);
         } else {
           /** Пустой серверный снимок очищает также узлы текущего редактора. */
           setBotData({ nodes: [] }, undefined, undefined, true);
@@ -930,6 +929,8 @@ export default function Editor() {
   const { broadcastReset } = useCanvasSync({
     /** Отсекает старые live-снимки относительно уже загруженного проекта. */
     savedRevision: activeProject?.revision,
+    /** Ревизия, на основе которой пользователь начал редактирование. */
+    draftBaseRevision: draftBaseRef.current?.id === activeProject?.id ? draftBaseRef.current?.revision : undefined,
     /** Локальный черновик остаётся на своей ревизии и не перезаписывает новую запись агента. */
     hasLocalChanges,
     localDraftProjectId: hasLocalChanges && lastLoadedProjectId === activeProject?.id ? lastLoadedProjectId ?? undefined : undefined,
@@ -1109,7 +1110,7 @@ export default function Editor() {
     isSaving: updateProjectMutation.isPending,
     mode: canvasView,
     latestActionId: actionHistory[0]?.id ?? null,
-    onSave: saveProject,
+    onSave: () => saveProject({ autosaveAttempt: true }),
   });
 
   // Обработчики узлов через хук
@@ -1198,7 +1199,7 @@ export default function Editor() {
       // Устанавливаем активный лист в редактор
       const activeSheet = SheetsManager.getActiveSheet(sheetsData);
       if (activeSheet) {
-        setBotData({ nodes: activeSheet.nodes }, undefined, undefined, true);
+        setBotData(sheetForEditor(sheetsData.sheets, activeSheet), undefined, undefined, true);
       }
 
       /** Берём исходную ревизию именно из загруженного снимка. */
@@ -1368,7 +1369,7 @@ export default function Editor() {
             if (firstSheet) {
               // Пропускаем автоиерархию при загрузке сценариев — расположение сохраняется как есть
               const shouldSkipLayout = true; // Автоиерархия отключена: применяется только вручную через тулбар
-              setBotData({ nodes: firstSheet.nodes }, template.name, currentNodeSizes, shouldSkipLayout);
+              setBotData(sheetForEditor(updatedSheets, firstSheet), template.name, currentNodeSizes, shouldSkipLayout);
             }
 
             // Вписываем содержимое в экран после применения шаблона
@@ -2392,6 +2393,8 @@ export default function Editor() {
 
   return (
     <>
+      {/** Запрос на добавление элемента действует только внутри текущего редактора. */}
+      <PaletteRequestProvider>
       <CanvasZoomSlotProvider>
       {useFlexibleLayout ? (
         renderFlexibleLayoutContent()
@@ -2646,6 +2649,7 @@ export default function Editor() {
         </UserMessagesLiveProvider>
       )}
       </CanvasZoomSlotProvider>
+      </PaletteRequestProvider>
 
       <StartPet tab={currentTab} />
 

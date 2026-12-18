@@ -6,6 +6,8 @@ export interface CanvasOrder {
   projectId: number;
   /** Последняя подтверждённая сервером ревизия. */
   revision?: number;
+  /** Базовая ревизия входящего черновика для отсечения запоздавших изменений. */
+  baseRevision?: number;
   /** Время последнего принятого сообщения. */
   timestamp: number;
 }
@@ -19,5 +21,7 @@ export interface CanvasOrder {
 export function acceptsCanvasOrder(previous: CanvasOrder | undefined, incoming: CanvasOrder): boolean {
   if (!previous || previous.projectId !== incoming.projectId) return true;
   if (incoming.revision !== undefined) return previous.revision === undefined || incoming.revision > previous.revision;
+  /** До загрузки ревизии поддерживаем старые каналы, после неё принимаем лишь черновики с той же базой. */
+  if (previous.revision !== undefined && incoming.baseRevision !== previous.revision) return false;
   return incoming.timestamp > previous.timestamp;
 }

@@ -1,7 +1,8 @@
 /**
  * @fileoverview Хук синхронизации условных сообщений с узлами condition на холсте
  *
- * При включении enableConditionalMessages автоматически создаёт узел condition
+ * Миграция выполняется при загрузке листа. Выбор узла не восстанавливает удалённые ветки.
+ * При явном включении enableConditionalMessages создаёт узел condition
  * и узлы-сообщения для каждого условия.
  * При изменении условий — обновляет ветки узла condition и данные узлов-сообщений.
  * При выключении — удаляет узел condition и все связанные узлы-сообщения.
@@ -9,7 +10,7 @@
  * @module properties/components/synonyms/use-conditional-messages-sync
  */
 
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { Node } from '@shared/schema';
 import { nanoid } from 'nanoid';
 import type { ConditionBranch } from '@shared/types/condition-node';
@@ -205,42 +206,6 @@ export function useConditionalMessagesSync({
       if (msgNode) onNodeDelete(msgNode.id);
     });
   }, [selectedNode, onNodeUpdate, onNodeAdd, onNodeDelete, findConditionNode, findMessageNodeForCond, createConditionNodes]);
-
-  /**
-   * Инициализация: при выборе узла с уже включёнными условными сообщениями
-   * создаём недостающие узлы на холсте.
-   * Срабатывает только при смене selectedNode.id.
-   */
-  useEffect(() => {
-    if (!selectedNode?.data.enableConditionalMessages || !onNodeAdd) return;
-
-    /** Ищем condition-узел в актуальном allNodes */
-    const existing = allNodes.find(n =>
-      n.type === 'condition' &&
-      (n.data as any).sourceNodeId === selectedNode.id
-    );
-
-    if (!existing) {
-      /** Condition-узла нет совсем — создаём */
-      const conditions = selectedNode.data.conditionalMessages || [];
-      if (conditions.length > 0) {
-        createConditionNodes(conditions).forEach(n => onNodeAdd(n));
-      }
-      return;
-    }
-
-    /** Condition-узел есть — проверяем только отсутствующие message-узлы */
-    const conditions: any[] = selectedNode.data.conditionalMessages || [];
-    conditions.forEach((cond, index) => {
-      const msgExists = allNodes.some(n =>
-        n.type === 'message' && (n.data as any).condSourceId === cond.id
-      );
-      if (!msgExists) {
-        onNodeAdd(createMessageNodeForCondition(cond, existing.id, selectedNode, index));
-      }
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNode?.id]);
 
   return { handleConditionalMessagesToggle, handleConditionalMessagesUpdate };
 }

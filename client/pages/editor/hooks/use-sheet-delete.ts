@@ -7,6 +7,7 @@
  * @module UseSheetDelete
  */
 
+import { sheetForEditor } from '../utils/sheet-for-editor';
 import { useCallback } from 'react';
 import type { BotDataWithSheets } from '@shared/schema';
 import { SheetsManager } from '@/utils/sheets/sheets-manager';
@@ -77,7 +78,8 @@ export function useSheetDelete(params: UseSheetDeleteParams) {
       // Переключаемся на активный лист
       const activeSheet = SheetsManager.getActiveSheet(updatedData);
       if (activeSheet) {
-        setBotData({ nodes: activeSheet.nodes });
+        /** Проверяем существующие связи на остальных листах перед миграцией. */
+        setBotData(sheetForEditor(updatedData.sheets, activeSheet));
       }
 
       /** Черновик сохраняется через общую панель или общий таймер редактора. */

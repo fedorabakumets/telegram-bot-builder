@@ -43,6 +43,12 @@ function makeProjectData(): BotDataWithSheets {
 // ---------------------------------------------------------------------------
 
 describe('SheetsManager.migrateLegacyData', () => {
+  /** Номер версии мог потеряться при экспорте пустого листа. */
+  it('сохраняет пустой активный лист и соседние узлы без подстановки стартовой пары', () => {
+    const sheets = [{ id: 'one', nodes: makeLegacyData(true).nodes }, { id: 'two', nodes: [] }];
+    const snapshot = { sheets, activeSheetId: 'two', nodes: [] };
+    expect(SheetsManager.migrateLegacyData(snapshot)).toMatchObject({ version: 2, sheets, activeSheetId: 'two' });
+  });
   it('создаёт message и command_trigger если узлов нет', () => {
     const result = SheetsManager.migrateLegacyData(makeLegacyData(false));
     expect(result.sheets).toHaveLength(1);

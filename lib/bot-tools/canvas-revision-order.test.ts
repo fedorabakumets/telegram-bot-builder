@@ -15,6 +15,10 @@ describe('Порядок ревизий холста', () => {
     expect(acceptsCanvasOrder({ projectId: 1, timestamp: 100 }, { projectId: 1, timestamp: 99 })).toBe(false);
     const base = { type: 'canvas-sync', projectId: 1, tabId: 't', timestamp: 1, data: {} };
     expect(isCanvasSyncMessage(base)).toBe(true);
+    /** Для старых вкладок поле необязательно, для новых требуется целая неотрицательная база. */
+    expect(isCanvasSyncMessage({ ...base, baseRevision: 0 })).toBe(true);
+    expect(isCanvasSyncMessage({ ...base, baseRevision: -1 })).toBe(false);
+    expect(isCanvasSyncMessage({ ...base, baseRevision: '2' })).toBe(false);
     expect(isCanvasSyncMessage({ ...base, revision: 2 })).toBe(true);
     expect(isCanvasSyncMessage({ ...base, revision: -1 })).toBe(false);
     expect(isCanvasSyncMessage({ ...base, revision: '2' })).toBe(false);

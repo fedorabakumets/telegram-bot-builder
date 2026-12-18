@@ -40,6 +40,18 @@ it('сериализует отправляемые снимки, объедин
   expect(count()).toBe(2);
 });
 
+/** Проверяем оба транспорта при расхождении серверного кэша и локальной базы. */
+it('передаёт базу черновика без подтверждения более новой ревизии', () => {
+  renderHook(() => useCanvasSync({ ...initialProps, localDraftProjectId: 1,
+    savedRevision: 9, draftBaseRevision: 8, onRemoteUpdate: vi.fn() }));
+  const broadcast = Channel.instances[0].postMessage.mock.lastCall?.[0];
+  const socket = JSON.parse(Socket.instances[0].send.mock.lastCall?.[0]);
+  for (const packet of [broadcast, socket]) {
+    expect(packet.baseRevision).toBe(8);
+    expect(packet.revision).toBeUndefined();
+  }
+});
+
 it('не отправляет начальную загрузку и не сериализует чистые снимки на каждом ререндере', () => {
   const hook = renderSync();
   const clean = Array.from({ length: 10 }, () => snapshot('initial'));

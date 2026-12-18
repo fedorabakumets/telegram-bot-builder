@@ -3,6 +3,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { queryRetryDelay, shouldRetryQuery } from '../../../lib/query-retry-policy';
 import { readAutosaveEnabled, writeAutosaveEnabled } from './autosave-preference';
 
 /** Пауза перед записью, чтобы сдвиг узла не слал запрос на каждый кадр */
@@ -37,6 +38,8 @@ interface AutosaveSession {
   projectId: number;
   /** Черновик, для которого уже запускалась отправка. */
   attemptedDraft?: string | number | null;
+  /** Задержка единственного повтора текущего черновика после временного сбоя. */
+  retryDelay?: number;
   /** Ожидается ответ по одной попытке. */
   pending: boolean;
   /** Последний конфликт требует ручного разрешения. */
@@ -73,6 +76,17 @@ export function useEditorAutosave({
   }, []);
 
   useEffect(() => {
+    if (!hasLocalChanges) return;
+    /** Предупреждает о потере правок даже в ручном режиме и до ответа сервера. */
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [hasLocalChanges]);
+
+  useEffect(() => {
     if (projectId == null) {
       sessionRef.current = null;
       return;
@@ -85,9 +99,12 @@ export function useEditorAutosave({
       // После ручного сохранения или отмены следующий черновик снова допустим.
       session.conflict = false;
       session.attemptedDraft = undefined;
+      session.retryDelay = undefined;
       return;
     }
-    if (!canSave || session.pending || session.conflict || session.attemptedDraft === draft) return;
+    if (!canSave || session.pending || session.conflict) return;
+    const retry = session.attemptedDraft === draft;
+    if (retry && session.retryDelay === undefined) return;
 
     const timer = window.setTimeout(async () => {
       const current = currentRef.current;
@@ -95,17 +112,21 @@ export function useEditorAutosave({
         || current.projectId !== session.projectId || current.draft !== draft) return;
       session.pending = true;
       session.attemptedDraft = draft;
+      session.retryDelay = undefined;
       try {
         if (await current.onSave() === 'conflict' && session.attemptedDraft === draft) {
           session.conflict = true;
         }
-      } catch {
-        // Повтор возможен после новой правки, а не по тому же черновику.
+      } catch (error) {
+        /** Считаем первую отправку выполненной, чтобы исключить ошибки неизвестной природы. */
+        if (!retry && session.attemptedDraft === draft && shouldRetryQuery(1, error)) {
+          session.retryDelay = queryRetryDelay(0, error);
+        }
       } finally {
         session.pending = false;
         if (sessionRef.current === session) setSettledAttempts((attempts) => attempts + 1);
       }
-    }, AUTOSAVE_DELAY_MS);
+    }, retry ? session.retryDelay : AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [projectId, canSave, hasLocalChanges, draft, settledAttempts]);
 

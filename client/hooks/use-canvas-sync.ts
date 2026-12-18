@@ -20,6 +20,8 @@ export interface UseCanvasSyncOptions {
   projectId?: number;
   /** Ревизия последнего подтверждённого состояния активного проекта. */
   savedRevision?: number;
+  /** База локальной правки, которая может отставать от обновлённого кэша проекта. */
+  draftBaseRevision?: number;
   /** Несохранённый черновик нельзя заменять входящим снимком. */
   hasLocalChanges?: boolean;
   /** ID проекта локально созданного черновика, готового к отправке. */
@@ -114,6 +116,8 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
   const wsRef = useRef<WebSocket | null>(null);
   const projectIdRef = useRef(projectId);
   const localDraftProjectIdRef = useRef(localDraftProjectId);
+  /** Отложенная отправка читает базу вместе с актуальными данными черновика. */
+  const draftBaseRef = useRef(options.draftBaseRevision);
 
   onRemoteUpdateRef.current = onRemoteUpdate;
   onRemoteSyncRef.current = onRemoteSync;
@@ -123,13 +127,14 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
   agentActorRef.current = agentActor;
   projectIdRef.current = enabled ? projectId : undefined;
   localDraftProjectIdRef.current = localDraftProjectId;
+  draftBaseRef.current = options.draftBaseRevision ?? options.savedRevision;
   dirtyRef.current = options.hasLocalChanges === true;
   conflictRef.current = options.onRemoteConflict;
   latestDataRef.current = botDataWithSheets;
   /** Локальное сохранение также повышает водораздел запоздавших серверных снимков. */
   if (projectId !== undefined && Number.isSafeInteger(options.savedRevision)
     && (lastOrderRef.current?.projectId !== projectId || (lastOrderRef.current.revision ?? -1) < options.savedRevision!)) {
-    lastOrderRef.current = { projectId, revision: options.savedRevision!, timestamp: lastOrderRef.current?.projectId === projectId ? lastOrderRef.current.timestamp : 0 };
+    lastOrderRef.current = { projectId, revision: options.savedRevision!, timestamp: 0 };
   }
 
   /**
@@ -171,7 +176,8 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
     const unchanged = sameCanvasSnapshot(lastSnapshotRef.current, snapshot);
     /** Повтор черновика не должен сдвигать порядок приёма других сообщений. */
     if (unchanged && msg.revision === undefined) return;
-    lastOrderRef.current = { projectId: msg.projectId, timestamp: msg.timestamp,
+    /** Время сравниваем только между черновиками одной ревизии. */
+    lastOrderRef.current = { projectId: msg.projectId, timestamp: msg.revision === undefined ? msg.timestamp : 0,
       revision: msg.revision ?? (lastOrderRef.current?.projectId === msg.projectId ? lastOrderRef.current.revision : undefined) };
     if (unchanged) {
       /** При равных данных серверная ревизия всё равно обновляет базу сохранения. */
@@ -332,6 +338,7 @@ export function useCanvasSync(options: UseCanvasSyncOptions): UseCanvasSyncResul
           actor,
           userId: actor.userId,
           timestamp: Date.now(),
+          baseRevision: draftBaseRef.current,
           data,
         };
 
