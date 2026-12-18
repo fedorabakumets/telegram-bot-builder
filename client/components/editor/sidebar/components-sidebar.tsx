@@ -430,7 +430,8 @@ export function ComponentsSidebar({
       />}
 
       {/** Боковые отступы палитры задаёт вкладка элементов. */}
-      <div hidden={floatingProjects && !projectsOpen} className={`min-h-0 overflow-y-auto space-y-4 ${fitPalette ? '' : 'flex-1'} ${currentTab === 'elements' ? '' : 'px-4 pb-4'}`}>
+      {/** Вкладка элементов сама прокручивает результаты под неподвижной строкой поиска. */}
+      <div hidden={floatingProjects && !projectsOpen} className={`min-h-0 ${fitPalette ? '' : 'flex-1'} ${currentTab === 'elements' ? 'flex flex-col' : 'overflow-y-auto space-y-4 px-4 pb-4'}`}>
         {currentTab === 'projects' && (
           <div className="space-y-4 pt-3">
             {floatingProjects && <ProjectsViewToggle value={projectsView} onChange={setProjectsView} />}

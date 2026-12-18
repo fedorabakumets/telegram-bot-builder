@@ -32,7 +32,8 @@ function findScrollParent(el: HTMLElement | null): HTMLElement | null {
   while (node) {
     const style = getComputedStyle(node);
     const overflowY = style.overflowY;
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+    /** При первом рендере список может быть свёрнут, слушатель нужен и после раскрытия. */
+    if (node.hasAttribute('data-palette-results') || ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight)) {
       return node;
     }
     node = node.parentElement;

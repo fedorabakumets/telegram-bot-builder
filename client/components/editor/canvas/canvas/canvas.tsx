@@ -2052,7 +2052,8 @@ export function Canvas({
       />
 
       {/* Плавающая панель для мобильных устройств */}
-      {mobilePalette && <div data-mobile-palette className="absolute left-2 right-2 top-2 z-40 row-start-2 max-h-[80%] max-w-sm flex flex-col">{mobilePalette}</div>}
+      {/** Раскрытая палитра перекрывает кнопки холста и оставляет зазор перед листами. */}
+      {mobilePalette && <div data-mobile-palette className="absolute left-2 right-2 top-2 z-50 row-start-2 max-h-[calc(100%-1rem)] max-w-sm flex flex-col">{mobilePalette}</div>}
       <MobileCanvasFab
         sidebarVisible={sidebarVisible}
         propertiesVisible={propertiesVisible}

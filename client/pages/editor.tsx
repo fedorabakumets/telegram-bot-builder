@@ -170,6 +170,8 @@ export default function Editor() {
 
   // Определяем мобильное устройство
   const isMobile = useIsMobile();
+  /** Раскрытый список на холсте не должен открывать полноэкранную панель при расширении окна. */
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   /** Состояние свёрнутости левого сайдбара */
   const { isCollapsed, toggleCollapsed } = useSidebarState();
@@ -1831,12 +1833,13 @@ export default function Editor() {
       onSheetDuplicate={handleSheetDuplicate}
       onSheetSelect={handleSheetSelect}
       isMobile={isMobile}
-      mobilePaletteOpen={isMobile ? showMobileSidebar : undefined}
-      onMobilePaletteChange={setShowMobileSidebar}
-      onClose={() => setShowMobileSidebar(false)}
+      mobilePaletteOpen={isMobile ? mobilePaletteOpen : undefined}
+      onMobilePaletteChange={setMobilePaletteOpen}
+      onClose={() => isMobile ? setMobilePaletteOpen(false) : setShowMobileSidebar(false)}
       onNodeFocus={(nodeId, buttonId) => {
         handleNodeFocusWithUrl(nodeId, buttonId);
-        setShowMobileSidebar(false);
+        if (isMobile) setMobilePaletteOpen(false);
+        else setShowMobileSidebar(false);
         setShowMobileProperties(true);
       }}
     />
@@ -1870,7 +1873,7 @@ export default function Editor() {
         canvasVisible={flexibleLayoutConfig.elements.find(el => el.id === 'canvas')?.visible ?? true}
         codeVisible={codePanelVisible}
         codeEditorVisible={codeEditorVisible}
-        onOpenMobileSidebar={() => setShowMobileSidebar(true)}
+        onOpenMobileSidebar={() => isMobile ? setMobilePaletteOpen(true) : setShowMobileSidebar(true)}
         onOpenMobileProperties={() => setShowMobileProperties(true)}
         isCurrentProjectArchived={isCurrentProjectArchived}
         onUnarchiveCurrentProject={handleUnarchiveCurrentProject}
@@ -2427,7 +2430,7 @@ export default function Editor() {
               canvasVisible={flexibleLayoutConfig.elements.find(el => el.id === 'canvas')?.visible ?? true}
               codeVisible={codePanelVisible}
               codeEditorVisible={codeEditorVisible}
-              onOpenMobileSidebar={() => setShowMobileSidebar(true)}
+              onOpenMobileSidebar={() => isMobile ? setMobilePaletteOpen(true) : setShowMobileSidebar(true)}
               onOpenMobileProperties={() => setShowMobileProperties(true)}
               isCurrentProjectArchived={isCurrentProjectArchived}
               onUnarchiveCurrentProject={handleUnarchiveCurrentProject}
