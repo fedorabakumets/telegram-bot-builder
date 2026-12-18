@@ -257,7 +257,7 @@
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 96,
+      "line": 99,
       "method": "POST",
       "expression": "`${path}/proxy/test`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy/test"
@@ -1528,7 +1528,7 @@
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 96,
+      "line": 99,
       "method": "POST",
       "expression": "`${path}/proxy/test`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy/test"
@@ -3419,6 +3419,13 @@
       "expression": "`/uploads/${match[1]}`"
     },
     {
+      "file": "server/routes/viteDev/middleware/clientAssetMiddleware.ts",
+      "line": 48,
+      "method": "USE",
+      "expression": "'*'",
+      "resolvedPath": "*"
+    },
+    {
       "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
       "line": 37,
       "method": "USE",
@@ -3468,13 +3475,6 @@
       "line": 81,
       "method": "USE",
       "expression": "rejectMissingClientAsset"
-    },
-    {
-      "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 82,
-      "method": "USE",
-      "expression": "\"*\"",
-      "resolvedPath": "*"
     },
     {
       "file": "server/routes/viteDev/middleware/viteMiddleware.ts",
