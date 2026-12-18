@@ -38,9 +38,12 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if _tbl:
-                    _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
+                    _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
                     _col_map = {str(c["id"]): c["name"] for c in _cols}
-                    _name_to_id = {c["name"]: str(c["id"]) for c in _cols}
+                    _resolve_column = _bt_column_names(_cols)
+{% for cond in where %}
+                    _where_col_{{ loop.index }} = _resolve_column({{ cond.column | tojson }})
+{% endfor %}
                     _rows = await conn.fetch("SELECT id, data, row_index FROM bot_table_rows WHERE table_id = $1 ORDER BY row_index", _tbl["id"])
                     _results = []
                     for _row in _rows:
@@ -50,42 +53,43 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% for cond in where %}
                         _cond_val_{{ loop.index }} = replace_variables_in_text({{ cond.value | tojson }}, _vars)
 {% if cond.operator == 'not_equals' %}
-                        if str(_named.get("{{ cond.column }}", "")) == str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) == str(_cond_val_{{ loop.index }}):
                             _match = False
 {% elif cond.operator == 'greater_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'less_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'contains' %}
-                        if str(_cond_val_{{ loop.index }}) not in str(_named.get("{{ cond.column }}", "")):
+                        if str(_cond_val_{{ loop.index }}) not in str(_named.get(_where_col_{{ loop.index }}, "")):
                             _match = False
 {% elif cond.operator == 'is_empty' %}
-                        if str(_named.get("{{ cond.column }}", "")).strip():
+                        if str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% elif cond.operator == 'is_not_empty' %}
-                        if not str(_named.get("{{ cond.column }}", "")).strip():
+                        if not str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% else %}
-                        if str(_named.get("{{ cond.column }}", "")) != str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) != str(_cond_val_{{ loop.index }}):
                             _match = False
 {% endif %}
 {% endfor %}
                         if _match:
                             _results.append(_named)
 {% if orderBy %}
-                    # Сортировка по {{ orderBy }} {{ orderDirection }}
+                    _sort_col = _resolve_column({{ orderBy | tojson }})
                     try:
-                        _results.sort(key=lambda x: float(x.get("{{ orderBy }}", "0") or "0"), reverse={{ 'True' if orderDirection == 'desc' else 'False' }})
+                        _results.sort(key=lambda x: float(x.get(_sort_col, "0") or "0"), reverse={{ 'True' if orderDirection == 'desc' else 'False' }})
                     except (ValueError, TypeError):
-                        pass
+                        # Для текстовых колонок сравниваем строки без учёта регистра.
+                        _results.sort(key=lambda x: str(x.get(_sort_col, "")).casefold(), reverse={{ 'True' if orderDirection == 'desc' else 'False' }})
 {% endif %}
 {% if offset > 0 %}
                     _results = _results[{{ offset }}:]
@@ -93,11 +97,23 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% if limit > 0 %}
                     _results = _results[:{{ limit }}]
 {% endif %}
+{% if returnColumns and returnColumns|length > 0 %}
+                    # При повторном запросе одной колонки сохраняем первое указанное имя.
+                    _return_cols = {}
+                    for _requested in {{ returnColumns | tojson }}:
+                        _return_cols.setdefault(_resolve_column(_requested), _requested)
+                    _results = [{_requested: _record.get(_internal, "") for _internal, _requested in _return_cols.items()} for _record in _results]
+{% endif %}
                     # Сохранение результата
 {% if resultFormat == 'first_row' %}
                     if _results:
                         for _k, _v in _results[0].items():
                             user_data[user_id]["{{ saveResultTo }}." + _k] = _v
+{% if not returnColumns or returnColumns|length == 0 %}
+                        for _alias, _internal in _resolve_column.aliases.items():
+                            if _internal in _results[0] and _alias not in _results[0]:
+                                user_data[user_id]["{{ saveResultTo }}." + _alias] = _results[0][_internal]
+{% endif %}
 {% elif resultFormat == 'all_rows' %}
                     user_data[user_id]["{{ saveResultTo }}"] = _results
 {% elif resultFormat == 'count' %}
@@ -112,6 +128,11 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                         _random_row = _rnd_bt.choice(_results)
                         for _k, _v in _random_row.items():
                             user_data[user_id]["{{ saveResultTo }}." + _k] = _v
+{% if not returnColumns or returnColumns|length == 0 %}
+                        for _alias, _internal in _resolve_column.aliases.items():
+                            if _internal in _random_row and _alias not in _random_row:
+                                user_data[user_id]["{{ saveResultTo }}." + _alias] = _random_row[_internal]
+{% endif %}
 {% endif %}
                     logging.info(f"🗄️ bot_table [{{ nodeId }}]: read завершён, найдено {len(_results)} строк")
                 else:
@@ -122,8 +143,12 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if _tbl:
-                    _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
+                    _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
                     _col_map = {str(c["id"]): c["name"] for c in _cols}
+                    _resolve_column = _bt_column_names(_cols)
+{% for cond in where %}
+                    _where_col_{{ loop.index }} = _resolve_column({{ cond.column | tojson }})
+{% endfor %}
                     _rows = await conn.fetch("SELECT id, data FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
                     _count = 0
                     for _row in _rows:
@@ -133,31 +158,31 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% for cond in where %}
                         _cond_val_{{ loop.index }} = replace_variables_in_text({{ cond.value | tojson }}, _vars)
 {% if cond.operator == 'not_equals' %}
-                        if str(_named.get("{{ cond.column }}", "")) == str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) == str(_cond_val_{{ loop.index }}):
                             _match = False
 {% elif cond.operator == 'greater_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'less_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'contains' %}
-                        if str(_cond_val_{{ loop.index }}) not in str(_named.get("{{ cond.column }}", "")):
+                        if str(_cond_val_{{ loop.index }}) not in str(_named.get(_where_col_{{ loop.index }}, "")):
                             _match = False
 {% elif cond.operator == 'is_empty' %}
-                        if str(_named.get("{{ cond.column }}", "")).strip():
+                        if str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% elif cond.operator == 'is_not_empty' %}
-                        if not str(_named.get("{{ cond.column }}", "")).strip():
+                        if not str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% else %}
-                        if str(_named.get("{{ cond.column }}", "")) != str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) != str(_cond_val_{{ loop.index }}):
                             _match = False
 {% endif %}
 {% endfor %}
@@ -169,14 +194,19 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                     user_data[user_id]["{{ saveResultTo }}"] = "0"
                     logging.warning(f"🗄️ bot_table [{{ nodeId }}]: таблица '{_table_name}' не найдена")
 {% elif operation == 'sum' or operation == 'max' or operation == 'min' or operation == 'avg' %}
-        # === Операция {{ operation | upper }} (колонка: {{ aggregateColumn }}) ===
+        # === Операция {{ operation | upper }} ===
         if db_pool:
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if _tbl:
-                    _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
+                    _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
                     _col_map = {str(c["id"]): c["name"] for c in _cols}
+                    _resolve_column = _bt_column_names(_cols)
+{% for cond in where %}
+                    _where_col_{{ loop.index }} = _resolve_column({{ cond.column | tojson }})
+{% endfor %}
                     _rows = await conn.fetch("SELECT id, data FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
+                    _aggregate_col = _resolve_column({{ aggregateColumn | tojson }})
                     _values = []
                     for _row in _rows:
                         _data = _row["data"] if isinstance(_row["data"], dict) else json.loads(_row["data"])
@@ -185,37 +215,37 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% for cond in where %}
                         _cond_val_{{ loop.index }} = replace_variables_in_text({{ cond.value | tojson }}, _vars)
 {% if cond.operator == 'not_equals' %}
-                        if str(_named.get("{{ cond.column }}", "")) == str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) == str(_cond_val_{{ loop.index }}):
                             _match = False
 {% elif cond.operator == 'greater_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'less_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'contains' %}
-                        if str(_cond_val_{{ loop.index }}) not in str(_named.get("{{ cond.column }}", "")):
+                        if str(_cond_val_{{ loop.index }}) not in str(_named.get(_where_col_{{ loop.index }}, "")):
                             _match = False
 {% elif cond.operator == 'is_empty' %}
-                        if str(_named.get("{{ cond.column }}", "")).strip():
+                        if str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% elif cond.operator == 'is_not_empty' %}
-                        if not str(_named.get("{{ cond.column }}", "")).strip():
+                        if not str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% else %}
-                        if str(_named.get("{{ cond.column }}", "")) != str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) != str(_cond_val_{{ loop.index }}):
                             _match = False
 {% endif %}
 {% endfor %}
                         if _match:
                             try:
-                                _values.append(float(_named.get("{{ aggregateColumn }}", "0") or "0"))
+                                _values.append(float(_named.get(_aggregate_col, "0") or "0"))
                             except (ValueError, TypeError):
                                 pass
 {% if operation == 'sum' %}
@@ -233,14 +263,19 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                     user_data[user_id]["{{ saveResultTo }}"] = "0"
                     logging.warning(f"🗄️ bot_table [{{ nodeId }}]: таблица '{_table_name}' не найдена")
 {% elif operation == 'distinct' %}
-        # === Операция DISTINCT (колонка: {{ aggregateColumn }}) ===
+        # === Операция DISTINCT ===
         if db_pool:
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if _tbl:
-                    _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
+                    _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1 ORDER BY position", _tbl["id"])
                     _col_map = {str(c["id"]): c["name"] for c in _cols}
+                    _resolve_column = _bt_column_names(_cols)
+{% for cond in where %}
+                    _where_col_{{ loop.index }} = _resolve_column({{ cond.column | tojson }})
+{% endfor %}
                     _rows = await conn.fetch("SELECT id, data FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
+                    _aggregate_col = _resolve_column({{ aggregateColumn | tojson }})
                     _unique_values = set()
                     for _row in _rows:
                         _data = _row["data"] if isinstance(_row["data"], dict) else json.loads(_row["data"])
@@ -249,36 +284,36 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% for cond in where %}
                         _cond_val_{{ loop.index }} = replace_variables_in_text({{ cond.value | tojson }}, _vars)
 {% if cond.operator == 'not_equals' %}
-                        if str(_named.get("{{ cond.column }}", "")) == str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) == str(_cond_val_{{ loop.index }}):
                             _match = False
 {% elif cond.operator == 'greater_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'less_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_where_col_{{ loop.index }}, "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'contains' %}
-                        if str(_cond_val_{{ loop.index }}) not in str(_named.get("{{ cond.column }}", "")):
+                        if str(_cond_val_{{ loop.index }}) not in str(_named.get(_where_col_{{ loop.index }}, "")):
                             _match = False
 {% elif cond.operator == 'is_empty' %}
-                        if str(_named.get("{{ cond.column }}", "")).strip():
+                        if str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% elif cond.operator == 'is_not_empty' %}
-                        if not str(_named.get("{{ cond.column }}", "")).strip():
+                        if not str(_named.get(_where_col_{{ loop.index }}, "")).strip():
                             _match = False
 {% else %}
-                        if str(_named.get("{{ cond.column }}", "")) != str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_where_col_{{ loop.index }}, "")) != str(_cond_val_{{ loop.index }}):
                             _match = False
 {% endif %}
 {% endfor %}
                         if _match:
-                            _val = _named.get("{{ aggregateColumn }}", "")
+                            _val = _named.get(_aggregate_col, "")
                             if _val:
                                 _unique_values.add(_val)
                     user_data[user_id]["{{ saveResultTo }}"] = json.dumps(sorted(list(_unique_values)), ensure_ascii=False)
@@ -305,9 +340,17 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if _tbl:
-                    _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
+                    _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
                     _col_map = {str(c["id"]): c["name"] for c in _cols}
                     _name_to_id = {c["name"]: str(c["id"]) for c in _cols}
+                    # Проверяем подписи до обработки строк, чтобы исключить частичную запись.
+                    _resolve = _bt_column_names(_cols)
+{% for cond in where %}
+                    _cond_name_{{ loop.index }} = _resolve({{ cond.column | tojson }})
+{% endfor %}
+{% for upd in updates %}
+                    _upd_name_{{ loop.index }} = _resolve({{ upd.column | tojson }})
+{% endfor %}
                     _rows = await conn.fetch("SELECT id, data FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
                     _bt_updated_count = 0
                     for _row in _rows:
@@ -317,31 +360,31 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% for cond in where %}
                         _cond_val_{{ loop.index }} = replace_variables_in_text({{ cond.value | tojson }}, _vars)
 {% if cond.operator == 'not_equals' %}
-                        if str(_named.get("{{ cond.column }}", "")) == str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_cond_name_{{ loop.index }}, "")) == str(_cond_val_{{ loop.index }}):
                             _match = False
 {% elif cond.operator == 'greater_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_cond_name_{{ loop.index }}, "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'less_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_cond_name_{{ loop.index }}, "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'contains' %}
-                        if str(_cond_val_{{ loop.index }}) not in str(_named.get("{{ cond.column }}", "")):
+                        if str(_cond_val_{{ loop.index }}) not in str(_named.get(_cond_name_{{ loop.index }}, "")):
                             _match = False
 {% elif cond.operator == 'is_empty' %}
-                        if str(_named.get("{{ cond.column }}", "")).strip():
+                        if str(_named.get(_cond_name_{{ loop.index }}, "")).strip():
                             _match = False
 {% elif cond.operator == 'is_not_empty' %}
-                        if not str(_named.get("{{ cond.column }}", "")).strip():
+                        if not str(_named.get(_cond_name_{{ loop.index }}, "")).strip():
                             _match = False
 {% else %}
-                        if str(_named.get("{{ cond.column }}", "")) != str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_cond_name_{{ loop.index }}, "")) != str(_cond_val_{{ loop.index }}):
                             _match = False
 {% endif %}
 {% endfor %}
@@ -349,17 +392,17 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                             # Атомарное обновление через SQL
                             _bt_updated_count += 1
 {% for upd in updates %}
-                            _upd_col_id_{{ loop.index }} = _name_to_id.get("{{ upd.column }}", "")
+                            _upd_col_id_{{ loop.index }} = _name_to_id.get(_upd_name_{{ loop.index }}, "")
                             if not _upd_col_id_{{ loop.index }}:
                                 # Автосоздание колонки если не существует
-                                logging.info(f"🗄️ bot_table [{{ nodeId }}]: колонка '{{ upd.column }}' не найдена, создаём...")
+                                logging.info(f"🗄️ bot_table [{{ nodeId }}]: колонка '{_upd_name_{{ loop.index }}}' не найдена, создаём...")
                                 _max_pos = await conn.fetchval("SELECT COALESCE(MAX(position), -1) FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
-                                _new_col = await conn.fetchrow("INSERT INTO bot_table_columns (table_id, name, position) VALUES ($1, $2, $3) RETURNING id", _tbl["id"], "{{ upd.column }}", (_max_pos or 0) + 1)
+                                _new_col = await conn.fetchrow("INSERT INTO bot_table_columns (table_id, name, position) VALUES ($1, $2, $3) RETURNING id", _tbl["id"], _upd_name_{{ loop.index }}, (_max_pos or 0) + 1)
                                 _upd_col_id_{{ loop.index }} = str(_new_col["id"])
-                                _name_to_id["{{ upd.column }}"] = _upd_col_id_{{ loop.index }}
-                                logging.info(f"🗄️ bot_table [{{ nodeId }}]: колонка '{{ upd.column }}' создана с id={_upd_col_id_{{ loop.index }}}")
+                                _name_to_id[_upd_name_{{ loop.index }}] = _upd_col_id_{{ loop.index }}
+                                logging.info(f"🗄️ bot_table [{{ nodeId }}]: колонка '{_upd_name_{{ loop.index }}}' создана с id={_upd_col_id_{{ loop.index }}}")
                             else:
-                                logging.info(f"🗄️ bot_table [{{ nodeId }}]: колонка '{{ upd.column }}' найдена, id={_upd_col_id_{{ loop.index }}}")
+                                logging.info(f"🗄️ bot_table [{{ nodeId }}]: колонка '{_upd_name_{{ loop.index }}}' найдена, id={_upd_col_id_{{ loop.index }}}")
                             _upd_val_{{ loop.index }} = replace_variables_in_text({{ upd.value | tojson }}, _vars)
                             logging.info(f"🗄️ bot_table [{{ nodeId }}]: UPDATE col_id={_upd_col_id_{{ loop.index }}}, val={_upd_val_{{ loop.index }}}, row_id={_row['id']}")
 {% if upd.op == 'set' %}
@@ -408,15 +451,20 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                     _tbl = await conn.fetchrow("INSERT INTO bot_tables (project_id, name) VALUES ($1, $2) RETURNING id", PROJECT_ID, _table_name)
                     _pos = 0
 {% for col_name, col_value in row %}
-                    await conn.execute("INSERT INTO bot_table_columns (table_id, name, position) VALUES ($1, $2, $3)", _tbl["id"], "{{ col_name }}", _pos)
+                    await conn.execute("INSERT INTO bot_table_columns (table_id, name, position) VALUES ($1, $2, $3)", _tbl["id"], {{ col_name | tojson }}, _pos)
                     _pos += 1
 {% endfor %}
-                _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
+                _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
+                _resolve = _bt_column_names(_cols)
                 _name_to_id = {c["name"]: str(c["id"]) for c in _cols}
                 _max_idx = await conn.fetchval("SELECT COALESCE(MAX(row_index), -1) FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
                 _new_data = {}
 {% for col_name, col_value in row %}
-                _new_data[_name_to_id.get("{{ col_name }}", "{{ col_name }}")] = replace_variables_in_text({{ col_value | tojson }}, _vars)
+                _insert_name = _resolve({{ col_name | tojson }})
+                _insert_id = _name_to_id.get(_insert_name, _insert_name)
+                if _insert_id in _new_data:
+                    raise ValueError("Одна колонка указана несколько раз в данных строки")
+                _new_data[_insert_id] = replace_variables_in_text({{ col_value | tojson }}, _vars)
 {% endfor %}
                 await conn.execute(
                     "INSERT INTO bot_table_rows (table_id, row_index, data) VALUES ($1, $2, $3)",
@@ -436,35 +484,45 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% elif operation == 'upsert' %}
         # === Операция UPSERT ===
         if db_pool:
-{% if onConflict == 'patch' %}
-            # Пустой ключ не должен совпадать с чужой незаполненной строкой.
-            _patch_key = {{ key | tojson }}
-            _key_value = replace_variables_in_text({{ row[key] | default('') | tojson }}, _vars)
-            if not _patch_key.strip() or _key_value is None or not str(_key_value).strip():
-                raise ValueError("Для частичного обновления нужны колонка ключа и её значение")
-{% endif %}
+            _input_row = {{ row | tojson }}
+            _input_key = {{ key | tojson }}
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if not _tbl:
+{% if onConflict == 'patch' %}
+                    # У новой таблицы ещё нет подписей, поэтому ключ должен присутствовать буквально.
+                    _key_value = replace_variables_in_text(_input_row.get(_input_key, ""), _vars)
+                    if not _input_key.strip() or _key_value is None or not str(_key_value).strip():
+                        raise ValueError("Для частичного обновления нужны колонка ключа и её значение")
+{% endif %}
                     # Автосоздание таблицы
                     _tbl = await conn.fetchrow("INSERT INTO bot_tables (project_id, name) VALUES ($1, $2) RETURNING id", PROJECT_ID, _table_name)
                     _pos = 0
 {% for col_name, col_value in row %}
-                    await conn.execute("INSERT INTO bot_table_columns (table_id, name, position) VALUES ($1, $2, $3)", _tbl["id"], "{{ col_name }}", _pos)
+                    await conn.execute("INSERT INTO bot_table_columns (table_id, name, position) VALUES ($1, $2, $3)", _tbl["id"], {{ col_name | tojson }}, _pos)
                     _pos += 1
 {% endfor %}
-                _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
+                _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
                 _col_map = {str(c["id"]): c["name"] for c in _cols}
                 _name_to_id = {c["name"]: str(c["id"]) for c in _cols}
-                # Ищем существующую строку по ключу {{ key }}
+                # Разрешаем подпись и букву независимо для ключа и для каждого поля строки.
+                _resolve_column = _bt_column_names(_cols)
+                _upsert_key = _resolve_column(_input_key)
+                _fields = {}
+                for _source_name, _value in _input_row.items():
+                    _column = _resolve_column(_source_name)
+                    if _column in _fields:
+                        raise ValueError("Одна колонка указана несколько раз в данных строки")
+                    _fields[_column] = replace_variables_in_text(_value, _vars)
+                _key_value = _fields.get(_upsert_key, "")
+                _row_data = {_name_to_id.get(_name, _name): _value for _name, _value in _fields.items()}
 {% if onConflict == 'patch' %}
-                if _patch_key not in _name_to_id:
+                if _upsert_key not in _name_to_id:
                     raise ValueError("В таблице отсутствует ключевая колонка")
-                _key_col_id = _name_to_id[_patch_key]
-{% else %}
-                _key_col_id = _name_to_id.get("{{ key }}", "")
-                _key_value = replace_variables_in_text({{ row[key] | default('') | tojson }}, _vars)
+                if not _upsert_key.strip() or _key_value is None or not str(_key_value).strip():
+                    raise ValueError("Для частичного обновления нужны колонка ключа и её значение")
 {% endif %}
+                _key_col_id = _name_to_id.get(_upsert_key, "")
                 _rows = await conn.fetch("SELECT id, data, row_index FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
                 _found_row = None
                 for _row in _rows:
@@ -475,33 +533,22 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                 if _found_row:
 {% if onConflict == 'update' %}
                     # onConflict=update: перезаписать все поля
-                    _upd_data = {}
-{% for col_name, col_value in row %}
-                    _upd_data[_name_to_id.get("{{ col_name }}", "{{ col_name }}")] = replace_variables_in_text({{ col_value | tojson }}, _vars)
-{% endfor %}
                     await conn.execute(
                         "UPDATE bot_table_rows SET data = $1 WHERE id = $2",
-                        json.dumps(_upd_data), _found_row["id"]
+                        json.dumps(_row_data), _found_row["id"]
                     )
 {% elif onConflict == 'patch' %}
                     # Объединяем с актуальной строкой в БД, включая явно переданные пустые значения.
-                    _patch_data = {}
-{% for col_name, col_value in row %}
-                    _patch_col = {{ col_name | tojson }}
-                    _patch_data[_name_to_id.get(_patch_col, _patch_col)] = replace_variables_in_text({{ col_value | tojson }}, _vars)
-{% endfor %}
                     _found_row = await conn.fetchrow(
                         "UPDATE bot_table_rows SET data = data || $1::jsonb WHERE id = $2 RETURNING data",
-                        json.dumps(_patch_data), _found_row["id"]
+                        json.dumps(_row_data), _found_row["id"]
                     )
 {% elif onConflict == 'merge' %}
                     # onConflict=merge: обновить только пустые поля
                     _existing = _found_row["data"] if isinstance(_found_row["data"], dict) else json.loads(_found_row["data"])
-{% for col_name, col_value in row %}
-                    _merge_col_id_{{ loop.index }} = _name_to_id.get("{{ col_name }}", "{{ col_name }}")
-                    if not str(_existing.get(_merge_col_id_{{ loop.index }}, "")).strip():
-                        _existing[_merge_col_id_{{ loop.index }}] = replace_variables_in_text({{ col_value | tojson }}, _vars)
-{% endfor %}
+                    for _col_id, _value in _row_data.items():
+                        if not str(_existing.get(_col_id, "")).strip():
+                            _existing[_col_id] = _value
                     await conn.execute(
                         "UPDATE bot_table_rows SET data = $1 WHERE id = $2",
                         json.dumps(_existing), _found_row["id"]
@@ -510,23 +557,21 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                     # onConflict=ignore: не трогать существующую строку
                     pass
 {% endif %}
-                    # Сохраняем результат из существующей строки
 {% if saveResultTo %}
+{% if onConflict == 'update' %}
+                    _res_data = _row_data
+{% elif onConflict == 'merge' %}
+                    _res_data = _existing
+{% else %}
                     _res_data = _found_row["data"] if isinstance(_found_row["data"], dict) else json.loads(_found_row["data"])
-                    _res_named = {_col_map.get(k, k): str(v) if v is not None else "" for k, v in _res_data.items()}
-                    for _k, _v in _res_named.items():
-                        user_data[user_id]["{{ saveResultTo }}." + _k] = _v
+{% endif %}
 {% endif %}
                 else:
                     # Строка не найдена — вставляем новую
                     _max_idx = await conn.fetchval("SELECT COALESCE(MAX(row_index), -1) FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
-                    _new_data = {}
-{% for col_name, col_value in row %}
-                    _new_data[_name_to_id.get("{{ col_name }}", "{{ col_name }}")] = replace_variables_in_text({{ col_value | tojson }}, _vars)
-{% endfor %}
                     await conn.execute(
                         "INSERT INTO bot_table_rows (table_id, row_index, data) VALUES ($1, $2, $3)",
-                        _tbl["id"], _max_idx + 1, json.dumps(_new_data)
+                        _tbl["id"], _max_idx + 1, json.dumps(_row_data)
                     )
 {% if returnInsertedId %}
                     # Получаем ID вставленной строки (row_index)
@@ -536,9 +581,15 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                         logging.info(f"🗄️ bot_table [{{ nodeId }}]: ID вставленной строки: {_last_row['row_index']}")
 {% endif %}
 {% if saveResultTo %}
-                    _res_named = {}
-                    for _cid, _cname in _col_map.items():
-                        user_data[user_id]["{{ saveResultTo }}." + _cname] = _new_data.get(_cid, "")
+                    _res_data = _row_data
+                # После записи публикуем актуальные значения под буквами и уникальными подписями.
+                _res_named = {_name: "" for _name in _col_map.values()}
+                _res_named.update({_col_map.get(k, k): str(v) if v is not None else "" for k, v in _res_data.items()})
+                for _alias, _internal in _resolve_column.aliases.items():
+                    if _internal in _res_named:
+                        _res_named.setdefault(_alias, _res_named[_internal])
+                for _k, _v in _res_named.items():
+                    user_data[user_id]["{{ saveResultTo }}." + _k] = _v
 {% endif %}
                 # Инвалидация кеша
                 global _bot_tables_cache
@@ -550,9 +601,13 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if _tbl:
-                    _cols = await conn.fetch("SELECT id, name FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
+                    _cols = await conn.fetch("SELECT id, name, settings FROM bot_table_columns WHERE table_id = $1", _tbl["id"])
                     _col_map = {str(c["id"]): c["name"] for c in _cols}
-                    _name_to_id = {c["name"]: str(c["id"]) for c in _cols}
+                    # Проверяем подписи до обработки строк, чтобы исключить частичную запись.
+                    _resolve = _bt_column_names(_cols)
+{% for cond in where %}
+                    _cond_name_{{ loop.index }} = _resolve({{ cond.column | tojson }})
+{% endfor %}
                     _rows = await conn.fetch("SELECT id, data FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
                     for _row in _rows:
                         _data = _row["data"] if isinstance(_row["data"], dict) else json.loads(_row["data"])
@@ -561,31 +616,31 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% for cond in where %}
                         _cond_val_{{ loop.index }} = replace_variables_in_text({{ cond.value | tojson }}, _vars)
 {% if cond.operator == 'not_equals' %}
-                        if str(_named.get("{{ cond.column }}", "")) == str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_cond_name_{{ loop.index }}, "")) == str(_cond_val_{{ loop.index }}):
                             _match = False
 {% elif cond.operator == 'greater_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_cond_name_{{ loop.index }}, "0") or "0") > float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'less_than' %}
                         try:
-                            if not (float(_named.get("{{ cond.column }}", "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
+                            if not (float(_named.get(_cond_name_{{ loop.index }}, "0") or "0") < float(_cond_val_{{ loop.index }} or "0")):
                                 _match = False
                         except (ValueError, TypeError):
                             _match = False
 {% elif cond.operator == 'contains' %}
-                        if str(_cond_val_{{ loop.index }}) not in str(_named.get("{{ cond.column }}", "")):
+                        if str(_cond_val_{{ loop.index }}) not in str(_named.get(_cond_name_{{ loop.index }}, "")):
                             _match = False
 {% elif cond.operator == 'is_empty' %}
-                        if str(_named.get("{{ cond.column }}", "")).strip():
+                        if str(_named.get(_cond_name_{{ loop.index }}, "")).strip():
                             _match = False
 {% elif cond.operator == 'is_not_empty' %}
-                        if not str(_named.get("{{ cond.column }}", "")).strip():
+                        if not str(_named.get(_cond_name_{{ loop.index }}, "")).strip():
                             _match = False
 {% else %}
-                        if str(_named.get("{{ cond.column }}", "")) != str(_cond_val_{{ loop.index }}):
+                        if str(_named.get(_cond_name_{{ loop.index }}, "")) != str(_cond_val_{{ loop.index }}):
                             _match = False
 {% endif %}
 {% endfor %}

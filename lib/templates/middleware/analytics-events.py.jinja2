@@ -24,46 +24,6 @@ async def _analytics_observe_message(handler, event, data):
         _analytics_observation.reset(token)
 
 
-def _analytics_safe_value(value):
-    """Скрывает одноразовые коды входа на стандартных границах хранения."""
-    import re as _analytics_re
-    if isinstance(value, str):
-        return _analytics_re.sub(r'(?<![A-Za-z0-9_])link_[A-Za-z0-9_-]+', 'link_[скрыто]', value)
-    if isinstance(value, dict):
-        return {_analytics_safe_value(key) if isinstance(key, str) else key: _analytics_safe_value(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_analytics_safe_value(item) for item in value]
-    return value
-
-
-class _AnalyticsSecretLogFilter(logging.Filter):
-    """Скрывает одноразовые ссылки в стандартных сообщениях журнала, включая пользовательские переменные."""
-    def filter(self, record):
-        """Подменяет отформатированный текст до отправки стандартным обработчикам."""
-        record.msg, record.args = _analytics_safe_value(record.getMessage()), ()
-        if record.exc_info:
-            record.exc_text = _analytics_safe_value(logging.Formatter().formatException(record.exc_info))
-        if record.stack_info:
-            record.stack_info = _analytics_safe_value(record.stack_info)
-        return True
-
-
-def _analytics_install_log_filter():
-    """Переиспользует общий фильтр, чьи функции не удерживают пространство имён бота."""
-    from types import FunctionType as _AnalyticsFunctionType
-    shared = getattr(logging, '_botcraft_analytics_secret_filter_v1', None)
-    if shared is None:
-        # Отдельные globals исключают ссылку метода на весь выгруженный сценарий.
-        namespace = {'__builtins__': __builtins__, 'logging': logging}
-        namespace['_analytics_safe_value'] = _AnalyticsFunctionType(_analytics_safe_value.__code__, namespace)
-        method = _AnalyticsFunctionType(_AnalyticsSecretLogFilter.filter.__code__, namespace)
-        shared = type('_BotcraftAnalyticsSecretLogFilter', (logging.Filter,), {'filter': method})()
-        logging._botcraft_analytics_secret_filter_v1 = shared
-    for handler in logging.getLogger().handlers:
-        if shared not in handler.filters:
-            handler.addFilter(shared)
-
-
 def _analytics_event(kind, key, user_id, chat, occurred_at=None, directed=False):
     """Создаёт минимальный аналитический факт без текста и параметров авторизации."""
     return {
@@ -139,6 +99,9 @@ def _analytics_prepare_event(event, start_payload=None):
     if payload['metadata'].get('entry') and not payload.get('purpose'):
         payload['purpose'] = 'start'
     tag = start_payload or payload.get('observed_tag')
+    if _private_input_enabled() or (tag and not tag.startswith('link_') and _analytics_safe_value(tag) != tag):
+        tag = None
+        payload['metadata'].pop('button_label', None)
     if tag and tag.startswith('link_'):
         payload.update(attribution_status='auth_candidate', purpose='auth')
         payload.pop('observed_tag', None)

@@ -85,7 +85,8 @@ def wrapper_depth(function):
 
 
 def fixture_source():
-    """Собирает минимальный сценарий из настоящих трёх участков генерируемого кода."""
+    """Собирает минимальный сценарий с фильтром журналов перед аналитикой."""
+    privacy = partial('middleware/input-privacy.py.jinja2')
     analytics = partial('middleware/analytics-events.py.jinja2')
     analytics = analytics[:analytics.index('\ndef _analytics_event(')]
     redis = partial('utils/utils.py.jinja2')
@@ -110,7 +111,7 @@ def _fire_save_message(**kwargs):
     if current_token_id.get() != TOKEN_ID:
         probe.cross_calls += 1
     probe.sends[TOKEN_ID] = probe.sends.get(TOKEN_ID, 0) + 1
-''' + analytics + '\n' + redis + '\n' + wrappers + '''
+''' + privacy + '\n' + analytics + '\n' + redis + '\n' + wrappers + '''
 _WORKER_READY_PROTOCOL = True
 async def main():
     """Имитирует активацию; остановку и очистку выполняет настоящий воркер."""

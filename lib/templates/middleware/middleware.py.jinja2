@@ -67,6 +67,10 @@ async def message_logging_middleware(handler, event: types.Message, data: dict):
         start_payload = _analytics_start_payload(event) if analytics_event and analytics_event['directed'] else None
         user_id = str(event.from_user.id)
         message_text = event.text or event.caption or "[медиа]"
+        if _private_input_enabled():
+            message_text, start_payload = '[скрыто]', None
+        else:
+            message_text = _analytics_safe_value(message_text)
         # Одноразовый код входа не попадает в историю сообщений или аналитику.
         if re.match(r'^/start(?:@\w+)?\s+link_', message_text):
             message_text = '/start link_[скрыто]'
@@ -234,7 +238,7 @@ async def message_logging_middleware(handler, event: types.Message, data: dict):
 
 {% if saveIncomingMedia %}
         # Если включено сохранение фото — скачиваем и сохраняем в фоне (fire-and-forget)
-        if photo_file_id:
+        if photo_file_id and not _private_input_enabled():
             asyncio.create_task(_save_incoming_photo_to_db(photo_file_id, str(user_id), event.message_id, _evt_chat_type, _evt_chat_id))
 {% endif %}
 
@@ -269,7 +273,7 @@ async def message_logging_middleware(handler, event: types.Message, data: dict):
                 is_bot=getattr(event.from_user, 'is_bot', None) or False,
                 language_code=getattr(event.from_user, 'language_code', None) or None,
                 # После handler: метка из /start или "direct" если источник не задан
-                deep_link_param=_ud.get("deep_link_param") or "direct",
+                deep_link_param="direct" if _private_input_enabled() else _analytics_safe_value(_ud.get("deep_link_param")) or "direct",
                 referrer_id=_ud.get("referrer_id"),
                 private_interaction=event.chat.type == "private",
             ))
@@ -306,7 +310,7 @@ async def callback_query_logging_middleware(handler, event: types.CallbackQuery,
 
         message_text_to_save = f"[Нажата кнопка: {button_text}]" if button_text else "[Нажата кнопка]"
         # Сохраняем нажатие кнопки асинхронно (fire-and-forget)
-        analytics_event["metadata"] = {"button_label": _analytics_safe_value(button_text)}
+        analytics_event["metadata"] = {} if _private_input_enabled() else {"button_label": _analytics_safe_value(button_text)}
         await save_message_to_api(
             user_id=user_id,
             message_type="user",

@@ -1,0 +1,11 @@
+# @fileoverview Зависимости отдельного процесса и тестов агента.
+aiogram==3.29.0
+aiohttp==3.14.1
+asyncpg==0.30.0
+telethon==1.43.2
+python-dotenv==1.2.2
+cryptography==49.0.0
+# Подстановка даты, поддержка прокси и подключение хранилища Redis.
+pytz==2026.6
+python-socks[asyncio]==2.8.1
+redis==7.4.1

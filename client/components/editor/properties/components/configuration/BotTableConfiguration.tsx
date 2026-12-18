@@ -15,6 +15,7 @@ import { TableInput } from './bot-table-input';
 import { botTableConflictSchema } from '@shared/schema/tables/bot-table-fields';
 import { BotTableRowSection } from './bot-table-row-section';
 import { useTablesQuery } from '../../../tables/hooks/use-tables-query';
+import { BotTableColumnsProvider } from './bot-table-columns-context';
 import { VariableSelector } from '../variables/variable-selector';
 import { PropertyCheckbox } from '../common/property-checkbox';
 
@@ -81,6 +82,8 @@ export function BotTableConfiguration({
 
   /** Загрузка списка таблиц проекта */
   const { data: tables = [] } = useTablesQuery(projectId);
+  /** Загружаем колонки только при точном совпадении имени таблицы в проекте. */
+  const tableId = tables.find(table => table.name === tableName)?.id ?? null;
 
   /** Показывать WHERE: read, update, delete, count, sum, max, min, avg, distinct */
   const showWhere = ['read', 'update', 'delete', 'count', 'sum', 'max', 'min', 'avg', 'distinct'].includes(operation);
@@ -105,6 +108,7 @@ export function BotTableConfiguration({
   );
 
   return (
+    <BotTableColumnsProvider projectId={projectId} tableId={tableId}>
     <div className="space-y-4 p-4">
       {/* Заголовок */}
       <div className="flex items-center gap-2">
@@ -427,5 +431,6 @@ export function BotTableConfiguration({
         />
       </div>
     </div>
+    </BotTableColumnsProvider>
   );
 }

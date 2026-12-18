@@ -1,6 +1,7 @@
 /** @fileoverview Поле таблицы с выбором имени колонки или вставкой значения переменной. */
 import { useRef, type ComponentProps } from 'react';
 import { Input } from '@/components/ui/input';
+import { BotTableColumnSelector } from './bot-table-column-selector';
 import { VariableSelector } from '../variables/variable-selector';
 import type { Variable } from '../../../inline-rich/types';
 
@@ -45,6 +46,8 @@ export function TableInput({ value, variables, template, onValueChange, ...props
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <Input {...props} ref={input} value={value} onChange={event => onValueChange(event.target.value)} />
+      {/* Выбор колонки доступен только для имён, значения принимают шаблоны. */}
+      {!template && <BotTableColumnSelector value={value} onSelect={onValueChange} />}
       <VariableSelector availableVariables={variables} onSelect={select}
         buttonLabel={template ? 'Вставить переменную в значение' : 'Выбрать имя колонки из переменных'} />
     </div>

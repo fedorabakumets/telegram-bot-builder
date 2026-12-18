@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -174,6 +175,100 @@ class AnalyticsRuntimeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ConnectionError):
             await save('7', 'user', 'Привет', message_data={'message_id': 9}, analytics_event=payload)
         self.assertNotIn('msg:7:9', self.conn.events)
+
+    async def test_private_incoming_text(self):
+        """Приватные данные отсутствуют в SQL, очереди, метках и уведомлении Redis."""
+        event = message(text="/start private_text")
+        payload = await scope['_analytics_classify_message'](event, {'bot': Bot()})
+        payload['metadata']['button_label'] = "private_text"
+        updates = []
+
+        async def publish(channel, value):
+            """Запоминает уведомление, которое получил бы интерфейс переписки."""
+            updates.append(value)
+
+        scope['_redis_client'] = NS(publish=publish)
+        with patch.dict(os.environ, BOT_PRIVATE_INPUT="true"):
+            await scope['save_message_to_api']('7', 'user', event.text,
+                message_data={'message_id': 8, 'callback_data': 'private_text', 'file_name': 'private_text'},
+                analytics_event=payload, start_payload='private_text')
+        self.assertEqual(self.conn.rows[0]['message_text'], '[скрыто]')
+        self.assertEqual(self.conn.rows[0]['message_data'], {'message_id': 8})
+        self.assertTrue(updates)
+        self.assertFalse(self.conn.resolver_inputs)
+        self.assertNotIn('private_text', str((self.conn.rows, self.conn.events, updates)))
+
+    async def test_default_input_redaction(self):
+        """В обычном режиме получаем обычный текст, а известные секреты скрыты."""
+        tokens = ['mcp_nonproduction', '123456789:abcdefghijklmnopqrstuvwxyz', 'sk-or-v1-nonproduction',
+                  'Bearer dummy_credential', 'client_secret="dummy_secret"', '/token nonstandard']
+        for token in tokens:
+            self.assertNotIn(token, scope['_analytics_safe_value'](token))
+        self.assertEqual(scope['_analytics_safe_value']('Обычный текст'), 'Обычный текст')
+
+    async def test_private_log_scope(self):
+        """Даже при исключении приватная обработка не затрагивает журнал следующего запроса."""
+        records = []
+        guard = scope['_private_input_guard']
+        log_filter = scope['_AnalyticsSecretLogFilter']()
+
+        async def handler(event, data):
+            """Сценарий продолжает видеть исходное сообщение."""
+            self.assertEqual(event.text, 'private_text')
+            record = logging.LogRecord('test', logging.DEBUG, '', 0, '%s', (event.text,), None)
+            log_filter.filter(record)
+            records.append(record.getMessage())
+            raise RuntimeError()
+
+        with self.assertRaises(RuntimeError):
+            await guard(handler, message(text='private_text'), {})
+        self.assertNotIn('private_text', str(records))
+        self.assertFalse(scope['_private_input_context'].get())
+
+    async def test_exception_after_private_guard(self):
+        """Проверяет внешний журнал после выхода из контекста и сохранение настоящей ошибки Telegram."""
+        from aiogram.exceptions import TelegramBadRequest
+        from aiogram.methods import SendMessage
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('worker_telegram_failure',
+            Path(__file__).resolve().parents[2] / "server/python/worker_telegram_failure.py")
+        worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(worker)
+        private = 'fixture-private-value'
+        frozen = TelegramBadRequest(method=SendMessage(chat_id=7, text=private), message="FROZEN_METHOD_INVALID")
+        log_filter = scope['_AnalyticsSecretLogFilter']()
+        guard = scope['_private_input_guard']
+
+        async def handler(event, error):
+            """Имитирует запись внутри обработки и передачу ошибки внешнему диспетчеру."""
+            try:
+                raise error
+            except Exception:
+                inspect_log(error)
+                raise
+
+        def inspect_log(error):
+            """Проверяет результат форматирования и структурированную диагностику воркера."""
+            record = logging.LogRecord('test', logging.ERROR, '', 0, 'Ошибка %s', (private,), sys.exc_info())
+            log_filter.filter(record)
+            self.assertNotIn(private, logging.Formatter().format(record))
+            if error is frozen:
+                failure = worker.frozen_event(record.exc_info[1], 42, 'fixture', '1')
+                self.assertEqual(failure['method'], 'sendMessage')
+
+        for original in (RuntimeError(private), frozen):
+            try:
+                await guard(handler, message(), original)
+            except Exception as error:
+                self.assertFalse(scope['_private_input_context'].get())
+                self.assertNotIn(private, str(error))
+                if original is frozen:
+                    self.assertIs(error, original)
+                inspect_log(error)
+            else:
+                self.fail('Ошибка не дошла до диспетчера')
+        with self.assertRaises(asyncio.CancelledError):
+            await guard(handler, message(), asyncio.CancelledError())
 
     async def test_login_secret_never_reaches_storage_or_resolver(self):
         event = message(text='/start link_Sensitive-123')

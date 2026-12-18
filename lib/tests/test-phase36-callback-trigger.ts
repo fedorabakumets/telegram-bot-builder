@@ -10,6 +10,7 @@
 import fs from 'fs';
 import { execSync } from 'child_process';
 import { generatePythonCode } from '../bot-generator.ts';
+import { botDataWithSheetsSchema } from '../../shared/schema/tables/bot-sheets';
 
 /** Создаёт минимальный проект с заданными узлами */
 function makeCleanProject(nodes: any[]) {
@@ -100,6 +101,25 @@ function makeMessageNode(id: string, text = 'Ответ') {
     data: { messageText: text, buttons: [], keyboardType: 'none', formatMode: 'none', markdown: false },
   };
 }
+
+/** Проверка сохранения маршрутов после разбора экспортированного проекта штатной схемой. */
+test('R1', 'После импорта остаются префикс, точное совпадение и разбор переменных', () => {
+  const prefix = makeCallbackTriggerNode('nav', 'nav:', 'startswith', 'screen');
+  Object.assign(prefix.data, {
+    callbackParseTemplate: 'nav:{item}',
+    callbackSaveVariables: [{ templateVar: 'item', saveAs: 'chosen' }],
+  });
+  const raw = makeCleanProject([prefix, makeCallbackTriggerNode('help_cb', 'help', 'exact', 'screen'), makeMessageNode('screen')]);
+  const project = botDataWithSheetsSchema.parse(JSON.parse(JSON.stringify(raw)));
+  const [nav, help] = project.sheets[0].nodes;
+  ok(nav.data.callbackData === 'nav:' && nav.data.matchType === 'startswith', 'Потерян префикс');
+  ok(help.data.callbackData === 'help' && help.data.matchType === 'exact', 'Потерян точный фильтр');
+  ok(nav.data.callbackParseTemplate === 'nav:{item}' && nav.data.callbackSaveVariables?.[0]?.saveAs === 'chosen',
+    'Потеряно сопоставление переменных');
+  const code = gen(project, 'R1');
+  ok(code.includes('c.data.startswith("nav:")'), 'Обработчик префикса не зарегистрирован');
+  ok(code.includes('await handle_callback_screen('), 'Потерян переход');
+});
 
 // ─── Шапка ───────────────────────────────────────────────────────────────────
 

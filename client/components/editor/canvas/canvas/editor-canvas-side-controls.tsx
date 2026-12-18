@@ -4,6 +4,7 @@
 
 import { Expand, Maximize2, Minimize2, Minus, Plus } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useCanvasZoomSlot } from '../canvas-zoom-slot';
 import { useEditorAppearance } from '../../shared/use-editor-appearance';
 import { CanvasZoomStepButton } from './canvas-zoom-step-button';
@@ -91,9 +92,28 @@ export function EditorCanvasSideControls({
     </div>
   );
 
+  /** В узкой палитре те же действия открываются по нажатию на процент. */
+  const searchZoom = (
+    <>
+      {zoomControls}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button type="button" data-compact-zoom data-canvas-controls="true"
+            aria-label={`Масштаб холста, ${Math.round(zoom)}%`}
+            className="hidden h-8 min-w-11 items-center justify-center rounded-lg border bg-background px-1 text-xs font-medium tabular-nums hover:bg-muted">
+            {Math.round(zoom)}%
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" collisionPadding={8} aria-label="Управление масштабом"
+          data-canvas-controls="true" className="w-auto rounded-lg border-0 p-0 [&_button]:size-11">
+          {zoomControls}
+        </PopoverContent>
+      </Popover>
+    </>
+  );
   return (
     <>
-      {atTop && (target ? createPortal(zoomControls, target) : (
+      {atTop && (target ? createPortal(searchZoom, target) : (
         <div className="pointer-events-auto absolute left-3 top-2 z-40 col-start-1 row-start-2">
           {zoomControls}
         </div>

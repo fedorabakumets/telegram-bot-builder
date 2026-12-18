@@ -21,6 +21,11 @@ async def _save_message_once(user_id: str, message_type: str, message_text: str 
                 message_data.setdefault('message_id', context['message_id'])
         if message_type == 'bot' and analytics_event is None:
             analytics_event = _analytics_outgoing_event(user_id, message_data, chat_type, chat_id)
+        if message_type == 'user' and _private_input_enabled():
+            # Сохраняем идентификаторы для дедупликации, без текста, файлов и данных кнопок.
+            message_text, start_payload = '[скрыто]', None
+            message_data = {k: v for k, v in message_data.items()
+                            if k in ('message_id', 'callback_query_id', 'button_clicked')}
         message_text = _analytics_safe_value(message_text)
         message_data = _analytics_safe_value(message_data)
         async with db_pool.acquire() as conn:
