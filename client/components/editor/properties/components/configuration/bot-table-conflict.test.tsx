@@ -20,7 +20,8 @@ it('сохраняет прежний режим по умолчанию и по
     const option = await screen.findByRole('option', { name: 'Обновить только переданные поля' });
     fireEvent.keyDown(option, { key: 'Enter' });
     expect(props.onNodeUpdate).toHaveBeenCalledWith(node.id, { onConflict: 'patch' });
-    const updated = { ...data, onConflict: 'patch' };
+    /** Проверяем режим по той же схеме данных, что и у исходного узла. */
+    const updated: typeof node.data = { ...data, onConflict: 'patch' };
     rerender(<BotTableConfiguration {...props} selectedNode={{ ...node, data: updated }} />);
     expect(trigger.textContent).toContain('Обновить только переданные поля');
     expect(screen.getByText(/Пустое значение очистит ячейку/)).toBeTruthy();

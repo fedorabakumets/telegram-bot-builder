@@ -7,8 +7,9 @@ afterEach(cleanup);
 
 it.each([false, true])('выбирает переменную из меню, режим шаблона %s', async template => {
   const change = vi.fn();
+  /** Переменная из таблицы бронирований доступна в обоих режимах ввода. */
   render(<TableInput value="до XX после" template={template} onValueChange={change}
-    variables={[{ name: 'booking_id', nodeId: 'n1', nodeType: 'message' }]} />);
+    variables={[{ name: 'booking_id', nodeId: 'n1', nodeType: 'table' }]} />);
   const input = screen.getByRole('textbox') as HTMLInputElement;
   input.focus();
   input.setSelectionRange(3, 5);
