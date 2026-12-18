@@ -32,6 +32,8 @@ interface DynamicButtonsSectionProps {
 export function DynamicButtonsSection({ config, textVariables, onChange }: DynamicButtonsSectionProps) {
   const current = useMemo(() => normalizeDynamicButtonsConfig(config ?? undefined), [config]);
   const columnsId = useId();
+  /** Связь подписи с выбором действия после нажатия. */
+  const afterClickId = useId();
 
   /**
    * Обновляет поле с нормализацией остальных настроек.
@@ -99,6 +101,20 @@ export function DynamicButtonsSection({ config, textVariables, onChange }: Dynam
           placeholder="project_{id}"
           className="h-8 text-xs font-mono"
         />
+      </div>
+
+      <div className="space-y-1">
+        <label htmlFor={afterClickId} className="text-xs font-medium text-muted-foreground">После нажатия</label>
+        <Select value={current.afterClick ?? 'keep'} onValueChange={value => updateField('afterClick', value)}>
+          <SelectTrigger id={afterClickId} className="h-8 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="keep">Оставить без изменений</SelectItem>
+            <SelectItem value="hide_button">Скрыть только нажатую кнопку</SelectItem>
+            <SelectItem value="hide_keyboard">Скрыть всю клавиатуру</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="space-y-1">

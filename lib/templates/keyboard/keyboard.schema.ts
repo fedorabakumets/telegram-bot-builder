@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { dynamicButtonAfterClickSchema } from '../../../shared/schema/tables/dynamic-button-after-click';
 import { MAX_INLINE_KEYBOARD_COLUMNS, MAX_KEYBOARD_COLUMNS, normalizeKeyboardColumns } from '../../../shared/keyboard-layout-limits';
 
 export const dynamicButtonsParamsSchema = z.preprocess((value) => {
@@ -29,6 +30,8 @@ export const dynamicButtonsParamsSchema = z.preprocess((value) => {
   textTemplate: z.string().default(''),
   /** Шаблон callback_data */
   callbackTemplate: z.string().default(''),
+  /** По умолчанию сохраняем клавиатуру после нажатия динамической кнопки. */
+  afterClick: dynamicButtonAfterClickSchema.default('keep'),
   /** Режим генерации стиля */
   styleMode: z.enum(['field', 'template', 'none']).default('none'),
   /** Поле стиля в элементе массива */

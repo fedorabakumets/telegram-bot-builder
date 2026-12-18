@@ -20,6 +20,29 @@ Keyboard хранит кнопки и их действия. `goto` ведёт �
 
 Для исправления уже сгенерированного бота нужны повторная генерация кода и перезапуск.
 
+## Динамические кнопки после нажатия
+
+При `data.enableDynamicButtons: true` задай `data.dynamicButtons.afterClick` для всей группы динамических inline-кнопок. Без этого поля действует `"keep"`, и клавиатура остаётся на месте. Режим `"hide_button"` скрывает нажатую кнопку, а `"hide_keyboard"` убирает все кнопки под исходным сообщением, включая статические. Само сообщение остаётся.
+
+Пример фрагмента `data` для последовательного выбора задач:
+
+```json
+{
+  "keyboardType": "inline",
+  "enableDynamicButtons": true,
+  "dynamicButtons": {
+    "sourceVariable": "tasks",
+    "arrayPath": "items",
+    "textTemplate": "{name}",
+    "callbackTemplate": "task_{id}",
+    "columns": 2,
+    "afterClick": "hide_button"
+  }
+}
+```
+
+Используй уникальные идентификаторы задач в `callbackTemplate`, чтобы различать кнопки с одинаковым текстом. Для статических кнопок действует отдельная настройка `data.buttons[i].hideAfterClick`.
+
 ## Скрытие после нажатия: `hideAfterClick`
 
 `hideAfterClick` — допустимое поле **отдельной кнопки** в `data.buttons[]`, а не поле самой keyboard-ноды. Тип — `boolean`, значение по умолчанию — `false`. Поле объявлено в `buttonSchema`, которую использует `nodeSchema.data.buttons`. Общий справочник: [Кнопки (Button)](../reference/055-кнопки-button.md).

@@ -58,6 +58,8 @@ export function collectEditMessageEntries(nodes: Node[]): EditMessageEntry[] {
       arrayPath: rawDynamic.arrayPath ?? '',
       textTemplate: rawDynamic.textTemplate ?? '',
       callbackTemplate: rawDynamic.callbackTemplate ?? '',
+      /** Сохраняем режим обработки динамической кнопки при замене разметки. */
+      afterClick: rawDynamic.afterClick,
       columns: rawDynamic.columns ?? 2,
     } : null;
 

@@ -110,6 +110,8 @@ const code = generateKeyboard({
 
 Если `enableDynamicButtons=true`, генератор строит inline keyboard на runtime из массива внутри `dynamicButtons.sourceVariable`.
 
+Параметр `dynamicButtons.afterClick` управляет поведением при нажатии динамической inline-кнопки. Обработчик сохраняет клавиатуру при `keep` (по умолчанию), скрывает выбранную кнопку при `hide_button` или снимает всю клавиатуру при `hide_keyboard`. Для выборочного скрытия используйте уникальные значения `callbackTemplate` для каждого элемента.
+
 Минимальный пример:
 
 ```typescript

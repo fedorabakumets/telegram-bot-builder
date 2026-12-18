@@ -1,0 +1,83 @@
+# @fileoverview Скрытие динамических кнопок без изменения callback_data и текста сообщения.
+from collections import OrderedDict as _DynamicRegistry
+import asyncio as _dynamic_asyncio
+
+_dynamic_keyboards = _DynamicRegistry()
+_dynamic_locks = [_dynamic_asyncio.Lock() for _ in range(64)]
+
+
+def _register_dynamic_after_click(keyboard, callbacks, mode):
+    """Добавляет служебную метку в объект разметки без отправки её в Telegram."""
+    if keyboard is not None and callbacks and mode in ("hide_button", "hide_keyboard"):
+        object.__setattr__(keyboard, "_dynamic_action", (mode, frozenset(callbacks)))
+
+
+async def _track_dynamic_keyboard(make_request, bot, method):
+    """После успешной отправки связывает реальные кнопки с конкретным сообщением."""
+    result = await make_request(bot, method)
+    if not hasattr(method, "reply_markup"):
+        return result
+    chat_id = getattr(getattr(result, "chat", None), "id", None)
+    message_id = getattr(result, "message_id", None)
+    if chat_id is not None and message_id is not None:
+        key = (chat_id, message_id)
+        action = getattr(method.reply_markup, "_dynamic_action", None)
+        _dynamic_keyboards.pop(key, None)
+        if action:
+            _dynamic_keyboards[key] = (action, method.reply_markup)
+            if len(_dynamic_keyboards) > 4096:
+                _dynamic_keyboards.popitem(last=False)
+    return result
+
+
+async def _apply_dynamic_click(event, key):
+    """Убирает выбранную кнопку либо всю клавиатуру, сохраняя исходные данные для обработчика."""
+    entry = _dynamic_keyboards.get(key)
+    if not entry:
+        return event
+    (mode, callbacks), markup = entry
+    clicked = event.data
+    if clicked not in callbacks:
+        return event
+    # Telegram передаёт только callback_data, поэтому неоднозначные кнопки не трогаем.
+    if sum(getattr(b, "callback_data", None) == clicked for row in markup.inline_keyboard for b in row) != 1:
+        return event
+    remaining = None
+    if mode == "hide_button":
+        rows = [[b for b in row if getattr(b, "callback_data", None) != clicked] for row in markup.inline_keyboard]
+        rows = [row for row in rows if row]
+        if rows:
+            remaining = types.InlineKeyboardMarkup(inline_keyboard=rows)
+            _register_dynamic_after_click(remaining, callbacks - {clicked}, mode)
+    await event.message.edit_reply_markup(reply_markup=remaining)
+    # При отправке через другую сессию обновляем локальное состояние самостоятельно.
+    if _dynamic_keyboards.get(key) is entry:
+        if remaining and callbacks - {clicked}:
+            _dynamic_keyboards[key] = ((mode, callbacks - {clicked}), remaining)
+        else:
+            _dynamic_keyboards.pop(key, None)
+    if hasattr(event, "model_copy") and hasattr(event.message, "model_copy"):
+        message = event.message.model_copy(update={
+            "_dynamic_remaining_markup": remaining,
+            "_hide_after_click_removed": remaining is None,
+        })
+        return event.model_copy(update={"message": message})
+    return event
+
+
+async def _dynamic_after_click(handler, event, data):
+    """Сериализует быстрые нажатия и пропускает событие дальше даже при ошибке Telegram."""
+    try:
+        message = getattr(event, "message", None)
+        if message and not getattr(event, "_is_fake", False) and getattr(event, "data", None):
+            key = (message.chat.id, message.message_id)
+            if key in _dynamic_keyboards:
+                async with _dynamic_locks[hash(key) % len(_dynamic_locks)]:
+                    event = await _apply_dynamic_click(event, key)
+    except Exception as error:
+        logging.warning(f"Не удалось изменить динамическую клавиатуру: {error}")
+    return await handler(event, data)
+
+
+bot.session.middleware(_track_dynamic_keyboard)
+dp.callback_query.outer_middleware(_dynamic_after_click)

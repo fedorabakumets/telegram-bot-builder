@@ -121,6 +121,9 @@
 {{ indent }}builder = InlineKeyboardBuilder()
 {%- endif %}
 {{ indent }}_dynamic_added = 0
+{%- if dynamicButtons.afterClick == 'hide_button' or dynamicButtons.afterClick == 'hide_keyboard' %}
+{{ indent }}_dynamic_callbacks = set()
+{%- endif %}
 {{ indent }}_dynamic_row = []
 {{ indent }}for _dynamic_item in _dynamic_items:
 {{ indent }}    _dynamic_item_vars = _normalize_dynamic_item(_dynamic_item)
@@ -137,6 +140,9 @@
 {{ indent }}    else:
 {{ indent }}        _dynamic_row.append(InlineKeyboardButton(text=_dynamic_text, callback_data=_dynamic_callback))
 {{ indent }}    _dynamic_added += 1
+{%- if dynamicButtons.afterClick == 'hide_button' or dynamicButtons.afterClick == 'hide_keyboard' %}
+{{ indent }}    _dynamic_callbacks.add(_dynamic_callback)
+{%- endif %}
 {{ indent }}    if len(_dynamic_row) == {{ columns }}:
 {{ indent }}        builder.row(*_dynamic_row)
 {{ indent }}        _dynamic_row = []
@@ -272,6 +278,11 @@
 {{ indent }}builder = _dynamic_builder
 {{ indent }}keyboard = builder.as_markup()
 {%- endif %}
+{%- endif %}
+{# Регистрируем только реальные данные динамических кнопок после сборки всех рядов. #}
+{%- if dynamicButtons.afterClick == 'hide_button' or dynamicButtons.afterClick == 'hide_keyboard' %}
+{{ indent }}if _dynamic_callbacks:
+{{ indent }}    _register_dynamic_after_click(keyboard, _dynamic_callbacks, '{{ dynamicButtons.afterClick }}')
 {%- endif %}
 {%- elif keyboardType == 'inline' and buttons|length > 0 %}
 {{ indent }}builder = InlineKeyboardBuilder()

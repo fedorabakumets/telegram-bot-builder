@@ -11,6 +11,8 @@ const DEFAULT_DYNAMIC_BUTTONS = {
   arrayPath: '',
   textTemplate: '{name}',
   callbackTemplate: 'project_{id}',
+  /** По умолчанию нажатие не меняет клавиатуру. */
+  afterClick: 'keep' as const,
   styleMode: 'none' as const,
   styleField: '',
   styleTemplate: '',
