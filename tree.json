@@ -31,7 +31,7 @@
       "bot-json-prompt"
     ],
     "folder_titles": {},
-    "updated_at": "2026-12-18T07:34:45+03:00",
+    "updated_at": "2026-12-18T12:36:14+03:00",
     "tags": [],
     "author": ""
   },
@@ -44,6 +44,81 @@
     ],
     "folder_titles": {},
     "updated_at": "2026-12-11T10:44:11+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "agent-migration/architecture",
+    "title": "Визуальная архитектура Bot Builder Agent",
+    "excerpt": "Точка обзора — лист «00 — О проекте». Он содержит комментарии и не запускает сценарий. Событие Telegram запускает отдельную цепочку. На холс",
+    "parts": [
+      "agent-migration",
+      "architecture"
+    ],
+    "folder_titles": {
+      "agent-migration": "Agent migration"
+    },
+    "updated_at": "2026-12-18T12:22:50+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "agent-migration/contract",
+    "title": "Контракт визуального сценария",
+    "excerpt": "Исходный экспорт хранится в [project.json](../../examples/bot-builder-agent/project.json). После импорта конструктор работает с собственной ",
+    "parts": [
+      "agent-migration",
+      "contract"
+    ],
+    "folder_titles": {
+      "agent-migration": "Agent migration"
+    },
+    "updated_at": "2026-12-18T12:22:50+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "agent-migration/feature-parity",
+    "title": "Соответствие Bot Builder Agent оригиналу",
+    "excerpt": "Эталон [fedorabakumets/bot-builder-agent](https://github.com/fedorabakumets/bot-builder-agent/tree/0071d28c05980927ee6d2b0862f5adb7076e5aa7)",
+    "parts": [
+      "agent-migration",
+      "feature-parity"
+    ],
+    "folder_titles": {
+      "agent-migration": "Agent migration"
+    },
+    "updated_at": "2026-12-18T12:22:50+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "agent-migration/nodes",
+    "title": "Справочник Python-узлов агента",
+    "excerpt": "В первой строке каждого скрипта указано его назначение. Эта строка видна на холсте. Для поиска точного блока используйте ID из первой колонк",
+    "parts": [
+      "agent-migration",
+      "nodes"
+    ],
+    "folder_titles": {
+      "agent-migration": "Agent migration"
+    },
+    "updated_at": "2026-12-18T12:22:50+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "agent-migration/verification",
+    "title": "Проверка переноса Bot Builder Agent",
+    "excerpt": "Сборка от 18 декабря 2026 года. [Локальная копия №73](http://localhost:5000/editor/73?sheet=agent_sheet_00) сохранена через локальный MCP в ",
+    "parts": [
+      "agent-migration",
+      "verification"
+    ],
+    "folder_titles": {
+      "agent-migration": "Agent migration"
+    },
+    "updated_at": "2026-12-18T12:22:50+03:00",
     "tags": [],
     "author": ""
   },
@@ -1888,7 +1963,7 @@
     "folder_titles": {
       "features": "🧩 Возможности"
     },
-    "updated_at": "2026-12-18T07:34:45+03:00",
+    "updated_at": "2026-12-18T12:36:14+03:00",
     "tags": [],
     "author": ""
   },
@@ -2329,6 +2404,23 @@
       "features": "✨ Фичи"
     },
     "updated_at": "2026-06-23T14:36:15+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "futures/features/builtin-bot-scenarios",
+    "title": "Встроенная библиотека сценариев ботов",
+    "excerpt": "**Статус — идея для обсуждения.** Версия выпуска и сроки пока не определены.",
+    "parts": [
+      "futures",
+      "features",
+      "builtin-bot-scenarios"
+    ],
+    "folder_titles": {
+      "futures": "🔮 Планы развития",
+      "features": "✨ Фичи"
+    },
+    "updated_at": "2026-12-18T08:58:03+03:00",
     "tags": [],
     "author": ""
   },
@@ -4010,7 +4102,7 @@
       "mcp": "🤖 MCP-конструктор",
       "nodes": "Nodes"
     },
-    "updated_at": "2026-10-25T19:50:00+03:00",
+    "updated_at": "2026-12-18T10:24:47+03:00",
     "tags": [],
     "author": ""
   },
@@ -4367,7 +4459,7 @@
       "mcp": "🤖 MCP-конструктор",
       "nodes": "Nodes"
     },
-    "updated_at": "2026-12-18T07:34:45+03:00",
+    "updated_at": "2026-12-18T09:56:31+03:00",
     "tags": [],
     "author": ""
   },
@@ -5200,7 +5292,7 @@
       "mcp": "🤖 MCP-конструктор",
       "reference": "Reference"
     },
-    "updated_at": "2026-10-25T19:50:00+03:00",
+    "updated_at": "2026-12-18T10:24:47+03:00",
     "tags": [],
     "author": ""
   },
