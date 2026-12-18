@@ -2067,6 +2067,45 @@ test('N05', 'синтаксис Python OK с динамическим callbackPa
   syntax(code, 'n05');
 });
 
+/**
+ * Проверяем обе ветви редактирования и обе раскладки с динамическими кнопками.
+ */
+for (const [label, mode, action] of [
+  ['P01', 'both', 'hide_button'],
+  ['P02', 'markup', 'hide_keyboard'],
+  ['P03', 'markup', 'keep'],
+] as const) {
+  test(label, 'Действие динамических кнопок после редактирования ' + mode + ' / ' + action, () => {
+    const code = gen(makeCleanProject([
+      makeCallbackTriggerNode('cb1', 'em_change'),
+      makeEditMessageNode('em_change', 'msg1', {
+        editMode: mode, editKeyboardMode: 'node', editKeyboardNodeId: 'kb_change',
+      }),
+      makeKeyboardNode('kb_change', {
+        buttons: [{ id: 'back', text: 'Назад', action: 'goto', target: 'msg1' }],
+        enableDynamicButtons: true,
+        dynamicButtons: {
+          sourceVariable: 'items', arrayPath: '', textTemplate: '{name}', callbackTemplate: 'item_{id}',
+          columns: 2, afterClick: action,
+        },
+        keyboardLayout: { autoLayout: mode === 'both', columns: 2, rows: [{ buttonIds: ['back'] }] },
+      }),
+      makeMessageNode('msg1', 'Готово'),
+    ]), label);
+    const register = code.indexOf('_register_dynamic_after_click(_edit_markup,');
+    ok(code.includes('_edit_dynamic_rows = _edit_builder.export()'), 'Нет динамической разметки');
+    if (action === 'keep') {
+      ok(register === -1, 'Режим сохранения не требует регистрации');
+    } else {
+      ok(code.includes(`_register_dynamic_after_click(_edit_markup, _dynamic_callbacks, '${action}')`), 'Нет регистрации действия');
+      ok(code.includes('_dynamic_callbacks.add(_edit_cb[:64])'), 'Нет среза данных динамической кнопки');
+      ok(register > code.indexOf('_edit_markup = InlineKeyboardMarkup('), 'Регистрация до сборки разметки');
+      ok(code.includes('reply_markup=_edit_markup', register), 'Разметка не отправлена');
+    }
+    syntax(code, label);
+  });
+}
+
 // ─── Итоги ───────────────────────────────────────────────────────────────────
 
 const passed = results.filter(r => r.passed).length;

@@ -56,6 +56,8 @@ export interface EditMessageEntry {
     textTemplate: string;
     /** Шаблон callback */
     callbackTemplate: string;
+    /** Действие после нажатия кнопки обновлённой клавиатуры. */
+    afterClick?: import('../../../shared/schema/tables/dynamic-button-after-click').DynamicButtonAfterClick;
     /** Количество колонок */
     columns: number;
   } | null;

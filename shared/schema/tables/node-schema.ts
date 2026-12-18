@@ -8,6 +8,8 @@ import { HTTP_REQUEST_METHODS } from "../../api-collections/types";
 import { isHttpTokenVariableName } from "../../http-path-token-variable";
 import { MAX_KEYBOARD_COLUMNS } from "../../keyboard-layout-limits";
 import { assignmentSchema } from "./assignment-schema";
+import { dynamicButtonAfterClickSchema } from "./dynamic-button-after-click";
+import { botTableFields } from "./bot-table-fields";
 import { buttonSchema } from "./button-schema";
 import { conditionBranchSchema } from "./condition-branch-schema";
 import { nodeUserbotFields } from "./node-userbot-fields";
@@ -49,6 +51,8 @@ const dynamicButtonsSchema = z.preprocess((value) => {
   textTemplate: z.string().default(''),
   /** Шаблон callback_data */
   callbackTemplate: z.string().default(''),
+  /** После нажатия оставить кнопки, скрыть нажатую или всю клавиатуру. */
+  afterClick: dynamicButtonAfterClickSchema.optional(),
   /** Режим стиля */
   styleMode: z.enum(['field', 'template', 'none']).default('none'),
   /** Поле стиля */
@@ -950,6 +954,8 @@ export const nodeSchema = z.object({
     connectionString: z.string().optional(),
     /** Переменная для сохранения результата запроса */
     saveResultTo: z.string().default(''),
+    /** Параметры операций с таблицей проекта */
+    ...botTableFields,
     /**
      * Формат результата:
      * psql_query: json | text | first_row | affected;

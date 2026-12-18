@@ -76,6 +76,8 @@ export function normalizeDynamicButtonsConfig(config?: LegacyDynamicButtonsConfi
     arrayPath,
     textTemplate,
     callbackTemplate,
+    /** Для старых проектов и неизвестных значений сохраняем кнопки. */
+    afterClick: config?.afterClick === 'hide_button' || config?.afterClick === 'hide_keyboard' ? config.afterClick : 'keep',
     styleMode,
     styleField,
     styleTemplate,

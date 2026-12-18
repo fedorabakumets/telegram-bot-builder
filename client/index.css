@@ -1960,7 +1960,8 @@
   inset: calc(var(--canvas-toolbar-bottom, 3rem) + .5rem) auto auto calc(var(--canvas-toolbar-left, 0px) + .75rem);
   width: min(21rem, 48cqw, calc(var(--canvas-toolbar-width, 100cqw) - 1.5rem));
   height: auto;
-  max-height: calc(100% - var(--canvas-toolbar-bottom, 3rem) - 1rem);
+  /** Оставляем зазоры над списком и под ним до границы листов. */
+  max-height: calc(var(--canvas-palette-height, 100% - var(--canvas-toolbar-bottom, 3rem)) - 1rem);
   border: 1px solid var(--border);
   border-radius: .75rem;
   box-shadow: 0 2px 8px #0002;

@@ -102,9 +102,10 @@ def InlineKeyboardButton(text, callback_data, **kw):
 /**
  * Создаёт минимальный project.json с узлами из сценария новый.json
  * @param columns - Число колонок динамической клавиатуры.
+ * @param afterClick - Поведение динамической кнопки после нажатия
  * @returns Объект проекта с projects-msg и projects-keyboard
  */
-function makeNewBotProject(columns = 1) {
+function makeNewBotProject(columns = 1, afterClick?: 'keep' | 'hide_button' | 'hide_keyboard') {
   return {
     sheets: [{
       id: 'sheet1', name: 'Test',
@@ -116,7 +117,7 @@ function makeNewBotProject(columns = 1) {
         },
         {
           id: 'projects-keyboard', type: 'keyboard', position: { x: 500, y: 0 },
-          data: { keyboardType: 'inline', buttons: [], enableDynamicButtons: true, dynamicButtons: { columns, arrayPath: '', styleMode: 'none', styleField: '', textTemplate: '📁 {name}', styleTemplate: '', sourceVariable: 'projects', callbackTemplate: 'project_{id}' }, oneTimeKeyboard: false, resizeKeyboard: true },
+          data: { keyboardType: 'inline', buttons: [], enableDynamicButtons: true, dynamicButtons: { columns, ...(afterClick && { afterClick }), arrayPath: '', styleMode: 'none', styleField: '', textTemplate: '📁 {name}', styleTemplate: '', sourceVariable: 'projects', callbackTemplate: 'project_{id}' }, oneTimeKeyboard: false, resizeKeyboard: true },
         },
       ],
     }],
@@ -378,6 +379,39 @@ test('C03', 'сохраняет широкий динамический ряд �
   const generated = generateKeyboard({ ...wideDynamicKeyboard, buttons, keyboardLayout: { autoLayout: true, columns: 2, rows: [] } });
   deepStrictEqual(wideCallbackRows(generated, 'c03'), [projectCallbacks.slice(0, 8), projectCallbacks.slice(8), buttons.map(button => button.id)]);
 });
+
+/** Полный генератор должен учитывать режим отдельного узла клавиатуры. */
+test('D01', 'старые проекты и keep не подключают обработчики скрытия', () => {
+  for (const generated of [code, gen(makeNewBotProject(1, 'keep'))]) {
+    ok(!generated.includes('_dynamic_after_click'), 'Лишний обработчик нажатия');
+    ok(!generated.includes('_track_dynamic_keyboard'), 'Лишнее отслеживание клавиатуры');
+  }
+});
+
+for (const mode of ['hide_button', 'hide_keyboard'] as const) {
+  const id = mode === 'hide_button' ? 'D02' : 'D03';
+  test(id, `полный генератор подключает режим ${mode} для связанной клавиатуры`, () => {
+    const generated = gen(makeNewBotProject(1, mode));
+    const handler = generated.split('async def handle_callback_projects_msg')[1]?.split(/\n\S/)[0] ?? '';
+    const block = handler.match(/    import json as _json[\s\S]*?_register_dynamic_after_click\(keyboard, _dynamic_callbacks, [^\n]+/);
+    if (!block) throw new Error('В сообщении отсутствует регистрация связанной клавиатуры');
+    ok(generated.includes('async def _track_dynamic_keyboard('), 'Нет отслеживания клавиатуры');
+    ok(generated.includes('async def _dynamic_after_click('), 'Нет обработчика нажатия');
+    runPython(`${PYTHON_MOCK_HEADER}
+compile(${JSON.stringify(generated)}, "bot.py", "exec")
+user_id = 123
+all_user_vars = {"projects": [{"id": 42, "name": "Проект"}]}
+user_data = {user_id: all_user_vars}
+registered = []
+def replace_variables_in_text(template, variables, filters):
+    return template.format(**variables)
+def _register_dynamic_after_click(markup, callbacks, action):
+    registered.append((markup, callbacks, action))
+${block[0].replace(/^    /gm, '')}
+assert registered == [(keyboard, {"project_42"}, "${mode}")], registered
+`, id);
+  });
+}
 
 // ══ Итог ══════════════════════════════════════════════════════════════════════
 const passed = results.filter(r => r.passed).length;

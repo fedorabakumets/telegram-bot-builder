@@ -356,6 +356,8 @@ if (enableAutoTransition && autoTransitionTo) {
 
 Если `MessageTemplateParams.enableDynamicButtons=true`, сообщение остаётся отдельной нодой, а клавиатура строится в следующем `keyboard`-шаблоне на основе данных, которые пришли после HTTP request.
 
+Поведение после выбора задаётся в [настройках динамической клавиатуры](../keyboard/keyboard.md#dynamic-inline-keyboard) через `dynamicButtons.afterClick`. Доступны `keep` (по умолчанию), `hide_button` и `hide_keyboard`.
+
 Типичный сценарий:
 
 ```typescript

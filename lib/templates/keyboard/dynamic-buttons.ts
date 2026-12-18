@@ -4,6 +4,7 @@
  */
 
 import { normalizeKeyboardColumns } from '../../../shared/keyboard-layout-limits';
+import { dynamicButtonAfterClickSchema, type DynamicButtonAfterClick } from '../../../shared/schema/tables/dynamic-button-after-click';
 
 /** Режим выбора оформления динамической кнопки. */
 export type DynamicButtonsStyleMode = 'field' | 'template' | 'none';
@@ -18,6 +19,8 @@ export interface DynamicButtonsConfig {
   textTemplate: string;
   /** Шаблон данных обратного вызова. */
   callbackTemplate: string;
+  /** Поведение после нажатия динамической кнопки. По умолчанию клавиатура остаётся. */
+  afterClick?: DynamicButtonAfterClick;
   /** Способ определения стиля кнопки. */
   styleMode: DynamicButtonsStyleMode;
   /** Имя поля со стилем кнопки. */
@@ -73,6 +76,7 @@ export function normalizeDynamicButtonsConfig(value: unknown): DynamicButtonsCon
     arrayPath: toNonEmptyString(config.arrayPath ?? config.arrayField),
     textTemplate: toNonEmptyString(config.textTemplate ?? config.textField),
     callbackTemplate: toNonEmptyString(config.callbackTemplate ?? config.callbackField),
+    afterClick: dynamicButtonAfterClickSchema.parse(config.afterClick ?? 'keep'),
     styleMode: toStyleMode(config.styleMode),
     styleField: toNonEmptyString(config.styleField),
     styleTemplate: toNonEmptyString(config.styleTemplate),

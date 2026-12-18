@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { dynamicButtonAfterClickSchema } from '../../../shared/schema/tables/dynamic-button-after-click';
 
 /**
  * Схема одного узла edit_message.
@@ -48,6 +49,8 @@ const editMessageEntrySchema = z.object({
     arrayPath: z.string(),
     textTemplate: z.string(),
     callbackTemplate: z.string(),
+    /** По умолчанию клавиатура остаётся без изменений. */
+    afterClick: dynamicButtonAfterClickSchema.default('keep'),
     columns: z.number(),
   }).nullable().optional(),
   /** Включены ли динамические кнопки */

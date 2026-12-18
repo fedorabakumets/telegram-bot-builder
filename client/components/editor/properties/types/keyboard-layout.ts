@@ -31,6 +31,8 @@ export interface KeyboardPreset {
 
 /** Конфигурация динамических кнопок */
 export interface DynamicButtonsConfig {
+  /** Видимость кнопок после нажатия. Без настройки клавиатура остаётся на месте. */
+  afterClick?: 'keep' | 'hide_button' | 'hide_keyboard';
   /** Дополнительные поля сохранённой конфигурации */
   [key: string]: unknown;
   /** Имя переменной с HTTP-ответом */

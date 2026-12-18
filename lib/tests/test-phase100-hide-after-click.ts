@@ -50,7 +50,8 @@ describe('Фаза 100: hideAfterClick независимо от целевой 
         assert.ok(code.includes(`async def handle_callback_${target.id}(`), target.type);
       }
       const python = existsSync('.venv/bin/python') ? '.venv/bin/python' : 'python';
-      const output = execFileSync(python, [fileURLToPath(new URL('./hide-after-click-runtime.py', import.meta.url))], {
+      /** Читаем сгенерированный код с кириллицей и эмодзи в UTF-8 независимо от кодировки Windows. */
+      const output = execFileSync(python, ['-X', 'utf8', fileURLToPath(new URL('./hide-after-click-runtime.py', import.meta.url))], {
         input: code, encoding: 'utf8',
       });
       assert.ok(output.includes('OK'));

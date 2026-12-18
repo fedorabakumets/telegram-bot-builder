@@ -7,7 +7,7 @@ async def hide_after_click_middleware(handler, event: types.CallbackQuery, data:
     """Обрабатывает флаг исходной кнопки до запуска любого целевого узла."""
     import re
     try:
-        if not getattr(event, "_is_fake", False):
+        if not getattr(event, "_is_fake", False) and not hasattr(event.message, "_dynamic_remaining_markup"):
             callback_data = event.data or ""
             markup = getattr(event.message, "reply_markup", None)
             clicked_texts = [button.text for row in getattr(markup, "inline_keyboard", [])

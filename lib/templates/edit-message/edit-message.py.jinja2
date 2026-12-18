@@ -76,34 +76,17 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
 
         _chat_id = callback_query.message.chat.id
 
-        {% if entry.editMode == 'both' %}
+        {% if entry.editMode == 'both' or entry.editMode == 'markup' and entry.editKeyboardMode == 'node' %}
         _all_vars = await init_all_user_vars(user_id)
-        _new_text = replace_variables_in_text({{ entry.editMessageText | format_python_text }}, _all_vars, {})
-        {% if entry.editKeyboardMode == 'remove' %}
-        _edit_markup = None
-        {% elif entry.editKeyboardMode == 'node' %}
-        # Строим клавиатуру из keyboard-узла {{ entry.editKeyboardNodeId }}
-        {% if entry.keyboardLayout and not entry.keyboardLayout.autoLayout %}
-        _edit_btn_map = {}
-        {% for btn in entry.keyboardButtons %}
-        {% if btn.action == 'url' %}
-        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), url="{{ btn.url or '#' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %})
-        {% elif btn.action == 'goto' or btn.action == 'complete' %}
-        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data={% if btn.customCallbackData and '{' in btn.customCallbackData %}replace_variables_in_text("{{ btn.customCallbackData }}", _all_vars, {}){% else %}"{{ btn.customCallbackData or btn.target or btn.id or 'btn' }}"{% endif %}{% if btn.style %}, style="{{ btn.style }}"{% endif %})
-        {% else %}
-        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data="{{ btn.id or 'btn' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %})
         {% endif %}
-        {% endfor %}
-        _edit_rows = []
-        {% for row in entry.keyboardLayout.rows %}
-        _edit_row = [_edit_btn_map[bid] for bid in {{ row.buttonIds | tojson }} if bid in _edit_btn_map]
-        for _edit_offset in range(0, len(_edit_row), {{ maxKeyboardColumns }}):
-            _edit_rows.append(_edit_row[_edit_offset:_edit_offset + {{ maxKeyboardColumns }}])
-        {% endfor %}
-        _edit_markup = InlineKeyboardMarkup(inline_keyboard=_edit_rows)
-        {% else %}
+        {% if (entry.editMode == 'both' or entry.editMode == 'markup') and entry.editKeyboardMode == 'node' %}
+        # Разметка одинакова для замены клавиатуры отдельно и вместе с текстом.
+        {% if _wide_dynamic %}
+        {% set _track = entry.keyboardDynamicButtons.afterClick != 'keep' %}
+        {% if _track %}
+        _dynamic_callbacks = set()
+        {% endif %}
         _edit_builder = InlineKeyboardBuilder()
-        {% if entry.keyboardEnableDynamicButtons and entry.keyboardDynamicButtons %}
         import json as _json_edit
         _edit_source = _all_vars.get("{{ entry.keyboardDynamicButtons.sourceVariable }}")
         if isinstance(_edit_source, str):
@@ -123,13 +106,36 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
             _edit_cb = replace_variables_in_text("{{ entry.keyboardDynamicButtons.callbackTemplate }}", _edit_item, {})
             if _edit_text and _edit_cb:
                 _edit_builder.add(InlineKeyboardButton(text=_edit_text, callback_data=_edit_cb[:64]))
+                {% if _track %}
+                _dynamic_callbacks.add(_edit_cb[:64])
+                {% endif %}
         _edit_builder.adjust({{ entry.keyboardDynamicButtons.columns }})
-        {% if _wide_dynamic %}
-        # Формируем статические ряды отдельно, сохраняя динамическую раскладку.
         _edit_dynamic_rows = _edit_builder.export()
+        {% endif %}
+        # Строим клавиатуру из keyboard-узла {{ entry.editKeyboardNodeId }}
+        {% if entry.keyboardLayout and not entry.keyboardLayout.autoLayout %}
+        _edit_btn_map = {}
+        {% for btn in entry.keyboardButtons %}
+        {% if btn.action == 'url' %}
+        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), url="{{ btn.url or '#' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %})
+        {% elif btn.action == 'goto' or btn.action == 'complete' %}
+        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data={% if btn.customCallbackData and '{' in btn.customCallbackData %}replace_variables_in_text("{{ btn.customCallbackData }}", _all_vars, {}){% else %}"{{ btn.customCallbackData or btn.target or btn.id or 'btn' }}"{% endif %}{% if btn.style %}, style="{{ btn.style }}"{% endif %})
+        {% else %}
+        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data="{{ btn.id or 'btn' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %})
+        {% endif %}
+        {% endfor %}
+        _edit_rows = []
+        {% for row in entry.keyboardLayout.rows %}
+        _edit_row = [_edit_btn_map[bid] for bid in {{ row.buttonIds | tojson }} if bid in _edit_btn_map]
+        for _edit_offset in range(0, len(_edit_row), {{ maxKeyboardColumns }}):
+            _edit_rows.append(_edit_row[_edit_offset:_edit_offset + {{ maxKeyboardColumns }}])
+        {% endfor %}
+        {% if _wide_dynamic %}
+        _edit_rows = _edit_dynamic_rows + _edit_rows
+        {% endif %}
+        _edit_markup = InlineKeyboardMarkup(inline_keyboard=_edit_rows)
+        {% else %}
         _edit_builder = InlineKeyboardBuilder()
-        {% endif %}
-        {% endif %}
         {% for btn in entry.keyboardButtons %}
         {% if btn.action == 'url' %}
         _edit_builder.add(InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), url="{{ btn.url or '#' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %}))
@@ -146,10 +152,16 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
         _edit_markup = _edit_builder.as_markup()
         {% endif %}
         {% endif %}
-        {% elif entry.editKeyboardMode == 'keep' %}
+        {% if _wide_dynamic and _track %}
+        _register_dynamic_after_click(_edit_markup, _dynamic_callbacks, '{{ entry.keyboardDynamicButtons.afterClick }}')
+        {% endif %}
+        {% endif %}
+        {% if entry.editMode == 'both' %}
+        _new_text = replace_variables_in_text({{ entry.editMessageText | format_python_text }}, _all_vars, {})
+        {% if entry.editKeyboardMode == 'keep' %}
         # Не восстанавливаем меню, снятое общим обработчиком hideAfterClick.
-        _edit_markup = callback_query.message.reply_markup if (hasattr(callback_query, 'message') and callback_query.message and not getattr(callback_query.message, '_hide_after_click_removed', False)) else None
-        {% else %}
+        _edit_markup = getattr(callback_query.message, '_dynamic_remaining_markup', callback_query.message.reply_markup) if (hasattr(callback_query, 'message') and callback_query.message and not getattr(callback_query.message, '_hide_after_click_removed', False)) else None
+        {% elif entry.editKeyboardMode != 'node' %}
         _edit_markup = None
         {% endif %}
         {% if entry.editFormatMode == 'html' %}
@@ -186,39 +198,7 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
         {% if entry.editKeyboardMode == 'remove' %}
         await bot.edit_message_reply_markup(chat_id=_chat_id, message_id=_msg_id, reply_markup=None)
         {% elif entry.editKeyboardMode == 'node' %}
-        _all_vars = await init_all_user_vars(user_id)
-        {% if entry.keyboardLayout and not entry.keyboardLayout.autoLayout %}
-        _edit_btn_map = {}
-        {% for btn in entry.keyboardButtons %}
-        {% if btn.action == 'url' %}
-        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), url="{{ btn.url or '#' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %})
-        {% elif btn.action == 'goto' or btn.action == 'complete' %}
-        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data={% if btn.customCallbackData and '{' in btn.customCallbackData %}replace_variables_in_text("{{ btn.customCallbackData }}", _all_vars, {}){% else %}"{{ btn.customCallbackData or btn.target or btn.id or 'btn' }}"{% endif %}{% if btn.style %}, style="{{ btn.style }}"{% endif %})
-        {% else %}
-        _edit_btn_map["{{ btn.id }}"] = InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data="{{ btn.id or 'btn' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %})
-        {% endif %}
-        {% endfor %}
-        _edit_rows = []
-        {% for row in entry.keyboardLayout.rows %}
-        _edit_row = [_edit_btn_map[bid] for bid in {{ row.buttonIds | tojson }} if bid in _edit_btn_map]
-        for _edit_offset in range(0, len(_edit_row), {{ maxKeyboardColumns }}):
-            _edit_rows.append(_edit_row[_edit_offset:_edit_offset + {{ maxKeyboardColumns }}])
-        {% endfor %}
-        await bot.edit_message_reply_markup(chat_id=_chat_id, message_id=_msg_id, reply_markup=InlineKeyboardMarkup(inline_keyboard=_edit_rows))
-        {% else %}
-        _edit_builder = InlineKeyboardBuilder()
-        {% for btn in entry.keyboardButtons %}
-        {% if btn.action == 'url' %}
-        _edit_builder.add(InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), url="{{ btn.url or '#' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %}))
-        {% elif btn.action == 'goto' or btn.action == 'complete' %}
-        _edit_builder.add(InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data={% if btn.customCallbackData and '{' in btn.customCallbackData %}replace_variables_in_text("{{ btn.customCallbackData }}", _all_vars, {}){% else %}"{{ btn.customCallbackData or btn.target or btn.id or 'btn' }}"{% endif %}{% if btn.style %}, style="{{ btn.style }}"{% endif %}))
-        {% else %}
-        _edit_builder.add(InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data="{{ btn.id or 'btn' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %}))
-        {% endif %}
-        {% endfor %}
-        _edit_builder.adjust({{ _edit_columns }})
-        await bot.edit_message_reply_markup(chat_id=_chat_id, message_id=_msg_id, reply_markup=_edit_builder.as_markup())
-        {% endif %}
+        await bot.edit_message_reply_markup(chat_id=_chat_id, message_id=_msg_id, reply_markup=_edit_markup)
         {% else %}
         await bot.edit_message_reply_markup(chat_id=_chat_id, message_id=_msg_id, reply_markup=None)
         {% endif %}

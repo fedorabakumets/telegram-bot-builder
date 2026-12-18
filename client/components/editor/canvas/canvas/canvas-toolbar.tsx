@@ -202,6 +202,8 @@ export function CanvasToolbar({
     if (!toolbar) return;
     const group = toolbar.closest('#combo-center-panel')?.parentElement;
     const canvas = toolbar.closest('main');
+    /** Рабочая область заканчивается перед вкладками листов при любом их расположении. */
+    const viewport = toolbar.parentElement?.querySelector(':scope > .editor-canvas-scroll');
     /** Привязывает поиск к границам холста, учитывая боковую панель листов. */
     const measure = () => {
       setWidth(toolbar.clientWidth);
@@ -211,17 +213,23 @@ export function CanvasToolbar({
         group.style.setProperty('--canvas-toolbar-bottom', `${toolbarRect.bottom - groupRect.top}px`);
         group.style.setProperty('--canvas-toolbar-left', `${Math.max(0, toolbarRect.left - groupRect.left)}px`);
         group.style.setProperty('--canvas-toolbar-width', `${toolbarRect.width}px`);
+        if (viewport) {
+          const height = Math.max(0, viewport.getBoundingClientRect().bottom - toolbarRect.bottom);
+          group.style.setProperty('--canvas-palette-height', `${height}px`);
+        }
       }
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(toolbar);
     if (canvas) observer.observe(canvas);
+    if (viewport) observer.observe(viewport);
     return () => {
       observer.disconnect();
       group?.style.removeProperty('--canvas-toolbar-bottom');
       group?.style.removeProperty('--canvas-toolbar-left');
       group?.style.removeProperty('--canvas-toolbar-width');
+      group?.style.removeProperty('--canvas-palette-height');
     };
   }, [sheetsPosition]);
 

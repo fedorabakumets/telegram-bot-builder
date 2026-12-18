@@ -10,6 +10,7 @@
 import { useCodeGenerator as useCodeGeneratorServer } from '@/components/editor/code/hooks';
 import { useCodeWorkspaceActivity } from './editor/hooks/use-code-workspace-activity';
 import { disconnectHttpErrorPort } from '@/components/editor/canvas/canvas-node/http-routing-connections';
+import { setLoopTarget } from '@/components/editor/canvas/canvas-node/loop-connections';
 import type { CodeFormat } from '@/components/editor/code/hooks';
 import { AppSidebar } from '@/components/editor/app-sidebar';
 import { StartPet } from '@/components/editor/no-projects/StartPet';
@@ -170,6 +171,8 @@ export default function Editor() {
 
   // Определяем мобильное устройство
   const isMobile = useIsMobile();
+  /** Раскрытый список на холсте не должен открывать полноэкранную панель при расширении окна. */
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   /** Состояние свёрнутости левого сайдбара */
   const { isCollapsed, toggleCollapsed } = useSidebarState();
@@ -1488,7 +1491,7 @@ export default function Editor() {
   /**
    * Удаляет соединение между узлами с сохранением в историю.
    */
-  const handleConnectionDelete = useCallback((fromId: string, toId: string, type: string) => {
+  const handleConnectionDelete = useCallback((fromId: string, toId: string, type: string, buttonId?: string) => {
     saveToHistory();
     const sourceForDelete = nodes.find((n) => n.id === fromId);
     let clearInvoicePayHostId: string | null = null;
@@ -1516,6 +1519,8 @@ export default function Editor() {
           data.enableAutoTransition = false;
           delete data.autoTransitionTo;
         } else if (type === 'button-goto') {
+          /** У цикла два независимых выхода, в том числе к одной цели. */
+          if (n.type === 'loop') return setLoopTarget(n, buttonId, '');
           /** При общей цели удаляется только выбранный выход ошибки HTTP. */
           if (n.type === 'http_request' && n.data.httpRequestErrorTarget === toId) return disconnectHttpErrorPort(n, toId);
           if (clearInvoicePayHostId) {
@@ -1831,12 +1836,13 @@ export default function Editor() {
       onSheetDuplicate={handleSheetDuplicate}
       onSheetSelect={handleSheetSelect}
       isMobile={isMobile}
-      mobilePaletteOpen={isMobile ? showMobileSidebar : undefined}
-      onMobilePaletteChange={setShowMobileSidebar}
-      onClose={() => setShowMobileSidebar(false)}
+      mobilePaletteOpen={isMobile ? mobilePaletteOpen : undefined}
+      onMobilePaletteChange={setMobilePaletteOpen}
+      onClose={() => isMobile ? setMobilePaletteOpen(false) : setShowMobileSidebar(false)}
       onNodeFocus={(nodeId, buttonId) => {
         handleNodeFocusWithUrl(nodeId, buttonId);
-        setShowMobileSidebar(false);
+        if (isMobile) setMobilePaletteOpen(false);
+        else setShowMobileSidebar(false);
         setShowMobileProperties(true);
       }}
     />
@@ -1870,7 +1876,7 @@ export default function Editor() {
         canvasVisible={flexibleLayoutConfig.elements.find(el => el.id === 'canvas')?.visible ?? true}
         codeVisible={codePanelVisible}
         codeEditorVisible={codeEditorVisible}
-        onOpenMobileSidebar={() => setShowMobileSidebar(true)}
+        onOpenMobileSidebar={() => isMobile ? setMobilePaletteOpen(true) : setShowMobileSidebar(true)}
         onOpenMobileProperties={() => setShowMobileProperties(true)}
         isCurrentProjectArchived={isCurrentProjectArchived}
         onUnarchiveCurrentProject={handleUnarchiveCurrentProject}
@@ -2427,7 +2433,7 @@ export default function Editor() {
               canvasVisible={flexibleLayoutConfig.elements.find(el => el.id === 'canvas')?.visible ?? true}
               codeVisible={codePanelVisible}
               codeEditorVisible={codeEditorVisible}
-              onOpenMobileSidebar={() => setShowMobileSidebar(true)}
+              onOpenMobileSidebar={() => isMobile ? setMobilePaletteOpen(true) : setShowMobileSidebar(true)}
               onOpenMobileProperties={() => setShowMobileProperties(true)}
               isCurrentProjectArchived={isCurrentProjectArchived}
               onUnarchiveCurrentProject={handleUnarchiveCurrentProject}

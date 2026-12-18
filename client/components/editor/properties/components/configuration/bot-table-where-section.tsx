@@ -4,7 +4,8 @@
  */
 
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+import { TableInput } from './bot-table-input';
+import type { Variable } from '../../../inline-rich/types';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -20,6 +21,8 @@ interface WhereCondition {
 
 /** Пропсы секции WHERE */
 interface BotTableWhereSectionProps {
+  /** Переменные проекта для выбора колонок и значений */
+  variables?: Variable[];
   /** Массив условий */
   where: WhereCondition[];
   /** Колбэк при изменении */
@@ -42,7 +45,7 @@ const OPERATOR_LABELS: Record<string, string> = {
  * @param props - Пропсы компонента
  * @returns JSX-элемент секции
  */
-export function BotTableWhereSection({ where, onChange }: BotTableWhereSectionProps) {
+export function BotTableWhereSection({ where, variables = [], onChange }: BotTableWhereSectionProps) {
   /** Добавить новое условие */
   const handleAdd = () => {
     onChange([...where, { column: '', operator: 'equals', value: '' }]);
@@ -67,11 +70,11 @@ export function BotTableWhereSection({ where, onChange }: BotTableWhereSectionPr
       </Label>
       {where.map((cond, i) => (
         <div key={i} className="flex items-center gap-1">
-          <Input
+          <TableInput variables={variables}
             value={cond.column}
-            onChange={(e) => handleUpdate(i, 'column', e.target.value)}
+            onValueChange={text => handleUpdate(i, 'column', text)}
             placeholder="колонка"
-            className="text-xs h-7 flex-1 bg-white/60 dark:bg-slate-950/60"
+            className="text-xs h-7 min-w-0 flex-1 bg-white/60 dark:bg-slate-950/60"
           />
           <Select
             value={cond.operator || 'equals'}
@@ -86,11 +89,11 @@ export function BotTableWhereSection({ where, onChange }: BotTableWhereSectionPr
               ))}
             </SelectContent>
           </Select>
-          <Input
+          <TableInput variables={variables} template
             value={cond.value}
-            onChange={(e) => handleUpdate(i, 'value', e.target.value)}
+            onValueChange={text => handleUpdate(i, 'value', text)}
             placeholder="{user_id}"
-            className="text-xs h-7 flex-1 bg-white/60 dark:bg-slate-950/60"
+            className="text-xs h-7 min-w-0 flex-1 bg-white/60 dark:bg-slate-950/60"
           />
           <Button
             variant="ghost"

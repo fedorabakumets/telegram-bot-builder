@@ -20,7 +20,7 @@ interface ConnectionEdgeProps {
   /** Связь относится к выделенному или перемещаемому узлу. */ active: boolean;
   /** Обзор убирает декоративные слои. */ overview: boolean;
   /** Изменение подсветки исходного и целевого узла. */ onConnectionHover?: (fromId: string | null, toId: string | null) => void;
-  /** Явное удаление связи пользователем. */ onConnectionDelete?: (fromId: string, toId: string, type: Connection['type']) => void;
+  /** Явное удаление связи пользователем. */ onConnectionDelete?: (fromId: string, toId: string, type: Connection['type'], buttonId?: string) => void;
 }
 
 /**
@@ -51,7 +51,14 @@ function ConnectionEdgeComponent({ connection, d, appearance, active, overview, 
     <g data-canvas-edge-role-group="hit"><path data-canvas-edge-geometry data-canvas-edge-role="hit" d={d} fill="none" stroke="transparent" strokeWidth={16} style={{ pointerEvents: 'stroke', cursor: 'pointer' }} /></g>
     {hover.hovered && onConnectionDelete && <g ref={hover.deleteButtonRef} data-connection-delete
       style={{ pointerEvents: 'all', cursor: 'pointer', visibility: 'hidden' }}
-      onClick={event => { event.stopPropagation(); if (hover.canInteract()) onConnectionDelete(fromId, toId, type); }}>
+      onClick={event => {
+        event.stopPropagation();
+        if (!hover.canInteract()) return;
+        /** Для совпадающих целей цикла нужен идентификатор конкретного выхода. */
+        const port = connection.buttonId;
+        if (port === 'loop-body' || port === 'loop-after') onConnectionDelete(fromId, toId, type, port);
+        else onConnectionDelete(fromId, toId, type);
+      }}>
       <circle r={10} fill="white" stroke={appearance.color} strokeWidth={1.5} />
       <line x1={-4} y1={-4} x2={4} y2={4} stroke="#ef4444" strokeWidth={2} strokeLinecap="round" />
       <line x1={4} y1={-4} x2={-4} y2={4} stroke="#ef4444" strokeWidth={2} strokeLinecap="round" />

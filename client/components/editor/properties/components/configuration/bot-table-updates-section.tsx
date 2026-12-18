@@ -4,7 +4,8 @@
  */
 
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
+import { TableInput } from './bot-table-input';
+import type { Variable } from '../../../inline-rich/types';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -20,6 +21,8 @@ interface UpdateEntry {
 
 /** Пропсы секции Updates */
 interface BotTableUpdatesSectionProps {
+  /** Переменные проекта для выбора колонок и значений */
+  variables?: Variable[];
   /** Массив обновлений */
   updates: UpdateEntry[];
   /** Колбэк при изменении */
@@ -40,7 +43,7 @@ const OP_LABELS: Record<string, string> = {
  * @param props - Пропсы компонента
  * @returns JSX-элемент секции
  */
-export function BotTableUpdatesSection({ updates, onChange }: BotTableUpdatesSectionProps) {
+export function BotTableUpdatesSection({ updates, variables = [], onChange }: BotTableUpdatesSectionProps) {
   /** Добавить новое обновление */
   const handleAdd = () => {
     onChange([...updates, { column: '', op: 'set', value: '' }]);
@@ -65,11 +68,11 @@ export function BotTableUpdatesSection({ updates, onChange }: BotTableUpdatesSec
       </Label>
       {updates.map((entry, i) => (
         <div key={i} className="flex items-center gap-1">
-          <Input
+          <TableInput variables={variables}
             value={entry.column}
-            onChange={(e) => handleUpdate(i, 'column', e.target.value)}
+            onValueChange={text => handleUpdate(i, 'column', text)}
             placeholder="колонка"
-            className="text-xs h-7 flex-1 bg-white/60 dark:bg-slate-950/60"
+            className="text-xs h-7 min-w-0 flex-1 bg-white/60 dark:bg-slate-950/60"
           />
           <Select
             value={entry.op}
@@ -84,11 +87,11 @@ export function BotTableUpdatesSection({ updates, onChange }: BotTableUpdatesSec
               ))}
             </SelectContent>
           </Select>
-          <Input
+          <TableInput variables={variables} template
             value={entry.value}
-            onChange={(e) => handleUpdate(i, 'value', e.target.value)}
+            onValueChange={text => handleUpdate(i, 'value', text)}
             placeholder="значение"
-            className="text-xs h-7 flex-1 bg-white/60 dark:bg-slate-950/60"
+            className="text-xs h-7 min-w-0 flex-1 bg-white/60 dark:bg-slate-950/60"
           />
           <Button
             variant="ghost"

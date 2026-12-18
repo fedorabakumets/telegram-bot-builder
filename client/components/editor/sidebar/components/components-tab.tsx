@@ -114,8 +114,8 @@ export function ComponentsTab({
   };
 
   return (
-    <div ref={listRoot} data-component-list onKeyDown={e => { if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && floating()) closeSearch(); }} className={`px-2 pb-2 pt-2 space-y-1.5 ${coloredIcons ? '' : '[&_[data-palette-icon-color]]:grayscale'}`}>
-      <div data-component-search className="mb-2 flex flex-wrap items-center gap-1">
+    <div ref={listRoot} data-component-list onKeyDown={e => { if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && floating()) closeSearch(); }} className={`flex min-h-0 flex-col ${coloredIcons ? '' : '[&_[data-palette-icon-color]]:grayscale'}`}>
+      <div data-component-search className="flex shrink-0 flex-wrap items-center gap-1 p-2">
         <div className="relative flex min-w-[min(100%,11rem)] flex-1 items-center gap-1">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
           <Input
@@ -139,6 +139,8 @@ export function ComponentsTab({
         {showCanvasZoomSlot && <CanvasZoomSlot />}
       </div>
 
+      {/** Прокручиваем только содержимое под поиском и кнопками масштаба. */}
+      <div data-palette-results className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2 space-y-1.5">
       {showApiCollections && <ApiCollectionsEntry key={projectId} projectId={projectId} activeSheetId={activeSheetId}
         onComponentAdd={httpAvailable ? onComponentAdd : undefined} />}
 
@@ -284,6 +286,7 @@ export function ComponentsTab({
           </div>
         </>
       )}
+      </div>
     </div>
   );
 }

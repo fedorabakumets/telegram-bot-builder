@@ -5,6 +5,15 @@
 import type { Node } from '@shared/schema';
 import { renderPartialTemplate } from '../template-renderer';
 
+/** Подключает отслеживание сообщений только для сценариев со скрытием динамических кнопок. */
+export function generateDynamicAfterClickMiddleware(nodes: Node[]): string {
+  const enabled = nodes.some(node => {
+    const mode = node?.data?.dynamicButtons?.afterClick;
+    return mode === 'hide_button' || mode === 'hide_keyboard';
+  });
+  return enabled ? '\n' + renderPartialTemplate('middleware/dynamic-after-click.py.jinja2', {}) + '\n' : '';
+}
+
 /** Экранирует шаблон кнопки для сопоставления с уже отрисованным значением. */
 function templatePattern(value: string): string {
   return value.split(/(\{[^{}]+\})/g).map(part =>

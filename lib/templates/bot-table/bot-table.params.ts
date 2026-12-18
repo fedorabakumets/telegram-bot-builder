@@ -3,6 +3,9 @@
  * @module templates/bot-table/bot-table.params
  */
 
+import type { z } from 'zod';
+import type { botTableConflictSchema } from '../../../shared/schema/tables/bot-table-fields';
+
 /** Условие WHERE */
 export interface BotTableWhereCondition {
   /** Имя колонки */
@@ -39,8 +42,8 @@ export interface BotTableEntry {
   row: Record<string, string>;
   /** Ключ для upsert */
   key: string;
-  /** Поведение при конфликте: ignore, update, merge */
-  onConflict: string;
+  /** Поведение при конфликте ключа, включая частичное обновление */
+  onConflict: z.infer<typeof botTableConflictSchema>;
   /** Переменная для сохранения результата */
   saveResultTo: string;
   /** Формат результата: first_row, all_rows, scalar, count */
