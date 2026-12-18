@@ -15,7 +15,7 @@
 | `updates` | array | Обновления: [{column, op, value}] |
 | `row` | object | Данные строки (для insert, upsert) |
 | `key` | string | Ключ для upsert |
-| `onConflict` | string | Поведение при конфликте: ignore, update, merge |
+| `onConflict` | string | При совпадении ключа `ignore` пропускает запись, `update` заменяет строку, `merge` заполняет только пустые поля, `patch` обновляет все колонки из `row` и сохраняет остальные. В режиме `patch` переданная пустая строка очищает значение. При пустом ключе, отсутствии ключевой колонки или пустом значении ключа режим `patch` прерывает запись. |
 | `saveResultTo` | string | Переменная для сохранения результата |
 | `resultFormat` | string | Формат: first_row, all_rows, scalar, count |
 | `returnColumns` | array | Колонки для возврата |

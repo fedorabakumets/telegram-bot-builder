@@ -7,8 +7,7 @@ import { Node } from '@shared/schema';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatNodeDisplay } from '../../utils/node-formatters';
+import { LoopTarget } from './LoopTarget';
 
 /** Пропсы компонента LoopConfiguration */
 interface LoopConfigurationProps {
@@ -161,58 +160,12 @@ export function LoopConfiguration({
           </span>
         </div>
 
-        {/* Тело цикла (autoTransitionTo) */}
-        <div className="space-y-1.5">
-          <Label className="text-xs font-medium">↻ Тело цикла</Label>
-          <Select
-            value={autoTransitionTo || '__none__'}
-            onValueChange={(value) => onNodeUpdate(selectedNode.id, {
-              autoTransitionTo: value === '__none__' ? '' : value,
-              enableAutoTransition: value !== '__none__',
-            } as any)}
-          >
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="Выберите узел..." />
-            </SelectTrigger>
-            <SelectContent className="max-h-48 overflow-y-auto">
-              <SelectItem value="__none__">— Не выбрано —</SelectItem>
-              {availableTargets.map(({ node, sheetName }) => (
-                <SelectItem key={node.id} value={node.id}>
-                  {formatNodeDisplay(node, sheetName)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-[10px] text-muted-foreground">
-            Первый узел цепочки, выполняемой для каждого элемента
-          </p>
-        </div>
-
-        {/* После цикла (afterLoopTo) */}
-        <div className="space-y-1.5">
-          <Label className="text-xs font-medium">→ После цикла</Label>
-          <Select
-            value={afterLoopTo || '__none__'}
-            onValueChange={(value) => onNodeUpdate(selectedNode.id, {
-              afterLoopTo: value === '__none__' ? '' : value,
-            } as any)}
-          >
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="Выберите узел..." />
-            </SelectTrigger>
-            <SelectContent className="max-h-48 overflow-y-auto">
-              <SelectItem value="__none__">— Не выбрано —</SelectItem>
-              {availableTargets.map(({ node, sheetName }) => (
-                <SelectItem key={node.id} value={node.id}>
-                  {formatNodeDisplay(node, sheetName)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-[10px] text-muted-foreground">
-            Куда перейти после завершения всех итераций
-          </p>
-        </div>
+        <LoopTarget label="↻ Тело цикла" value={autoTransitionTo} targets={availableTargets}
+          hint="Первый узел цепочки, выполняемой для каждого элемента"
+          onChange={id => onNodeUpdate(selectedNode.id, { autoTransitionTo: id, enableAutoTransition: !!id })} />
+        <LoopTarget label="→ После цикла" value={afterLoopTo} targets={availableTargets}
+          hint="Куда перейти после завершения всех итераций"
+          onChange={id => onNodeUpdate(selectedNode.id, { afterLoopTo: id } as Partial<Node['data']>)} />
       </div>
     </div>
   );

@@ -160,7 +160,7 @@ interface ConnectionsLayerProps {
   /** Карта реальных размеров узлов (из ResizeObserver) */
   nodeSizes: Map<string, NodeSize>;
   /** Колбэк удаления соединения */
-  onConnectionDelete?: (fromId: string, toId: string, type: ConnectionType) => void;
+  onConnectionDelete?: (fromId: string, toId: string, type: ConnectionType, buttonId?: string) => void;
   /** Точные layout-смещения портов: buttonPortKey(nodeId, buttonId) → { x, y }. */
   buttonPortYOffsets?: Map<string, { x: number; y: number }>;
   /** ID узла, который сейчас перетаскивается — для подсветки связанных линий */

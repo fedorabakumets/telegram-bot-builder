@@ -24,7 +24,8 @@ export function collectBotTableEntries(nodes: Node[]): BotTableEntry[] {
       updates: (node.data as any)?.updates || [],
       row: (node.data as any)?.row || {},
       key: (node.data as any)?.key || '',
-      onConflict: (node.data as any)?.onConflict || 'ignore',
+      /** Для старых проектов без настройки оставляем строку без изменений. */
+      onConflict: node.data?.onConflict || 'ignore',
       saveResultTo: (node.data as any)?.saveResultTo || '',
       resultFormat: (node.data as any)?.resultFormat || 'first_row',
       returnColumns: (node.data as any)?.returnColumns || [],

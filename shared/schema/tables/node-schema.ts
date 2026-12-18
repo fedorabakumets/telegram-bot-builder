@@ -8,6 +8,7 @@ import { HTTP_REQUEST_METHODS } from "../../api-collections/types";
 import { isHttpTokenVariableName } from "../../http-path-token-variable";
 import { MAX_KEYBOARD_COLUMNS } from "../../keyboard-layout-limits";
 import { assignmentSchema } from "./assignment-schema";
+import { botTableFields } from "./bot-table-fields";
 import { buttonSchema } from "./button-schema";
 import { conditionBranchSchema } from "./condition-branch-schema";
 import { nodeUserbotFields } from "./node-userbot-fields";
@@ -950,6 +951,8 @@ export const nodeSchema = z.object({
     connectionString: z.string().optional(),
     /** Переменная для сохранения результата запроса */
     saveResultTo: z.string().default(''),
+    /** Параметры операций с таблицей проекта */
+    ...botTableFields,
     /**
      * Формат результата:
      * psql_query: json | text | first_row | affected;

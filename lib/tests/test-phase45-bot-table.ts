@@ -6,7 +6,7 @@
  * Блок B: Операция read (B01–B08)
  * Блок C: Операция insert (C01–C04)
  * Блок D: Операция update (D01–D04)
- * Блок E: Операция upsert (E01–E05)
+ * Блок E: Операция upsert (E01–E06)
  * Блок F: Операция delete (F01–F03)
  * Блок G: Операция count (G01–G04)
  * Блок H: Агрегации sum/max/min/avg (H01–H06)
@@ -234,6 +234,26 @@ test('E05', 'Синтаксис Python валиден (upsert)', () => {
     makeCmd('cmd1', '/ups', 'bt_up5'),
     makeBT('bt_up5', { operation: 'upsert', tableName: 'players', key: 'name', row: { name: '{first_name}', score: '0' }, onConflict: 'update', saveResultTo: 'player' }),
   ]), 'E05'), 'E05');
+});
+
+/** Проверяем частичную запись, включая явную очистку одной ячейки. */
+test('E06', 'upsert с patch объединяет поля в БД и возвращает обновлённую строку', () => {
+  const code = gen(makeCleanProject([
+    makeCmd('cmd1', '/profile', 'bt_up6'),
+    makeBT('bt_up6', {
+      operation: 'upsert', key: 'telegram_id', onConflict: 'patch', saveResultTo: 'profile',
+      row: { telegram_id: '{user_id}', phone: '{user_phone}', bio: '' },
+    }),
+  ]), 'E06');
+  ok(code.includes('not str(_key_value).strip()') && code.includes('if _patch_key not in _name_to_id:'),
+    'Нельзя искать строку по пустому ключу или отсутствующей колонке');
+  ok(code.includes('UPDATE bot_table_rows SET data = data || $1::jsonb WHERE id = $2 RETURNING data'),
+    'Ожидалось атомарное объединение JSONB с возвратом результата');
+  const patch = code.slice(code.indexOf('if _found_row:'), code.indexOf('UPDATE bot_table_rows SET data'));
+  ok(patch.includes('{user_phone}'), 'Переменная телефона не передана в обновление');
+  ok(/"bio"\s*\n[^\n]*replace_variables_in_text\("", _vars\)/.test(patch), 'Явно пустая строка потеряна');
+  ok(code.includes('INSERT INTO bot_table_rows'), 'Нет вставки при отсутствии строки');
+  syntax(code, 'E06');
 });
 
 // ─── Блок F: Операция delete ─────────────────────────────────────────────────

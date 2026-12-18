@@ -1,5 +1,5 @@
 {#
-  Шаблон узла bot_table — работа с внутренними таблицами конструктора
+  @fileoverview Шаблон узла bot_table — работа с внутренними таблицами конструктора
 
   @param {string} nodeId          — ID узла
   @param {string} tableName       — Имя таблицы (поддерживает {переменные})
@@ -8,7 +8,7 @@
   @param {array}  updates         — Обновления [{column, op, value}]
   @param {object} row             — Данные строки (для insert, upsert)
   @param {string} key             — Ключ для upsert
-  @param {string} onConflict      — Поведение при конфликте: ignore, update, merge
+  @param {string} onConflict      — Поведение при конфликте: ignore, update, merge, patch
   @param {string} saveResultTo    — Переменная для сохранения результата
   @param {string} resultFormat    — Формат результата: first_row, all_rows, scalar, count, random_row
   @param {array}  returnColumns   — Колонки для возврата
@@ -436,6 +436,13 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
 {% elif operation == 'upsert' %}
         # === Операция UPSERT ===
         if db_pool:
+{% if onConflict == 'patch' %}
+            # Пустой ключ не должен совпадать с чужой незаполненной строкой.
+            _patch_key = {{ key | tojson }}
+            _key_value = replace_variables_in_text({{ row[key] | default('') | tojson }}, _vars)
+            if not _patch_key.strip() or _key_value is None or not str(_key_value).strip():
+                raise ValueError("Для частичного обновления нужны колонка ключа и её значение")
+{% endif %}
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
                 if not _tbl:
@@ -450,8 +457,14 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                 _col_map = {str(c["id"]): c["name"] for c in _cols}
                 _name_to_id = {c["name"]: str(c["id"]) for c in _cols}
                 # Ищем существующую строку по ключу {{ key }}
+{% if onConflict == 'patch' %}
+                if _patch_key not in _name_to_id:
+                    raise ValueError("В таблице отсутствует ключевая колонка")
+                _key_col_id = _name_to_id[_patch_key]
+{% else %}
                 _key_col_id = _name_to_id.get("{{ key }}", "")
                 _key_value = replace_variables_in_text({{ row[key] | default('') | tojson }}, _vars)
+{% endif %}
                 _rows = await conn.fetch("SELECT id, data, row_index FROM bot_table_rows WHERE table_id = $1", _tbl["id"])
                 _found_row = None
                 for _row in _rows:
@@ -469,6 +482,17 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                     await conn.execute(
                         "UPDATE bot_table_rows SET data = $1 WHERE id = $2",
                         json.dumps(_upd_data), _found_row["id"]
+                    )
+{% elif onConflict == 'patch' %}
+                    # Объединяем с актуальной строкой в БД, включая явно переданные пустые значения.
+                    _patch_data = {}
+{% for col_name, col_value in row %}
+                    _patch_col = {{ col_name | tojson }}
+                    _patch_data[_name_to_id.get(_patch_col, _patch_col)] = replace_variables_in_text({{ col_value | tojson }}, _vars)
+{% endfor %}
+                    _found_row = await conn.fetchrow(
+                        "UPDATE bot_table_rows SET data = data || $1::jsonb WHERE id = $2 RETURNING data",
+                        json.dumps(_patch_data), _found_row["id"]
                     )
 {% elif onConflict == 'merge' %}
                     # onConflict=merge: обновить только пустые поля

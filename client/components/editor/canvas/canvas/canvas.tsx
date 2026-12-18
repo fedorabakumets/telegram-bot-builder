@@ -10,6 +10,7 @@
 
 import { useNodePropertiesAction } from './use-node-properties-action';
 import { connectHttpErrorPort, disconnectHttpErrorPort } from '../canvas-node/http-routing-connections';
+import { setLoopTarget } from '../canvas-node/loop-connections';
 
 import { useEditorAppearance } from '@/components/editor/shared/use-editor-appearance';
 import { useRef, useCallback, useState, useEffect, useMemo, useLayoutEffect } from 'react';
@@ -221,7 +222,7 @@ interface CanvasProps {
   /** Колбэк для удаления записей из внешней истории по id */
   onActionHistoryRemove?: (ids: Set<string>) => void;
   /** Колбэк удаления соединения (вызывается из ConnectionsLayer) */
-  onConnectionDelete?: (fromId: string, toId: string, type: string) => void;
+  onConnectionDelete?: (fromId: string, toId: string, type: string, buttonId?: string) => void;
   /** Колбэк перед созданием соединения — для сохранения в историю */
   onConnectionCreate?: () => void;
   /** Автоматически вписать содержимое в экран при первой загрузке узлов */
@@ -721,6 +722,7 @@ export function Canvas({
         }
 
         if (portType === 'button-goto' && buttonId) {
+          if (n.type === 'loop') return setLoopTarget(n, buttonId, targetNodeId);
           /** Красный порт HTTP хранит свою цель независимо от зелёного перехода. */
           if (n.type === 'http_request' && buttonId === 'http_error') return connectHttpErrorPort(n, targetNodeId);
           /** Фиксированные порты refund_stars */
@@ -863,9 +865,9 @@ export function Canvas({
    * Если передан внешний onConnectionDelete — делегируем ему (он вызовет saveToHistory).
    * Иначе — очищаем соответствующее поле в данных исходного узла напрямую.
    */
-  const handleConnectionDelete = useCallback((fromId: string, toId: string, type: string) => {
+  const handleConnectionDelete = useCallback((fromId: string, toId: string, type: string, buttonId?: string) => {
     if (onConnectionDeleteProp) {
-      onConnectionDeleteProp(fromId, toId, type);
+      onConnectionDeleteProp(fromId, toId, type, buttonId);
       return;
     }
 
@@ -895,6 +897,8 @@ export function Canvas({
           data.enableAutoTransition = false;
           delete data.autoTransitionTo;
         } else if (type === 'button-goto') {
+          /** У цикла два независимых выхода, в том числе к одной цели. */
+          if (n.type === 'loop') return setLoopTarget(n, buttonId, '');
           if (n.type === 'http_request' && n.data.httpRequestErrorTarget === toId) return disconnectHttpErrorPort(n, toId);
           /** Сброс выходов refund_stars по целевому id */
           if ((n.type as any) === 'refund_stars') {

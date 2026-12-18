@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { botTableConflictSchema } from '../../../shared/schema/tables/bot-table-fields';
 
 /** Схема условия WHERE */
 const botTableWhereConditionSchema = z.object({
@@ -41,8 +42,8 @@ export const botTableEntrySchema = z.object({
   row: z.record(z.string(), z.string()).optional().default({}),
   /** Ключ для upsert */
   key: z.string().optional().default(''),
-  /** Поведение при конфликте: ignore, update, merge */
-  onConflict: z.string().optional().default('ignore'),
+  /** Режим patch обновляет только переданные поля */
+  onConflict: botTableConflictSchema.default('ignore'),
   /** Переменная для сохранения результата */
   saveResultTo: z.string().optional().default(''),
   /** Формат результата: first_row, all_rows, scalar, count */

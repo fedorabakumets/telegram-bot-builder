@@ -10,6 +10,7 @@
 import { useCodeGenerator as useCodeGeneratorServer } from '@/components/editor/code/hooks';
 import { useCodeWorkspaceActivity } from './editor/hooks/use-code-workspace-activity';
 import { disconnectHttpErrorPort } from '@/components/editor/canvas/canvas-node/http-routing-connections';
+import { setLoopTarget } from '@/components/editor/canvas/canvas-node/loop-connections';
 import type { CodeFormat } from '@/components/editor/code/hooks';
 import { AppSidebar } from '@/components/editor/app-sidebar';
 import { StartPet } from '@/components/editor/no-projects/StartPet';
@@ -1490,7 +1491,7 @@ export default function Editor() {
   /**
    * Удаляет соединение между узлами с сохранением в историю.
    */
-  const handleConnectionDelete = useCallback((fromId: string, toId: string, type: string) => {
+  const handleConnectionDelete = useCallback((fromId: string, toId: string, type: string, buttonId?: string) => {
     saveToHistory();
     const sourceForDelete = nodes.find((n) => n.id === fromId);
     let clearInvoicePayHostId: string | null = null;
@@ -1518,6 +1519,8 @@ export default function Editor() {
           data.enableAutoTransition = false;
           delete data.autoTransitionTo;
         } else if (type === 'button-goto') {
+          /** У цикла два независимых выхода, в том числе к одной цели. */
+          if (n.type === 'loop') return setLoopTarget(n, buttonId, '');
           /** При общей цели удаляется только выбранный выход ошибки HTTP. */
           if (n.type === 'http_request' && n.data.httpRequestErrorTarget === toId) return disconnectHttpErrorPort(n, toId);
           if (clearInvoicePayHostId) {

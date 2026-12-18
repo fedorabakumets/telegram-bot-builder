@@ -11,6 +11,8 @@ import { VariableNameInput } from '../variables/variable-name-input';
 import type { Variable } from '../../../inline-rich/types';
 import { BotTableWhereSection } from './bot-table-where-section';
 import { BotTableUpdatesSection } from './bot-table-updates-section';
+import { TableInput } from './bot-table-input';
+import { botTableConflictSchema } from '@shared/schema/tables/bot-table-fields';
 import { BotTableRowSection } from './bot-table-row-section';
 import { useTablesQuery } from '../../../tables/hooks/use-tables-query';
 import { VariableSelector } from '../variables/variable-selector';
@@ -68,6 +70,7 @@ export function BotTableConfiguration({
   const updates: Array<{ column: string; op: string; value: string }> = data?.updates || [];
   const row: Record<string, string> = data?.row || {};
   const key: string = data?.key || '';
+  /** Для старых узлов без выбранного режима сохраняем прежнее поведение. */
   const onConflict: string = data?.onConflict || 'ignore';
   const saveResultTo: string = data?.saveResultTo || '';
   const resultFormat: string = data?.resultFormat || 'first_row';
@@ -194,6 +197,7 @@ export function BotTableConfiguration({
       {/* WHERE секция */}
       {showWhere && (
         <BotTableWhereSection
+          variables={textVariables}
           where={where as any}
           onChange={(w) => onNodeUpdate(selectedNode.id, { where: w })}
         />
@@ -205,11 +209,11 @@ export function BotTableConfiguration({
           <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
             Колонка для агрегации
           </Label>
-          <Input
+          <TableInput variables={textVariables}
             value={data?.aggregateColumn || ''}
-            onChange={(e) => onNodeUpdate(selectedNode.id, { aggregateColumn: e.target.value })}
+            onValueChange={text => onNodeUpdate(selectedNode.id, { aggregateColumn: text })}
             placeholder="balance"
-            className="text-xs h-8 bg-white/60 dark:bg-slate-950/60"
+            className="text-xs min-w-0 flex-1 h-8 bg-white/60 dark:bg-slate-950/60"
           />
           <p className="text-[10px] text-muted-foreground/70">Числовая колонка для вычисления суммы/макс/мин/среднего или колонка для уникальных значений</p>
         </div>
@@ -218,6 +222,7 @@ export function BotTableConfiguration({
       {/* Updates секция */}
       {showUpdates && (
         <BotTableUpdatesSection
+          variables={textVariables}
           updates={updates}
           onChange={(u) => onNodeUpdate(selectedNode.id, { updates: u })}
         />
@@ -226,6 +231,7 @@ export function BotTableConfiguration({
       {/* Row секция */}
       {showRow && (
         <BotTableRowSection
+          variables={textVariables}
           row={row}
           onChange={(r) => onNodeUpdate(selectedNode.id, { row: r })}
         />
@@ -238,11 +244,11 @@ export function BotTableConfiguration({
             <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               Ключ (уникальная колонка)
             </Label>
-            <Input
+            <TableInput variables={textVariables}
               value={key}
-              onChange={(e) => onNodeUpdate(selectedNode.id, { key: e.target.value })}
+              onValueChange={text => onNodeUpdate(selectedNode.id, { key: text })}
               placeholder="telegram_id"
-              className="text-xs h-8 bg-white/60 dark:bg-slate-950/60"
+              className="text-xs min-w-0 flex-1 h-8 bg-white/60 dark:bg-slate-950/60"
             />
           </div>
           <div className="space-y-1.5">
@@ -251,7 +257,7 @@ export function BotTableConfiguration({
             </Label>
             <Select
               value={onConflict}
-              onValueChange={(value) => onNodeUpdate(selectedNode.id, { onConflict: value })}
+              onValueChange={(value) => onNodeUpdate(selectedNode.id, { onConflict: botTableConflictSchema.parse(value) })}
             >
               <SelectTrigger className="text-xs h-8 bg-white/60 dark:bg-slate-950/60">
                 <SelectValue />
@@ -259,9 +265,16 @@ export function BotTableConfiguration({
               <SelectContent>
                 <SelectItem value="ignore">Игнорировать</SelectItem>
                 <SelectItem value="update">Перезаписать</SelectItem>
+                <SelectItem value="patch">Обновить только переданные поля</SelectItem>
                 <SelectItem value="merge">Объединить (только пустые)</SelectItem>
               </SelectContent>
             </Select>
+            {onConflict === 'patch' && (
+              <p className="text-xs text-muted-foreground">
+                При совпадении ключа обновятся только колонки из раздела «Данные строки».
+                Пустое значение очистит ячейку. Остальные колонки сохранят свои значения.
+              </p>
+            )}
           </div>
         </>
       )}
@@ -307,11 +320,11 @@ export function BotTableConfiguration({
             <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
               Сортировка
             </Label>
-            <Input
+            <TableInput variables={textVariables}
               value={orderBy}
-              onChange={(e) => onNodeUpdate(selectedNode.id, { orderBy: e.target.value })}
+              onValueChange={text => onNodeUpdate(selectedNode.id, { orderBy: text })}
               placeholder="колонка"
-              className="text-xs h-8 bg-white/60 dark:bg-slate-950/60"
+              className="text-xs min-w-0 flex-1 h-8 bg-white/60 dark:bg-slate-950/60"
             />
           </div>
           <div className="space-y-1.5">
