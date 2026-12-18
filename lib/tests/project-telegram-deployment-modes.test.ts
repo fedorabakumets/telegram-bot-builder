@@ -8,6 +8,8 @@ import { createServer } from 'node:net';
 import type { Server } from 'node:http';
 import express from 'express';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+/** Подключаем заглушки БД до загрузки маршрутов аккаунта. */
+import './project-telegram-connection-mocks';
 
 vi.mock('../../server/database/project-telegram-accounts-store', () => ({
   DuplicateProjectTelegramSessionError: class extends Error {}, ProjectTelegramSessionReplacementError: class extends Error {},

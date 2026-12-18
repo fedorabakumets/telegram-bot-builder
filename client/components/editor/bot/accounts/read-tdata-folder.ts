@@ -37,6 +37,16 @@ function pathParts(file: File): string[] {
 }
 
 /**
+ * Извлекает имя из относительного пути выбранного файла.
+ * @param file - Файл из выбранной папки.
+ * @returns Последний сегмент пути или имя файла.
+ */
+function sessionName(file: File): string {
+  const parts = pathParts(file);
+  return parts[parts.length - 1];
+}
+
+/**
  * Оставляет key_datas и файлы сессии не глубже папка/файл.
  * @param file - Выбранный файл.
  * @returns true, если файл можно отправить.
@@ -57,16 +67,16 @@ function isSessionFile(file: File): boolean {
 export async function readTdataFolder(list: FileList | readonly File[]): Promise<TdataUploadFile[]> {
   const candidates = Array.from(list).filter(isSessionFile);
   /** Отсекает хешированные файлы кэша, сохраняя чтение старых архивов конструктора. */
-  const isDesktopAccount = (file: File) => desktopAccounts.has(pathParts(file).at(-1)!.toLowerCase().slice(0, 16));
+  const isDesktopAccount = (file: File) => desktopAccounts.has(sessionName(file).toLowerCase().slice(0, 16));
   const canonical = candidates.some(isDesktopAccount);
-  const chosen = canonical ? candidates.filter(file => pathParts(file).at(-1) === 'key_datas' || isDesktopAccount(file)) : candidates;
-  if (!chosen.some(file => pathParts(file).at(-1) === 'key_datas')) throw new Error(missingKey);
+  const chosen = canonical ? candidates.filter(file => sessionName(file) === 'key_datas' || isDesktopAccount(file)) : candidates;
+  if (!chosen.some(file => sessionName(file) === 'key_datas')) throw new Error(missingKey);
   const total = chosen.reduce((sum, file) => sum + file.size, 0);
   if (chosen.length > 24 || chosen.some(file => file.size > 1024 * 1024) || total > 2 * 1024 * 1024) {
     throw new Error(tooLarge);
   }
   return Promise.all(chosen.map(async file => ({
-    name: pathParts(file).at(-1)!.toLowerCase(),
+    name: sessionName(file).toLowerCase(),
     fileBase64: encodeTelegramUploadBase64(new Uint8Array(await file.arrayBuffer())),
   })));
 }

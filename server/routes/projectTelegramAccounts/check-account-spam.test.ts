@@ -16,7 +16,11 @@ beforeEach(() => {
     text: 'Ваш аккаунт свободен от каких-либо ограничений.' }] });
 });
 /** Создаёт синтетический запрос. @param id - Изолированный аккаунт. @param body - Тело запроса. @returns Запрос Express. */
-function request(id: number, body: unknown = {}) { return { params: { projectId: '9', accountId: String(id) }, body } as Request; }
+function request(id: number, body: unknown = {}): Request {
+  /** Обработчику достаточно параметров маршрута и тела запроса. */
+  const fixture: Pick<Request, 'params' | 'body'> = { params: { projectId: '9', accountId: String(id) }, body };
+  return fixture as Request;
+}
 /** Создаёт наблюдаемый ответ без сети. @returns Ответ Express. */
 function response() {
   const res = { set: vi.fn(), status: vi.fn(), json: vi.fn() }; Object.values(res).forEach(fn => fn.mockReturnValue(res));

@@ -8,10 +8,10 @@ import { encodeTelegramUploadBase64 } from './telegram-session-upload';
 /**
  * Собирает файл с коротким или вложенным путём.
  * @param relativePath - Путь внутри выбора каталога.
- * @param content - Байты или текст.
+ * @param content - Байты в обычном буфере, совместимом с File, или текст.
  * @returns Файл с webkitRelativePath.
  */
-function folderFile(relativePath: string, content: string | Uint8Array) {
+function folderFile(relativePath: string, content: string | Uint8Array<ArrayBuffer>) {
   const file = new File([content], relativePath.split('/').pop() ?? relativePath);
   Object.defineProperty(file, 'webkitRelativePath', { value: relativePath });
   return file;

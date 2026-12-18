@@ -16,7 +16,11 @@ function response() {
   return res as unknown as Response;
 }
 /** Создаёт запрос одного поля. @param field - Поле прокси. @returns Запрос Express. */
-function request(field = 'proxyPassword') { return { params: { projectId: '9', accountId: '12' }, body: { field } } as Request; }
+function request(field = 'proxyPassword'): Request {
+  /** Обработчику достаточно параметров маршрута и тела запроса. */
+  const fixture: Pick<Request, 'params' | 'body'> = { params: { projectId: '9', accountId: '12' }, body: { field } };
+  return fixture as Request;
+}
 
 it.each(['proxyUsername', 'proxyPassword'])('выдаёт только выбранное поле %s владельцу проекта без кеширования', async field => {
   const res = response(); await revealAccountField(request(field), res);

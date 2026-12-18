@@ -86,7 +86,10 @@ export function registerProjectTelegramAccountConnectionRoutes(app: Express, acc
       const profile = await callProjectTelegramBroker('verify', {
         accountId: scope.accountId, apiId: Number(apiId), apiHash, sessionString, proxy: secrets.proxy, includeProfile: true,
       });
-      await saveTelegramProfilePhone(scope.projectId, scope.accountId, sessionString, profile.phone);
+      /** Брокер может вернуть профиль без номера телефона. */
+      if (profile && typeof profile === 'object' && 'phone' in profile) {
+        await saveTelegramProfilePhone(scope.projectId, scope.accountId, sessionString, profile.phone);
+      }
       return profile;
     } catch (error) {
       if (!(error instanceof ProjectTelegramBrokerError)) throw error;

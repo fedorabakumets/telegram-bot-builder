@@ -17,7 +17,11 @@ function response() {
   return res as unknown as Response;
 }
 /** Создаёт синтетический запрос к существующей карточке. */
-function request(body: unknown) { return { params: { projectId: '9', accountId: '12' }, body } as Request; }
+function request(body: unknown): Request {
+  /** Обработчику достаточно параметров маршрута и тела запроса. */
+  const fixture: Pick<Request, 'params' | 'body'> = { params: { projectId: '9', accountId: '12' }, body };
+  return fixture as Request;
+}
 beforeEach(() => {
   vi.clearAllMocks(); mocks.owner.mockReturnValue(42); mocks.read.mockResolvedValue('синтетика');
   mocks.broker.mockResolvedValue({ success: true });

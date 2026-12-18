@@ -13,7 +13,11 @@ beforeEach(() => {
   mocks.secrets.mockResolvedValue({ proxy: { host: 'proxy.example.org', password: 'синтетика' } }); mocks.test.mockResolvedValue(150);
 });
 /** Создаёт запрос диагностики. @param body - Тело запроса. @returns Запрос Express. */
-function request(body: unknown = {}) { return { params: { projectId: '9', accountId: '12' }, body } as Request; }
+function request(body: unknown = {}): Request {
+  /** Обработчику достаточно параметров маршрута и тела запроса. */
+  const fixture: Pick<Request, 'params' | 'body'> = { params: { projectId: '9', accountId: '12' }, body };
+  return fixture as Request;
+}
 /** Создаёт ответ без сети. @returns Наблюдаемый ответ Express. */
 function response() {
   const res = { set: vi.fn(), status: vi.fn(), json: vi.fn() }; Object.values(res).forEach(fn => fn.mockReturnValue(res));

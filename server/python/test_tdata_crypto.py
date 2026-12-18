@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from telethon.crypto import AES
-from tdata_crypto import decrypt_local, encrypt_local, local_key, payload_of, read_tdf, write_tdf
+from tdata_crypto import TdataError, decrypt_local, encrypt_local, local_key, payload_of, read_tdf, write_tdf
 
 
 def desktop_vector(payload: bytes, key: bytes, declared_size: int | None = None) -> bytes:
@@ -47,16 +47,25 @@ class DesktopCryptoTests(unittest.TestCase):
         self.assertIsNone(payload_of((16).to_bytes(4, 'little') + bytes(28)))
 
     def test_key_derivation_and_tdf(self):
-        """Выводит ключ независимо и сверяет заголовок и подпись контейнера TDF$."""
-        salt, password = bytes(range(32)), 'пароль'.encode()
-        for secret, iterations in ((b'', 1), (password, 100_000)):
-            expected = hashlib.pbkdf2_hmac('sha512', hashlib.sha512(salt + secret + salt).digest(), salt, iterations, 256)
-            self.assertEqual(local_key(salt, secret, iterations), expected)
+        """Сверяет отпечатки эталонных ключей Desktop и структуру контейнера TDF$."""
+        # Эталоны рассчитаны независимо для соли 00..1f и двух режимов PBKDF2 Desktop.
+        vectors = (
+            (b'', 1, 'd392b2760d13fd232440506d53fd1aa8822ab4a2e342ce7d79d95ea82c0aeb70'),
+            ('пароль'.encode(), 100_000, '27b8728e92e0f06440407ce5831041cd1e59b6969c429500409efb2f5d729b1f'),
+        )
+        for secret, iterations, expected in vectors:
+            actual = local_key(bytes(range(32)), secret, iterations)
+            self.assertEqual(hashlib.sha256(actual).hexdigest(), expected)
         payload = b'\x00\x00\x00\x04test'
         version = (3_004_000).to_bytes(4, 'little')
         signature = hashlib.md5(payload + len(payload).to_bytes(4, 'little') + version + b'TDF$').digest()
         self.assertEqual(write_tdf(payload), b'TDF$' + version + payload + signature)
         self.assertEqual(read_tdf(b'TDF$' + version + payload + signature), payload)
+
+    def test_tdf_checksum_is_required(self):
+        """Отклоняет контейнер с правильной структурой и испорченной контрольной суммой."""
+        with self.assertRaises(TdataError):
+            read_tdf(b'TDF$' + bytes(36))
 
 
 if __name__ == '__main__':

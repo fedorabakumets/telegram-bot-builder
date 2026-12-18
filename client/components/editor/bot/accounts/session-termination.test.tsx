@@ -33,7 +33,8 @@ it('после подтверждения завершает выбранный 
   request.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ ...snapshot, sessions: [current], total: 1 });
   fireEvent.click(screen.getByText('Другие устройства (1)'));
   fireEvent.click(screen.getByRole('button', { name: 'Завершить сеанс: Телефон' }));
-  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Завершить сеанс', exact: true }));
+  /** Строка в name задаёт точное совпадение доступного имени кнопки подтверждения. */
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Завершить сеанс' }));
   await screen.findByText('Сеансы Telegram · 1');
   expect(request).toHaveBeenCalledWith('POST', '/a/authorizations/revoke', { scope: 'one', sessionId: other.id, confirm: true });
   expect(screen.queryByText('Другие устройства (1)')).toBeNull();

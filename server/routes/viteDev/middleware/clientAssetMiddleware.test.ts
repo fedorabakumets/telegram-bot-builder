@@ -7,7 +7,8 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import express from 'express';
-import { createClientIndexFallback, createClientStatic, rejectMissingClientAsset } from './clientAssetMiddleware';
+import { once } from 'node:events';
+import { registerClientIndexFallback, createClientStatic, rejectMissingClientAsset } from './clientAssetMiddleware';
 
 /** Временный каталог клиентской сборки. */
 let fixtureRoot: string;
@@ -24,7 +25,7 @@ before(async () => {
   const app = express();
   app.use(createClientStatic(fixtureRoot));
   app.use(rejectMissingClientAsset);
-  app.use('*', createClientIndexFallback(fixtureRoot));
+  registerClientIndexFallback(app, fixtureRoot);
   server = await new Promise<Server>((resolve) => {
     const listeningServer = app.listen(0, '127.0.0.1', () => resolve(listeningServer));
   });
@@ -38,6 +39,24 @@ after(async () => {
     const relativeFixture = path.relative(path.resolve(tmpdir()), path.resolve(fixtureRoot));
     assert.ok(relativeFixture.startsWith('tbb-client-assets-') && !relativeFixture.includes(path.sep));
     await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
+/** Проверяет ограничение чтения HTML независимо от раздачи ресурсов. */
+test('ограничивает повторные запросы SPA, сохраняя доступ к чанкам', async () => {
+  const app = express();
+  app.use(createClientStatic(fixtureRoot));
+  registerClientIndexFallback(app, fixtureRoot, 1);
+  const limited = app.listen(0, '127.0.0.1');
+  await once(limited, 'listening');
+  const origin = `http://127.0.0.1:${(limited.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await fetch(origin + '/profile')).status, 200);
+    assert.equal((await fetch(origin + '/editor')).status, 429);
+    assert.equal((await fetch(origin + '/assets/profile-current.js')).status, 200);
+  } finally {
+    limited.closeAllConnections();
+    limited.close();
   }
 });
 

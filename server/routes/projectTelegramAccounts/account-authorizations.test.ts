@@ -17,7 +17,11 @@ function response() {
   return res as unknown as Response;
 }
 /** Создаёт только параметры защищённой карточки и тело запроса. */
-function request(body: unknown = {}) { return { params: { projectId: '9', accountId: '12' }, body } as Request; }
+function request(body: unknown = {}): Request {
+  /** Обработчику достаточно параметров маршрута и тела запроса. */
+  const fixture: Pick<Request, 'params' | 'body'> = { params: { projectId: '9', accountId: '12' }, body };
+  return fixture as Request;
+}
 const device = { id: null, current: true, device: 'PC', app: 'Приложение', platform: 'Windows', country: 'Estonia',
   region: '', ip: null, createdAt: null, lastActiveAt: null };
 const result = { state: 'active', sessions: [device], total: 1, checkedAt: '2026-12-13T00:00:00Z', source: 'telegram' };

@@ -15,9 +15,9 @@ export function useAccountWindows(scope: string, selected?: string) {
       return { scope, ids: selected ? [...ids.filter(id => id !== selected), selected] : ids };
     });
   }, [scope, selected]);
-  /** Поднимает окно над соседними. @param id - Аккаунт окна. */
+  /** Переносит окно в конец списка, если оно ещё не на переднем плане. @param id - Аккаунт окна. */
   function focus(id: string) {
-    setState(previous => previous.scope === scope && previous.ids.at(-1) !== id
+    setState(previous => previous.scope === scope && previous.ids[previous.ids.length - 1] !== id
       ? { scope, ids: [...previous.ids.filter(value => value !== id), id] } : previous);
   }
   /** Закрывает только указанное окно. @param id - Аккаунт окна. */

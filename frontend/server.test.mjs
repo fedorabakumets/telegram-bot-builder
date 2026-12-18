@@ -85,6 +85,12 @@ test('canonical panel redirects', async () => {
       }
       assert.equal(result.statusCode, 308);
       assert.equal(result.headers.location, 'https://telegram-bot-builder.com/editor/77?tab=a%20b');
+      /** Ссылка с указанием другого хоста не меняет домен назначения. */
+      const external = await new Promise((resolve, reject) => {
+        http.get(url + '//example.org/editor?tab=bot', { headers: { host } }, resolve).on('error', reject);
+      });
+      external.resume();
+      assert.equal(external.headers.location, 'https://telegram-bot-builder.com/editor?tab=bot');
     }
   } finally { await close(app); }
 });

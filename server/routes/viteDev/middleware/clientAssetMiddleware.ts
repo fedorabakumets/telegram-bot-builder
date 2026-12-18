@@ -1,6 +1,7 @@
 /** @fileoverview Раздача клиентской сборки без кеширования HTML и подмены пропавших чанков. */
 import express, { type RequestHandler, type Response } from 'express';
 import path from 'node:path';
+import { rateLimit } from 'express-rate-limit';
 
 /**
  * Запрещает повторное использование HTML после обновления клиентской сборки.
@@ -38,13 +39,14 @@ export const rejectMissingClientAsset: RequestHandler = (request, response, next
 };
 
 /**
- * Создаёт SPA fallback, всегда загружающий актуальные ссылки на чанки.
+ * Ограничивает частоту чтения стартовой страницы с диска для одного IP.
+ * @param app - Приложение с уже подключённой раздачей статики.
  * @param root - Каталог клиентской сборки.
- * @returns Middleware главной страницы приложения.
+ * @param limit - Максимальное число запросов за минуту.
  */
-export function createClientIndexFallback(root: string): RequestHandler {
-  return (_request, response) => {
+export function registerClientIndexFallback(app: express.Express, root: string, limit = 120): void {
+  app.use('*', rateLimit({ windowMs: 60_000, limit }), (_request, response) => {
     preventHtmlCaching(response);
     response.sendFile(path.resolve(root, 'index.html'));
-  };
+  });
 }
