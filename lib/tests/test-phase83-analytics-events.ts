@@ -15,6 +15,7 @@ const directory = mkdtempSync(join(tmpdir(), 'botcraft-analytics-v2-'));
 try {
   const middleware = join(directory, 'middleware.py');
   writeFileSync(middleware, generateMessageLoggingCode(true, true, 12, true), 'utf8');
+  /** Включает журнал до и после выхода из приватного апдейта и сигнал заморозки воркера. */
   execFileSync('python', [resolve('lib/tests/analytics-events-runtime.py'), middleware], { stdio: 'inherit' });
   // Повторные пробуждения не оставляют пространства имён ботов в общем журнале.
   execFileSync('python', [resolve('lib/tests/analytics-log-filter-resources-runtime.py'), middleware], { stdio: 'inherit' });

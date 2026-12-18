@@ -918,6 +918,18 @@ async def _private_input_guard(handler, event, data):
     token = _private_input_context.set(True)
     try:
         return await handler(event, data)
+    except Exception as error:
+        # Внешний диспетчер пишет исключение уже после сброса контекста.
+        # Заморозку распознаёт воркер по настоящему типу исключения и методу Telegram.
+        import sys
+        bad_request = getattr(sys.modules.get('aiogram.exceptions'), 'TelegramBadRequest', None)
+        if isinstance(bad_request, type) and isinstance(error, bad_request) and error.message in (
+                'FROZEN_METHOD_INVALID', 'Bad Request: FROZEN_METHOD_INVALID'):
+            error._botcraft_private_input = True
+            raise
+        masked = RuntimeError('[скрыто: приватный ввод]')
+        masked._botcraft_private_input = True
+        raise masked from None
     finally:
         _private_input_context.reset(token)
 
@@ -945,10 +957,12 @@ class _AnalyticsSecretLogFilter(logging.Filter):
     """Скрывает одноразовые ссылки в стандартных сообщениях журнала, включая пользовательские переменные."""
     def filter(self, record):
         """Подменяет отформатированный текст до отправки стандартным обработчикам."""
-        if _private_input_context.get():
+        if _private_input_context.get() or (record.exc_info and getattr(record.exc_info[1], '_botcraft_private_input', False)):
             # Исключение и отладочный стек могут содержать исходное событие целиком.
             record.msg, record.args = "[скрыто: приватный ввод]", ()
-            record.exc_info = record.exc_text = record.stack_info = None
+            # Formatter использует готовый текст, а воркер по-прежнему получает тип ошибки.
+            record.exc_text = "[скрыто: приватный ввод]" if record.exc_info else None
+            record.stack_info = None
             return True
         record.msg, record.args = _analytics_safe_value(record.getMessage()), ()
         if record.exc_info:
@@ -961,15 +975,19 @@ class _AnalyticsSecretLogFilter(logging.Filter):
 def _analytics_install_log_filter():
     """Переиспользует общий фильтр, чьи функции не удерживают пространство имён бота."""
     from types import FunctionType as _AnalyticsFunctionType
-    shared = getattr(logging, '_botcraft_analytics_secret_filter_v2', None)
+    shared = getattr(logging, '_botcraft_analytics_secret_filter_v3', None)
     if shared is None:
         # Отдельные globals исключают ссылку метода на весь выгруженный сценарий.
         namespace = {'__builtins__': __builtins__, 'logging': logging, '_private_input_context': _private_input_context}
         namespace['_analytics_safe_value'] = _AnalyticsFunctionType(_analytics_safe_value.__code__, namespace)
         method = _AnalyticsFunctionType(_AnalyticsSecretLogFilter.filter.__code__, namespace)
         shared = type('_BotcraftAnalyticsSecretLogFilter', (logging.Filter,), {'filter': method})()
-        logging._botcraft_analytics_secret_filter_v2 = shared
+        logging._botcraft_analytics_secret_filter_v3 = shared
     for handler in logging.getLogger().handlers:
+        # Предыдущая версия стирала тип исключения до передачи воркеру.
+        previous = getattr(logging, '_botcraft_analytics_secret_filter_v2', None)
+        if previous is not None:
+            handler.removeFilter(previous)
         if shared not in handler.filters:
             handler.addFilter(shared)
 

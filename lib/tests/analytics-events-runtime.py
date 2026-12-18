@@ -225,6 +225,51 @@ class AnalyticsRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('private_text', str(records))
         self.assertFalse(scope['_private_input_context'].get())
 
+    async def test_exception_after_private_guard(self):
+        """Проверяет внешний журнал после выхода из контекста и сохранение настоящей ошибки Telegram."""
+        from aiogram.exceptions import TelegramBadRequest
+        from aiogram.methods import SendMessage
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('worker_telegram_failure',
+            Path(__file__).resolve().parents[2] / "server/python/worker_telegram_failure.py")
+        worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(worker)
+        private = 'fixture-private-value'
+        frozen = TelegramBadRequest(method=SendMessage(chat_id=7, text=private), message="FROZEN_METHOD_INVALID")
+        log_filter = scope['_AnalyticsSecretLogFilter']()
+        guard = scope['_private_input_guard']
+
+        async def handler(event, error):
+            """Имитирует запись внутри обработки и передачу ошибки внешнему диспетчеру."""
+            try:
+                raise error
+            except Exception:
+                inspect_log(error)
+                raise
+
+        def inspect_log(error):
+            """Проверяет результат форматирования и структурированную диагностику воркера."""
+            record = logging.LogRecord('test', logging.ERROR, '', 0, 'Ошибка %s', (private,), sys.exc_info())
+            log_filter.filter(record)
+            self.assertNotIn(private, logging.Formatter().format(record))
+            if error is frozen:
+                failure = worker.frozen_event(record.exc_info[1], 42, 'fixture', '1')
+                self.assertEqual(failure['method'], 'sendMessage')
+
+        for original in (RuntimeError(private), frozen):
+            try:
+                await guard(handler, message(), original)
+            except Exception as error:
+                self.assertFalse(scope['_private_input_context'].get())
+                self.assertNotIn(private, str(error))
+                if original is frozen:
+                    self.assertIs(error, original)
+                inspect_log(error)
+            else:
+                self.fail('Ошибка не дошла до диспетчера')
+        with self.assertRaises(asyncio.CancelledError):
+            await guard(handler, message(), asyncio.CancelledError())
+
     async def test_login_secret_never_reaches_storage_or_resolver(self):
         event = message(text='/start link_Sensitive-123')
         payload = await scope['_analytics_classify_message'](event, {'bot': Bot()})
