@@ -31,7 +31,7 @@
       "bot-json-prompt"
     ],
     "folder_titles": {},
-    "updated_at": "2026-12-11T10:44:11+03:00",
+    "updated_at": "2026-12-18T07:34:45+03:00",
     "tags": [],
     "author": ""
   },
@@ -598,7 +598,7 @@
     "folder_titles": {
       "database": "Database"
     },
-    "updated_at": "2026-12-11T10:44:11+03:00",
+    "updated_at": "2026-12-18T04:37:01Z",
     "tags": [],
     "author": ""
   },
@@ -1063,7 +1063,7 @@
     "folder_titles": {
       "database": "Database"
     },
-    "updated_at": "2026-11-21T18:40:27Z",
+    "updated_at": "2026-12-18T04:37:01Z",
     "tags": [],
     "author": ""
   },
@@ -1578,6 +1578,51 @@
     "author": ""
   },
   {
+    "path": "development/account-authorizations",
+    "title": "Просмотр и завершение сеансов Telegram",
+    "excerpt": "В карточке подтверждённого аккаунта добавлен блок «Сеансы Telegram». Загрузка выполняется только по кнопке. Текущая авторизация показана отд",
+    "parts": [
+      "development",
+      "account-authorizations"
+    ],
+    "folder_titles": {
+      "development": "🛠️ Разработка"
+    },
+    "updated_at": "2026-12-18T07:34:45+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "development/account-connection-ip",
+    "title": "IP сессии в данных подключения",
+    "excerpt": "Источник адреса — Telegram API `account.getAuthorizations`: используется единственная запись с `current=true` и корректным IPv4/IPv6 в поле ",
+    "parts": [
+      "development",
+      "account-connection-ip"
+    ],
+    "folder_titles": {
+      "development": "🛠️ Разработка"
+    },
+    "updated_at": "2026-12-18T07:34:45+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "development/account-spam-check",
+    "title": "Проверка ограничений через SpamBot",
+    "excerpt": "В окне подтверждённого аккаунта есть кнопка «Проверить спам-блок». Она запускается только по явному нажатию: отправляет `/start` официальном",
+    "parts": [
+      "development",
+      "account-spam-check"
+    ],
+    "folder_titles": {
+      "development": "🛠️ Разработка"
+    },
+    "updated_at": "2026-12-18T07:34:45+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
     "path": "development/adding-learn-mode",
     "title": "Добавление режима обучения в раздел UI",
     "excerpt": "Инструкция для людей и агентов: как устроен существующий **режим обучения** и как делать такой же для других экранов (Аналитика, Рассылки, Т",
@@ -1803,6 +1848,21 @@
     "author": ""
   },
   {
+    "path": "development/tdata-format",
+    "title": "Совместимость экспорта с Telegram Desktop",
+    "excerpt": "Экспорт работает без подключения к Telegram и без сторонних библиотек конвертации. Ключ существующей StringSession переносится в локальное х",
+    "parts": [
+      "development",
+      "tdata-format"
+    ],
+    "folder_titles": {
+      "development": "🛠️ Разработка"
+    },
+    "updated_at": "2026-12-18T07:34:45+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
     "path": "development/unified-python-host",
     "title": "Общий Python-хост постоянных и временных ботов",
     "excerpt": "Настройка `RUNNER_PYTHON_HOST` задаёт топологию Python в исполнителе. Она не меняет сохранённый режим бота, транспорт, группировку или тайме",
@@ -1828,7 +1888,7 @@
     "folder_titles": {
       "features": "🧩 Возможности"
     },
-    "updated_at": "2026-12-11T10:44:11+03:00",
+    "updated_at": "2026-12-18T07:34:45+03:00",
     "tags": [],
     "author": ""
   },
@@ -3280,7 +3340,7 @@
     "folder_titles": {
       "interface": "🖥️ Интерфейс"
     },
-    "updated_at": "2026-12-11T10:44:11+03:00",
+    "updated_at": "2026-12-18T08:09:36+03:00",
     "tags": [],
     "author": ""
   },
@@ -3295,7 +3355,7 @@
     "folder_titles": {
       "interface": "🖥️ Интерфейс"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-18T07:34:45+03:00",
     "tags": [],
     "author": ""
   },
@@ -4297,7 +4357,7 @@
   {
     "path": "mcp/nodes/keyboard",
     "title": "Keyboard-нода",
-    "excerpt": "<!-- @fileoverview Настройки keyboard-ноды и скрытие inline-клавиатуры после выбора. -->",
+    "excerpt": "Keyboard хранит кнопки и их действия. `goto` ведёт на `target`, `url` открывает ссылку, а `callback`-ввод можно направить на `input` с `inpu",
     "parts": [
       "mcp",
       "nodes",
@@ -4307,7 +4367,7 @@
       "mcp": "🤖 MCP-конструктор",
       "nodes": "Nodes"
     },
-    "updated_at": "2026-11-09T09:55:40Z",
+    "updated_at": "2026-12-18T07:34:45+03:00",
     "tags": [],
     "author": ""
   },
