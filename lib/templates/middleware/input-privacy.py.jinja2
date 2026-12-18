@@ -1,0 +1,72 @@
+{# @fileoverview Защита журналов и истории от токенов и содержимого приватных сообщений. #}
+from contextvars import ContextVar as _PrivateInputContextVar
+
+_private_input_context = vars(logging).setdefault(
+    '_botcraft_private_input_context', _PrivateInputContextVar('botcraft_private_input', default=False))
+
+
+def _private_input_enabled():
+    """Проверяет режим бота без передачи его настроек другим сценариям воркера."""
+    import os as _input_os
+    return _input_os.getenv('BOT_PRIVATE_INPUT', '').strip().lower() in ('true', '1', 'yes', 'on')
+
+
+async def _private_input_guard(handler, event, data):
+    """Защищает журнал только во время данного обновления и его фоновых задач."""
+    token = _private_input_context.set(True)
+    try:
+        return await handler(event, data)
+    finally:
+        _private_input_context.reset(token)
+
+
+def _analytics_safe_value(value):
+    """Скрывает известные форматы секретов на границах хранения и вывода."""
+    import re as _analytics_re
+    if isinstance(value, str):
+        # Не раскрываем команды с реквизитами, ключи стандартных провайдеров и заголовки.
+        value = _analytics_re.sub(r'(?i)(?<![\w])(/token(?:@\w+)?\s+|bearer\s+|basic\s+)[^\s,}]+', r'\1[скрыто]', value)
+        value = _analytics_re.sub(r'(?<![\w-])(?:mcp_[A-Za-z0-9._~-]{6,}|sk-[A-Za-z0-9_-]{12,}|[0-9]{6,}:[A-Za-z0-9_-]{20,})', '[скрыто]', value)
+        value = _analytics_re.sub(r"""(?i)(?<![\w])(["']?(?:client_secret|refresh_token|access_token|api[_-]?key|password|token|authorization)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,}&]+)""", r'\1[скрыто]', value)
+        return _analytics_re.sub(r'(?<![A-Za-z0-9_])link_[A-Za-z0-9_-]+', 'link_[скрыто]', value)
+    if isinstance(value, dict):
+        return {(_analytics_safe_value(key) if isinstance(key, str) and 'link_' in key else key):
+                ('[скрыто]' if isinstance(key, str) and key.lower() in {
+                    'access_token', 'refresh_token', 'client_secret', 'authorization', 'api_key', 'x-api-key', 'password'
+                } else _analytics_safe_value(item)) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_analytics_safe_value(item) for item in value]
+    return value
+
+
+class _AnalyticsSecretLogFilter(logging.Filter):
+    """Скрывает одноразовые ссылки в стандартных сообщениях журнала, включая пользовательские переменные."""
+    def filter(self, record):
+        """Подменяет отформатированный текст до отправки стандартным обработчикам."""
+        if _private_input_context.get():
+            # Исключение и отладочный стек могут содержать исходное событие целиком.
+            record.msg, record.args = "[скрыто: приватный ввод]", ()
+            record.exc_info = record.exc_text = record.stack_info = None
+            return True
+        record.msg, record.args = _analytics_safe_value(record.getMessage()), ()
+        if record.exc_info:
+            record.exc_text = _analytics_safe_value(logging.Formatter().formatException(record.exc_info))
+        if record.stack_info:
+            record.stack_info = _analytics_safe_value(record.stack_info)
+        return True
+
+
+def _analytics_install_log_filter():
+    """Переиспользует общий фильтр, чьи функции не удерживают пространство имён бота."""
+    from types import FunctionType as _AnalyticsFunctionType
+    shared = getattr(logging, '_botcraft_analytics_secret_filter_v2', None)
+    if shared is None:
+        # Отдельные globals исключают ссылку метода на весь выгруженный сценарий.
+        namespace = {'__builtins__': __builtins__, 'logging': logging, '_private_input_context': _private_input_context}
+        namespace['_analytics_safe_value'] = _AnalyticsFunctionType(_analytics_safe_value.__code__, namespace)
+        method = _AnalyticsFunctionType(_AnalyticsSecretLogFilter.filter.__code__, namespace)
+        shared = type('_BotcraftAnalyticsSecretLogFilter', (logging.Filter,), {'filter': method})()
+        logging._botcraft_analytics_secret_filter_v2 = shared
+    for handler in logging.getLogger().handlers:
+        if shared not in handler.filters:
+            handler.addFilter(shared)

@@ -31,7 +31,8 @@ export function generateMessageLoggingCode(
   autoRegisterUsers: boolean = true,
   saveIncomingMedia: boolean = false
 ): string {
-  let code = '';
+  /** Фильтр журнала нужен и при отключённой базе данных. */
+  let code = renderPartialTemplate('middleware/input-privacy.py.jinja2', {});
 
   if (userDatabaseEnabled) {
     code += renderPartialTemplate('middleware/analytics-events.py.jinja2', {});

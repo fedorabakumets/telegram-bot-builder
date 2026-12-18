@@ -2,6 +2,7 @@
  * @fileoverview Фаза 83: исполнение аналитики v2 и компиляция полного сгенерированного бота.
  * @module tests/test-phase83-analytics-events
  */
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,7 +29,11 @@ try {
   const project = { nodes: [{ id: 'start', type: 'command_trigger', position: { x: 0, y: 0 }, data: { command: '/start', buttons: [], messageText: '' } }], connections: [] };
   for (const database of [true, false]) {
     const generated = join(directory, `bot-${database}.py`);
-    writeFileSync(generated, generatePythonCode(project as never, { botName: 'AnalyticsTest', userDatabaseEnabled: database, projectId: 12 }), 'utf8');
+    /** Защита журналов доходит до main и с историей переписки, и без неё. */
+    const source = generatePythonCode(project as never, { botName: 'AnalyticsTest', userDatabaseEnabled: database, projectId: 12 });
+    assert.ok(source.includes('BOT_PRIVATE_INPUT'));
+    assert.ok(source.includes('dp.update.outer_middleware(_private_input_guard)'));
+    writeFileSync(generated, source, 'utf8');
     execFileSync('python', ['-m', 'py_compile', generated], { stdio: 'inherit' });
   }
   console.log('✅ Аналитика v2: исполняемые проверки и компиляция двух конфигураций прошли');

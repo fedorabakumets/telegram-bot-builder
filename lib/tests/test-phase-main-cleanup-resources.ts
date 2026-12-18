@@ -16,6 +16,8 @@ try {
   const source = generateMain({ userDatabaseEnabled: true, hasScheduleTrigger: true, hasUserbotNodes: true });
   assert.ok(source.includes('userbot_client.disconnect'), 'Включённый userbot должен генерировать закрытие Telethon');
   assert.ok(!generateMain({ hasUserbotNodes: false }).includes('userbot_client.disconnect'), 'Отключённый userbot не должен генерировать закрытие Telethon');
+  /** Защита входящих данных подключается до получения обновлений Telegram. */
+  assert.ok(source.includes('dp.update.outer_middleware(_private_input_guard)'));
   writeFileSync(generated, source, 'utf8');
   execFileSync('python', [resolve('lib/tests/main-cleanup-resources-runtime.py'), generated], { stdio: 'inherit' });
   /** Настоящий polling не должен регистрировать loop signal handles отдельных ботов. */

@@ -1973,6 +1973,15 @@
 :is(#combo-left-panel, [data-mobile-palette]) [data-compact-palette] [data-component-search] {
   margin: 0;
   gap: .25rem;
+  container: component-search / inline-size;
+  flex-wrap: nowrap;
+}
+/** При нехватке места оставляем масштаб в строке поиска рядом с левым краем холста. */
+@container component-search (width < 22rem) {
+  [data-component-search] > :first-child { min-width: 0; }
+  [data-canvas-zoom-slot] { order: -1; }
+  [data-canvas-zoom-slot] > [data-canvas-zoom-controls] { display: none; }
+  [data-canvas-zoom-slot] > [data-compact-zoom] { display: inline-flex; }
 }
 /** Выделяет место для кнопок масштаба, когда они стоят в строке поиска. */
 #combo-left-panel [data-compact-palette]:has([data-canvas-zoom-slot]:not(:empty)) {

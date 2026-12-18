@@ -688,6 +688,19 @@ export const nodeSchema = z.object({
     textSynonyms: z.array(z.string()).default([]),
     /** Режим совпадения текстового триггера: "exact" — точное, "contains" — содержит */
     textMatchType: z.enum(['exact', 'contains']).default('exact'),
+    /** Значение или префикс callback-запроса, обрабатываемого узлом callback_trigger. */
+    callbackData: z.string().optional(),
+    /** Без явно выбранного режима генератор сравнивает всю строку. */
+    matchType: z.enum(['exact', 'startswith']).optional(),
+    /** Шаблон извлечения полей из полученного значения кнопки. */
+    callbackParseTemplate: z.string().optional(),
+    /** Соответствие полей шаблона переменным пользователя. */
+    callbackSaveVariables: z.array(z.object({
+      /** Имя поля внутри фигурных скобок шаблона. */
+      templateVar: z.string(),
+      /** Имя переменной для записи извлечённого значения. */
+      saveAs: z.string(),
+    })).optional(),
     /** Переменная для проверки в узле условия, например "{{user_name}}" */
     variable: z.string().optional(),
     /** ID форум-группы для создания топика */

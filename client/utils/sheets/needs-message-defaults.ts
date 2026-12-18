@@ -72,7 +72,12 @@ export function stripMessageJunkFields(node: Node): Node {
   if (needsMessageDefaults(node.type)) return node;
 
   const data = node.data as Record<string, unknown>;
-  const junkKeys = MESSAGE_JUNK_FIELDS.filter((key) => key in data);
+  /** Эти поля задают содержимое заметки и видимость команды в меню Telegram. */
+  const junkKeys = MESSAGE_JUNK_FIELDS.filter((key) => {
+    if (node.type === 'comment' && key === 'messageText') return false;
+    if (node.type === 'command_trigger' && key === 'showInMenu') return false;
+    return key in data;
+  });
   if (junkKeys.length === 0) return node;
 
   const cleanedData = { ...data };

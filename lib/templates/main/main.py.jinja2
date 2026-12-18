@@ -170,9 +170,11 @@ _WORKER_EXTERNAL_UPDATES_SAFE = {{ 'False' if hasScheduleTrigger or hasApiTrigge
 async def main():
     """Главная функция запуска бота"""
     global db_pool, dp, _redis_client, _redis_connected, _bot_stop_event
-    {%- if userDatabaseEnabled %}
-    _analytics_install_log_filter()
-    {%- endif %}
+    # Фильтрация токенов работает и без истории переписки в базе данных.
+    if '_analytics_install_log_filter' in globals():
+        _analytics_install_log_filter()
+        if _private_input_enabled():
+            dp.update.outer_middleware(_private_input_guard)
 
     _stop_event = asyncio.Event()
     _bot_stop_event = _stop_event
