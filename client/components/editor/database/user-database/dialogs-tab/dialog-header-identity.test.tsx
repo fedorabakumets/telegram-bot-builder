@@ -5,6 +5,8 @@ import type { UserBotData } from '@/types/bot';
 import { DialogHeaderIdentity } from './dialog-header-identity';
 
 vi.mock('@/hooks/use-project-tokens', () => ({ useProjectTokens: () => [{ tokens: [] }] }));
+/** Тесты личной переписки изолированы от синхронизации групп и сетевого кэша. */
+vi.mock('../hooks/use-sync-groups', () => ({ useSyncGroups: vi.fn() }));
 vi.mock('../hooks/use-group-access', () => ({ useGroupAccess: () => ({ data: undefined, check: vi.fn(), botAvailability: null }) }));
 vi.mock('../../dialog/components/user-avatar', () => ({ UserAvatar: () => null }));
 vi.mock('./dialog-history-bot-select', () => ({ DialogHistoryBotSelect: () => null }));

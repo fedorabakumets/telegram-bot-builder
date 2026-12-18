@@ -95,8 +95,8 @@ function DialogListContent({
       dialogUserFilters: true,
     });
 
-  /** В общей области доступ групп проверяют карточки с собственным ботом, без подстановки бота по умолчанию. */
-  const { statuses } = useSyncGroups(projectId, selectedTokenId, selectedTokenId == null ? [] : allUsers);
+  /** Для безымянной группы в общей выдаче хук берёт токен из строки диалога. */
+  const { statuses } = useSyncGroups(projectId, selectedTokenId, allUsers);
 
   /** Последняя рассылка для превью в виртуальном элементе */
   const { previewText: broadcastPreview, progress: broadcastProgress } = useBroadcastRowPreview({

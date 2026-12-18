@@ -50,6 +50,7 @@ export function groupChatTypesSql(kind: DialogKind): string {
 
 /**
  * SELECT групп/каналов как отдельных пар бот–чат (без UNION ALL).
+ * Берёт единственную карточку бота, используя старую общую запись только при её отсутствии.
  * @param chatTypesSql - Уже готовый IN-список типов
  * @returns SQL SELECT
  */
@@ -60,7 +61,7 @@ export function buildGroupsSelectSql(chatTypesSql: string): string {
         bm.chat_id AS "userId",
         bm.token_id AS "tokenId",
         NULL AS "userName",
-        COALESCE(bg.name, bm.chat_id) AS "firstName",
+        COALESCE(NULLIF(BTRIM(bg.name), ''), bm.chat_id) AS "firstName",
         NULL AS "lastName",
         bg.avatar_url AS "avatarUrl",
         MIN(bm.created_at) AS "registeredAt",
@@ -81,10 +82,13 @@ export function buildGroupsSelectSql(chatTypesSql: string): string {
         TRUE AS "isGroup",
         bm.chat_type AS "chatType"
       FROM bot_messages bm
-      LEFT JOIN bot_groups bg
-        ON bg.group_id = bm.chat_id
-        AND bg.project_id = bm.project_id
-        AND (bg.token_id IS NULL OR bg.token_id = bm.token_id)
+      LEFT JOIN LATERAL (
+        SELECT name, avatar_url FROM bot_groups
+        WHERE group_id = bm.chat_id AND project_id = bm.project_id
+          AND (token_id IS NULL OR token_id = bm.token_id)
+        ORDER BY token_id IS NULL, updated_at DESC NULLS LAST, id DESC
+        LIMIT 1
+      ) bg ON TRUE
       WHERE bm.project_id = $1
         AND bm.chat_type IN ${chatTypesSql}
         AND bm.chat_id IS NOT NULL

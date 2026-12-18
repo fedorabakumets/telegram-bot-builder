@@ -55,10 +55,10 @@ class AnalyticsDispatcherTests(unittest.IsolatedAsyncioTestCase):
         else:
             os.environ['ANALYTICS_SPOOL_DIR'] = self.old_spool
 
-    def message(self, identity, text='Привет', chat_type='supergroup', **extra):
+    def message(self, identity, text='Привет', chat_type='supergroup', title=None, **extra):
         """Создаёт валидное сообщение Telegram с контролируемой идентичностью."""
         return types.Message.model_validate(dict(message_id=identity, date=datetime.now(timezone.utc),
-            chat={'id': 7 if chat_type == 'private' else -100, 'type': chat_type},
+            chat={'id': 7 if chat_type == 'private' else -100, 'type': chat_type, 'title': title},
             from_user={'id': 7, 'is_bot': False, 'first_name': 'Тест'}, text=text, **extra))
 
     async def deliver(self, event):
@@ -66,6 +66,57 @@ class AnalyticsDispatcherTests(unittest.IsolatedAsyncioTestCase):
         key = 'callback_query' if isinstance(event, types.CallbackQuery) else 'message'
         await self.dp.feed_update(self.bot, types.Update(update_id=100, **{key: event}))
         await asyncio.sleep(0)
+
+    async def test_group_title_on_unhandled_messages(self):
+        """Первая реплика и переименование сохраняются без команд, повторной записи и запросов к Telegram."""
+        writes = []
+        execute = self.conn.execute
+
+        async def record(sql, *args):
+            """Перехватывает только обновления названий групп."""
+            if 'INSERT INTO bot_groups' in sql:
+                writes.append(args)
+                return 'INSERT 0 1'
+            return await execute(sql, *args)
+
+        self.conn.execute = record
+        await self.deliver(self.message(1, title='Семья 🤖'))
+        await self.deliver(self.message(2, title='Семья 🤖'))
+        await self.deliver(self.message(3, title='Семья 🤖', new_chat_title='Новая группа', text=None))
+        await self.deliver(self.message(4, title='Новая группа'))
+        await self.deliver(self.message(5, title='  '))
+        await self.deliver(self.message(6, title='Личное', chat_type='private'))
+        await self.deliver(self.message(7, title='Друзья', chat_type='group'))
+        self.assertEqual(writes, [
+            (12, 3, '-100', 'Семья 🤖', 'supergroup'),
+            (12, 3, '-100', 'Новая группа', 'supergroup'),
+            (12, 3, '-100', 'Друзья', 'group'),
+        ])
+
+    async def test_failed_title_write_is_retried(self):
+        """После сбоя БД следующее сообщение повторяет запись, а обработчик продолжает работу."""
+        attempts, received = [], []
+        execute = self.conn.execute
+
+        async def transient_failure(sql, *args):
+            """Имитирует однократный отказ записи группы."""
+            if 'INSERT INTO bot_groups' in sql:
+                attempts.append(args)
+                if len(attempts) == 1:
+                    raise ConnectionError('Временный сбой')
+                return 'INSERT 0 1'
+            return await execute(sql, *args)
+
+        async def accept(message):
+            """Запоминает сообщения, дошедшие до сценария."""
+            received.append(message.message_id)
+
+        self.conn.execute = transient_failure
+        self.dp.message.register(accept)
+        for identity in (1, 2, 3):
+            await self.deliver(self.message(identity, title='Группа'))
+        self.assertEqual(received, [1, 2, 3])
+        self.assertEqual(len(attempts), 2)
 
     async def test_registered_and_unhandled_commands_and_replies(self):
         """CommandObject появляется только у принятой команды; observer сохраняет остальные сообщения."""

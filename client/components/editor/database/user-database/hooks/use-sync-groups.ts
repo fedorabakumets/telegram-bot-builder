@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { UserBotData } from '@shared/schema';
+import type { UserBotData } from '@/types/bot';
 import type { GroupSyncStatus, GroupAccessData } from './group-sync-request';
 import { checkGroupAccess, groupAccessKey } from './group-access-cache';
 
@@ -27,7 +27,7 @@ interface GroupSyncResult {
 export function useSyncGroups(
   projectId: number,
   selectedTokenId?: number | null,
-  dialogs?: UserBotData[],
+  dialogs?: Pick<UserBotData, 'userId' | 'tokenId' | 'firstName' | 'isGroup'>[],
 ): GroupSyncResult {
   const queryClient = useQueryClient();
   const scope = `${projectId}:${selectedTokenId ?? 'all'}:`;
@@ -41,18 +41,19 @@ export function useSyncGroups(
    * Проверяет группу, сохраняя результат в области выбранного проекта и бота.
    * @param groupId - Идентификатор чата
    * @param refresh - Обновлять список сразу после успешной ручной проверки
+   * @param tokenId - Бот из строки общего списка или текущего фильтра
    * @returns Завершение проверки и обновления списка
    */
-  const checkAccess = useCallback(async (groupId: string, refresh = true): Promise<void> => {
+  const checkAccess = useCallback(async (groupId: string, refresh = true, tokenId = selectedTokenId): Promise<void> => {
     /** Общая область не выбирает бота по умолчанию: карточка проверяет собственный токен. */
-    if (selectedTokenId == null) return;
-    const key = `${scope}${groupId}`;
+    if (tokenId == null) return;
+    const key = `${projectId}:${tokenId}:${groupId}`;
     if (pendingRef.current.has(key)) return;
     attemptedRef.current.add(key);
     pendingRef.current.add(key);
     setStates((previous) => ({ ...previous, [key]: 'checking' }));
     try {
-      const { status } = await checkGroupAccess(queryClient, projectId, selectedTokenId, groupId);
+      const { status } = await checkGroupAccess(queryClient, projectId, tokenId, groupId);
       if (status !== 'unknown') setStates((previous) => ({ ...previous, [key]: status }));
       if (refresh) {
         await queryClient.refetchQueries({ queryKey: ['infinite-users', projectId] });
@@ -60,11 +61,9 @@ export function useSyncGroups(
     } finally {
       pendingRef.current.delete(key);
     }
-  }, [scope, projectId, selectedTokenId, queryClient]);
+  }, [projectId, selectedTokenId, queryClient]);
 
   useEffect(() => {
-    /** Сводный список не должен синхронизировать чужую группу через бота по умолчанию. */
-    if (selectedTokenId == null) return;
     const checks: Promise<void>[] = [];
     for (const dialog of dialogs ?? []) {
       const meta = dialog as UserBotData & {
@@ -77,19 +76,30 @@ export function useSyncGroups(
       };
       if (!dialog.userId) continue;
       const groupId = String(dialog.userId);
-      const cacheKey = groupAccessKey(projectId, selectedTokenId, groupId);
+      /** В общей выдаче берём только токен самой группы, личные диалоги не смешиваем. */
+      const tokenId = selectedTokenId ?? (meta.isGroup ? dialog.tokenId : null);
+      if (!tokenId || (dialog.tokenId != null && dialog.tokenId !== tokenId)) continue;
+      const cacheKey = groupAccessKey(projectId, tokenId, groupId);
       const cached = queryClient.getQueryData<GroupAccessData>(cacheKey);
-      if (cached?.status !== 'checking' && meta.accessStatus && meta.accessStatus !== 'unknown'
-        && cached?.status !== meta.accessStatus) {
+      if (cached?.status === 'checking') continue;
+      const title = meta.isGroup ? dialog.firstName?.trim() : undefined;
+      const named = Boolean(title && title !== groupId);
+      const persisted = meta.accessStatus && meta.accessStatus !== 'unknown';
+      /** Подхватываем переименование из очередной выдачи, включая открытую шапку. */
+      if ((named && cached?.name !== title) || (persisted && cached?.status !== meta.accessStatus)) {
         queryClient.setQueryData(cacheKey, { ...cached,
-          status: meta.accessStatus, checkedAt: meta.accessCheckedAt });
+          name: named ? title : cached?.name,
+          status: persisted ? meta.accessStatus : cached?.status ?? 'unknown',
+          checkedAt: meta.accessCheckedAt ?? cached?.checkedAt });
       }
       if (!meta.isGroup) continue;
-      if ((cached && cached.status !== 'unknown') || (meta.accessStatus && meta.accessStatus !== 'unknown')) {
-        continue;
-      }
-      if (!attemptedRef.current.has(`${scope}${groupId}`)) {
-        checks.push(checkAccess(groupId, false));
+      const status = persisted ? meta.accessStatus : cached?.status;
+      if (status === 'error' || status === 'kicked') continue;
+      /** Доступность не гарантирует, что в базе уже записано название. */
+      const needsName = !named && (!cached?.name || cached.name === groupId);
+      const needsAccess = selectedTokenId != null && (!status || status === 'unknown');
+      if ((needsName || needsAccess) && !attemptedRef.current.has(`${projectId}:${tokenId}:${groupId}`)) {
+        checks.push(checkAccess(groupId, false, tokenId));
       }
     }
     if (checks.length > 0) {
@@ -98,7 +108,7 @@ export function useSyncGroups(
         queryClient.refetchQueries({ queryKey: ['infinite-users', projectId] }),
       );
     }
-  }, [dialogs, scope, checkAccess, queryClient, projectId, selectedTokenId]);
+  }, [dialogs, checkAccess, queryClient, projectId, selectedTokenId]);
 
   const statuses: Record<string, GroupSyncStatus> = {};
   for (const [key, status] of Object.entries(states)) {
