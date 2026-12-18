@@ -34,6 +34,8 @@ function guide(source: Source, documentationUrl?: string, documentationDescripti
  */
 function openPanel(documentationUrl?: string, description?: string) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  /** Изолируем запросы справки от загрузки профиля в панели HTTP-ноды. */
+  cache.setQueryData(['/api/auth/me'], null);
   cache.setQueryData([operationResourceUrl(projectId, collectionId, first)], guide(first, documentationUrl, description));
   const update = vi.fn();
   /** Показывает одну и ту же панель с данными выбранной ноды. */

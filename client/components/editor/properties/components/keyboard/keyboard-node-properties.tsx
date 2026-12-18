@@ -238,6 +238,7 @@ export function KeyboardNodeProperties({
       {renderButtonCards()}
       {buttons.length > 0 && (
         <KeyboardLayoutEditor
+          keyboardType={selectedNode.data.keyboardType}
           buttons={enableDynamicButtons && !isInvoiceKb ? buttonsForLayout : buttons}
           initialLayout={enableDynamicButtons && !isInvoiceKb ? layoutForDynamic : selectedNode.data.keyboardLayout}
           dynamicButtonsConfig={enableDynamicButtons ? selectedNode.data.dynamicButtons : undefined}

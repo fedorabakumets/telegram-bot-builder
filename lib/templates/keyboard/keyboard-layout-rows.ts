@@ -3,8 +3,25 @@
  * @module templates/keyboard/keyboard-layout-rows
  */
 
+import { MAX_INLINE_KEYBOARD_COLUMNS } from '../../../shared/keyboard-layout-limits';
+
 /** Специальный ID виртуального ряда динамических кнопок */
 const DYNAMIC_PLACEHOLDER = '__dynamic__';
+
+/** Прежняя ширина рядов для кнопок без позиции в сохранённой инлайн-раскладке. */
+const UNPOSITIONED_INLINE_ROW_WIDTH = 8;
+
+/**
+ * Добавляет кнопки явного ряда последовательными группами без потерь.
+ * @param rows - Строки, в которые добавляются кнопки.
+ * @param buttons - Кнопки в исходном порядке.
+ * @param width - Допустимая ширина группы.
+ */
+function appendButtonRows(rows: any[][], buttons: any[], width: number): void {
+  for (let index = 0; index < buttons.length; index += width) {
+    rows.push(buttons.slice(index, index + width));
+  }
+}
 
 /**
  * Нормализует идентификаторы кнопок строки раскладки к массиву.
@@ -71,17 +88,12 @@ export function buildStaticRowsAroundDynamic(
       continue;
     }
 
-    if (index < dynamicRowIndex) {
-      staticRowsBefore.push(rowButtons);
-    } else {
-      staticRowsAfter.push(rowButtons);
-    }
+    const rows = index < dynamicRowIndex ? staticRowsBefore : staticRowsAfter;
+    appendButtonRows(rows, rowButtons, MAX_INLINE_KEYBOARD_COLUMNS);
   }
 
   const leftoverButtons = buttons.filter((button: any) => !mentionedIds.has(button.id));
-  if (leftoverButtons.length > 0) {
-    staticRowsAfter.push(leftoverButtons);
-  }
+  appendButtonRows(staticRowsAfter, leftoverButtons, UNPOSITIONED_INLINE_ROW_WIDTH);
 
   return { staticRowsBefore, staticRowsAfter };
 }

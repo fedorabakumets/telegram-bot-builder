@@ -109,85 +109,225 @@
       "resolvedPath": "/api/runtime/media/incoming-photo"
     },
     {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 90,
+      "method": "GET",
+      "expression": "path",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 93,
+      "method": "GET",
+      "expression": "catalog",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/proxy-catalog"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 94,
+      "method": "POST",
+      "expression": "catalog",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/proxy-catalog"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 95,
+      "method": "DELETE",
+      "expression": "`${catalog}/:proxyId`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/proxy-catalog/{proxyId}"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 96,
+      "method": "PUT",
+      "expression": "`${path}/from-catalog`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies/from-catalog"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 97,
+      "method": "POST",
+      "expression": "path",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 98,
+      "method": "DELETE",
+      "expression": "`${path}/:proxyId`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies/{proxyId}"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 99,
+      "method": "POST",
+      "expression": "`${path}/:proxyId/select`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies/{proxyId}/select"
+    },
+    {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 85,
+      "line": 48,
+      "method": "GET",
+      "expression": "`${path}/proxy-country`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy-country"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 49,
+      "method": "POST",
+      "expression": "`${path}/spam-check`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/spam-check"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 50,
+      "method": "POST",
+      "expression": "`${path}/proxy/check-connection`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy/check-connection"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 51,
+      "method": "POST",
+      "expression": "`${path}/export-tdata`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/export-tdata"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 52,
+      "method": "POST",
+      "expression": "`${path}/connection-info`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/connection-info"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 53,
+      "method": "POST",
+      "expression": "`${path}/authorizations`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/authorizations"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 54,
+      "method": "POST",
+      "expression": "`${path}/authorizations/revoke`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/authorizations/revoke"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 55,
       "method": "POST",
       "expression": "`${path}/auth/send-code`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/send-code"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 100,
+      "line": 70,
       "method": "POST",
       "expression": "`${path}/auth/sign-in`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/sign-in"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 101,
+      "line": 71,
       "method": "POST",
       "expression": "`${path}/auth/sign-in-2fa`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/sign-in-2fa"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 102,
+      "line": 72,
       "method": "POST",
       "expression": "`${path}/import`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/import"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 106,
+      "line": 76,
       "method": "POST",
       "expression": "`${path}/auth/verify`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/verify"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 108,
+      "line": 78,
       "method": "POST",
       "expression": "`${path}/profile`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/profile"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 124,
+      "line": 99,
       "method": "POST",
       "expression": "`${path}/proxy/test`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy/test"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 109,
+      "line": 113,
+      "method": "POST",
+      "expression": "`${path}/:accountId/reveal`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/reveal"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 114,
+      "method": "POST",
+      "expression": "`${path}/:accountId/pause`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/pause"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 115,
+      "method": "POST",
+      "expression": "`${path}/:accountId/resume`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/resume"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 117,
+      "method": "POST",
+      "expression": "`${path}/:accountId/disconnect`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/disconnect"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 118,
+      "method": "POST",
+      "expression": "`${path}/:accountId/delete`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/delete"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 119,
       "method": "GET",
       "expression": "path",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 115,
+      "line": 125,
       "method": "POST",
       "expression": "path",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 117,
+      "line": 127,
       "method": "PUT",
       "expression": "`${path}/:accountId/bots`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/bots"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 119,
+      "line": 129,
       "method": "PUT",
       "expression": "`${path}/:accountId/proxy`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 125,
+      "line": 135,
       "method": "DELETE",
       "expression": "`${path}/:accountId`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}"
@@ -507,9 +647,9 @@
       {
         "candidate": {
           "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-          "line": 36,
+          "line": 37,
           "method": "USE",
-          "expression": "express.static(publicPath)"
+          "expression": "createClientStatic(publicPath)"
         },
         "routes": [],
         "reason": "Middleware или статический mount, не отдельная HTTP-операция; не доказательство отсутствия вложенных Router."
@@ -517,7 +657,7 @@
       {
         "candidate": {
           "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-          "line": 40,
+          "line": 41,
           "method": "USE",
           "expression": "protectServerBundle"
         },
@@ -527,9 +667,9 @@
       {
         "candidate": {
           "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-          "line": 43,
+          "line": 44,
           "method": "USE",
-          "expression": "express.static(distPath)"
+          "expression": "createClientStatic(distPath)"
         },
         "routes": [],
         "reason": "Middleware или статический mount, не отдельная HTTP-операция; не доказательство отсутствия вложенных Router."
@@ -537,9 +677,19 @@
       {
         "candidate": {
           "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-          "line": 72,
+          "line": 73,
           "method": "USE",
           "expression": "`/uploads/${projectId}`"
+        },
+        "routes": [],
+        "reason": "Middleware или статический mount, не отдельная HTTP-операция; не доказательство отсутствия вложенных Router."
+      },
+      {
+        "candidate": {
+          "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
+          "line": 81,
+          "method": "USE",
+          "expression": "rejectMissingClientAsset"
         },
         "routes": [],
         "reason": "Middleware или статический mount, не отдельная HTTP-операция; не доказательство отсутствия вложенных Router."
@@ -890,42 +1040,42 @@
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 62,
+      "line": 63,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections'",
       "resolvedPath": "/api/projects/{id}/api-collections"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 65,
+      "line": 66,
       "method": "POST",
       "expression": "'/api/projects/:id/api-collections'",
       "resolvedPath": "/api/projects/{id}/api-collections"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 71,
+      "line": 72,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections/export'",
       "resolvedPath": "/api/projects/{id}/api-collections/export"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 74,
+      "line": 78,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections/:collectionId/operation'",
       "resolvedPath": "/api/projects/{id}/api-collections/{collectionId}/operation"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 76,
+      "line": 80,
       "method": "PUT",
       "expression": "'/api/projects/:id/api-collections/:collectionId/operation/visible-fields'",
       "resolvedPath": "/api/projects/{id}/api-collections/{collectionId}/operation/visible-fields"
     },
     {
       "file": "server/api-collections/routes.ts",
-      "line": 78,
+      "line": 82,
       "method": "GET",
       "expression": "'/api/projects/:id/api-collections/:collectionId'",
       "resolvedPath": "/api/projects/{id}/api-collections/{collectionId}"
@@ -1230,85 +1380,225 @@
       "resolvedPath": "/internal/project-telegram/{projectId}/{tokenId}/execute"
     },
     {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 90,
+      "method": "GET",
+      "expression": "path",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 93,
+      "method": "GET",
+      "expression": "catalog",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/proxy-catalog"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 94,
+      "method": "POST",
+      "expression": "catalog",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/proxy-catalog"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 95,
+      "method": "DELETE",
+      "expression": "`${catalog}/:proxyId`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/proxy-catalog/{proxyId}"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 96,
+      "method": "PUT",
+      "expression": "`${path}/from-catalog`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies/from-catalog"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 97,
+      "method": "POST",
+      "expression": "path",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 98,
+      "method": "DELETE",
+      "expression": "`${path}/:proxyId`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies/{proxyId}"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/account-proxy-library-routes.ts",
+      "line": 99,
+      "method": "POST",
+      "expression": "`${path}/:proxyId/select`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxies/{proxyId}/select"
+    },
+    {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 85,
+      "line": 48,
+      "method": "GET",
+      "expression": "`${path}/proxy-country`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy-country"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 49,
+      "method": "POST",
+      "expression": "`${path}/spam-check`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/spam-check"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 50,
+      "method": "POST",
+      "expression": "`${path}/proxy/check-connection`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy/check-connection"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 51,
+      "method": "POST",
+      "expression": "`${path}/export-tdata`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/export-tdata"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 52,
+      "method": "POST",
+      "expression": "`${path}/connection-info`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/connection-info"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 53,
+      "method": "POST",
+      "expression": "`${path}/authorizations`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/authorizations"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 54,
+      "method": "POST",
+      "expression": "`${path}/authorizations/revoke`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/authorizations/revoke"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
+      "line": 55,
       "method": "POST",
       "expression": "`${path}/auth/send-code`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/send-code"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 100,
+      "line": 70,
       "method": "POST",
       "expression": "`${path}/auth/sign-in`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/sign-in"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 101,
+      "line": 71,
       "method": "POST",
       "expression": "`${path}/auth/sign-in-2fa`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/sign-in-2fa"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 102,
+      "line": 72,
       "method": "POST",
       "expression": "`${path}/import`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/import"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 106,
+      "line": 76,
       "method": "POST",
       "expression": "`${path}/auth/verify`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/auth/verify"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 108,
+      "line": 78,
       "method": "POST",
       "expression": "`${path}/profile`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/profile"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-account-connection-routes.ts",
-      "line": 124,
+      "line": 99,
       "method": "POST",
       "expression": "`${path}/proxy/test`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy/test"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 109,
+      "line": 113,
+      "method": "POST",
+      "expression": "`${path}/:accountId/reveal`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/reveal"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 114,
+      "method": "POST",
+      "expression": "`${path}/:accountId/pause`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/pause"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 115,
+      "method": "POST",
+      "expression": "`${path}/:accountId/resume`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/resume"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 117,
+      "method": "POST",
+      "expression": "`${path}/:accountId/disconnect`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/disconnect"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 118,
+      "method": "POST",
+      "expression": "`${path}/:accountId/delete`",
+      "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/delete"
+    },
+    {
+      "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
+      "line": 119,
       "method": "GET",
       "expression": "path",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 115,
+      "line": 125,
       "method": "POST",
       "expression": "path",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 117,
+      "line": 127,
       "method": "PUT",
       "expression": "`${path}/:accountId/bots`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/bots"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 119,
+      "line": 129,
       "method": "PUT",
       "expression": "`${path}/:accountId/proxy`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}/proxy"
     },
     {
       "file": "server/routes/projectTelegramAccounts/project-telegram-accounts-routes.ts",
-      "line": 125,
+      "line": 135,
       "method": "DELETE",
       "expression": "`${path}/:accountId`",
       "resolvedPath": "/api/projects/{projectId}/telegram-accounts/{accountId}"
@@ -3129,56 +3419,62 @@
       "expression": "`/uploads/${match[1]}`"
     },
     {
-      "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 36,
+      "file": "server/routes/viteDev/middleware/clientAssetMiddleware.ts",
+      "line": 48,
       "method": "USE",
-      "expression": "express.static(publicPath)"
+      "expression": "'*'",
+      "resolvedPath": "*"
     },
     {
       "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 40,
+      "line": 37,
+      "method": "USE",
+      "expression": "createClientStatic(publicPath)"
+    },
+    {
+      "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
+      "line": 41,
       "method": "USE",
       "expression": "protectServerBundle"
     },
     {
       "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 43,
+      "line": 44,
       "method": "USE",
-      "expression": "express.static(distPath)"
+      "expression": "createClientStatic(distPath)"
     },
     {
       "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 46,
-      "method": "USE",
-      "expression": "\"/uploads\"",
-      "resolvedPath": "/uploads"
-    },
-    {
-      "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 50,
+      "line": 47,
       "method": "USE",
       "expression": "\"/uploads\"",
       "resolvedPath": "/uploads"
     },
     {
       "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 56,
+      "line": 51,
+      "method": "USE",
+      "expression": "\"/uploads\"",
+      "resolvedPath": "/uploads"
+    },
+    {
+      "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
+      "line": 57,
       "method": "USE",
       "expression": "\"/assets\"",
       "resolvedPath": "/assets"
     },
     {
       "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 72,
+      "line": 73,
       "method": "USE",
       "expression": "`/uploads/${projectId}`"
     },
     {
       "file": "server/routes/viteDev/middleware/staticMiddleware.ts",
-      "line": 79,
+      "line": 81,
       "method": "USE",
-      "expression": "\"*\"",
-      "resolvedPath": "*"
+      "expression": "rejectMissingClientAsset"
     },
     {
       "file": "server/routes/viteDev/middleware/viteMiddleware.ts",

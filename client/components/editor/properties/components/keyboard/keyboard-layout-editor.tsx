@@ -18,6 +18,8 @@ import { cn } from '@/utils/utils';
 export interface KeyboardLayoutEditorProps {
   /** Массив всех кнопок узла */
   buttons: Button[];
+  /** Тип клавиатуры для ограничения ширины рядов. */
+  keyboardType?: string;
   /** Текущая раскладка (опционально) */
   initialLayout?: KeyboardLayout;
   /** Обработчик изменения раскладки */
@@ -34,6 +36,7 @@ export interface KeyboardLayoutEditorProps {
  */
 export function KeyboardLayoutEditor({
   buttons,
+  keyboardType,
   initialLayout,
   onLayoutChange,
   dynamicButtonsConfig,
@@ -41,7 +44,7 @@ export function KeyboardLayoutEditor({
   const [isOpen, setIsOpen] = useState(false);
 
   const { layout, setColumns, toggleAutoLayout, moveButton, addRow, removeRow } =
-    useKeyboardLayout(buttons, initialLayout, onLayoutChange);
+    useKeyboardLayout(buttons, initialLayout, onLayoutChange, keyboardType);
 
   if (buttons.length === 0) {
     return null;
@@ -84,8 +87,8 @@ export function KeyboardLayoutEditor({
         <CardContent className="space-y-4">
           <KeyboardPresetSelector
             columns={layout.columns}
+            keyboardType={keyboardType}
             onColumnsChange={setColumns}
-            disabled={layout.autoLayout}
           />
 
           <KeyboardLayoutActions
@@ -96,13 +99,16 @@ export function KeyboardLayoutEditor({
             rowsCount={layout.rows.length}
           />
 
-          <KeyboardGridPreview
-            buttons={buttons}
-            layout={layout}
-            onMoveButton={moveButton}
-            dynamicButtonsConfig={dynamicButtonsConfig}
-            disabled={layout.autoLayout}
-          />
+          {/** Широкие ряды прокручиваются внутри превью, если не помещаются в панель. */}
+          <div className="min-w-0 overflow-x-auto">
+            <KeyboardGridPreview
+              buttons={buttons}
+              layout={layout}
+              onMoveButton={moveButton}
+              dynamicButtonsConfig={dynamicButtonsConfig}
+              disabled={layout.autoLayout}
+            />
+          </div>
         </CardContent>
       )}
     </Card>

@@ -14,6 +14,7 @@ import { appPath } from "../../../utils/app-root";
 import { protectServerBundle } from "../../../utils/protect-server-bundle";
 
 import { createRegisteredUploadsFallback } from "../../media/registered-uploads-fallback";
+import { registerClientIndexFallback, createClientStatic, rejectMissingClientAsset } from './clientAssetMiddleware';
 
 /**
  * Настраивает раздачу статических файлов
@@ -33,14 +34,14 @@ export function serveStatic(app: Express): void {
 
   // Раздача файлов из public
   if (fs.existsSync(publicPath)) {
-    app.use(express.static(publicPath));
+    app.use(createClientStatic(publicPath));
   }
 
   // Серверный бандл хранится в dist/server и не должен раздаваться браузеру.
   app.use(protectServerBundle);
 
   // Раздача файлов из dist
-  app.use(express.static(distPath));
+  app.use(createClientStatic(distPath));
 
   // Зарегистрированные файлы читаются из их хранилища до статической раздачи.
   app.use("/uploads", createRegisteredUploadsFallback());
@@ -76,7 +77,8 @@ export function serveStatic(app: Express): void {
   }
 
 
-  app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
-  });
+  // Отсутствующие чанки не должны попадать в HTML fallback приложения.
+  app.use(rejectMissingClientAsset);
+  /** Ограничиваем чтение HTML только после обработки запросов ресурсов. */
+  registerClientIndexFallback(app, distPath);
 }

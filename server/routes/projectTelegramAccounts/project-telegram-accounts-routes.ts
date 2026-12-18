@@ -2,6 +2,9 @@
 import type { Express, NextFunction, Request, RequestHandler, Response } from 'express';
 import { registerLegacyTelegramMigrationCutover } from './register-legacy-migration-cutover';
 import { z } from 'zod';
+import { revealAccountField } from './reveal-account-field';
+import { disconnectAccount } from './disconnect-account';
+import { pauseAccount } from './pause-account';
 import {
   createProjectTelegramAccount, deleteProjectTelegramAccount, listProjectTelegramAccounts,
   setProjectTelegramAccountBots, setProjectTelegramAccountProxy,
@@ -19,6 +22,7 @@ import {
 } from './project-telegram-account-input';
 import { registerLegacyTelegramMigrationPreview } from './register-legacy-migration-preview';
 import { registerProjectTelegramAccountConnectionRoutes } from './project-telegram-account-connection-routes';
+import { registerAccountProxyLibrary } from './account-proxy-library-routes';
 
 const path = '/api/projects/:projectId/telegram-accounts';
 
@@ -106,6 +110,12 @@ function mutation<T>(schema: z.ZodType<T>, apply: (project: number, account: num
 export function registerProjectTelegramAccountsRoutes(app: Express): void {
   /** Общая цепочка проверок доступа для операций записи. */
   const write = [requireTelegramAccountsAccess, requireTelegramAccountsManager];
+  app.post(`${path}/:accountId/reveal`, ...write, revealAccountField);
+  app.post(`${path}/:accountId/pause`, ...write, pauseAccount(true));
+  app.post(`${path}/:accountId/resume`, ...write, pauseAccount(false));
+  /** Для удаления вместе с сессией требуется отдельное явное подтверждение. */
+  app.post(`${path}/:accountId/disconnect`, ...write, disconnectAccount('disconnect'));
+  app.post(`${path}/:accountId/delete`, ...write, disconnectAccount('delete'));
   app.get(path, requireTelegramAccountsAccess, (req, res) => {
     res.set('Cache-Control', 'no-store');
     void Promise.all([listProjectTelegramAccounts(Number(req.params.projectId)), canManageAccounts(req)])
@@ -136,4 +146,5 @@ export function registerProjectTelegramAccountsRoutes(app: Express): void {
   registerLegacyTelegramMigrationPreview(app, requireTelegramAccountsAccess, requireTelegramAccountsManager);
   registerLegacyTelegramMigrationCutover(app, requireTelegramAccountsAccess, requireTelegramAccountsManager);
   registerProjectTelegramAccountConnectionRoutes(app, requireTelegramAccountsAccess, requireTelegramAccountsManager);
+  registerAccountProxyLibrary(app, requireTelegramAccountsAccess, requireTelegramAccountsManager);
 }

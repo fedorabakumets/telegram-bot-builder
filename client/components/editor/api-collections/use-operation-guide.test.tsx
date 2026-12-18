@@ -28,6 +28,8 @@ afterEach(() => { cleanup(); vi.mocked(fetch).mockReset(); });
 
 it('использует кэш плюсика и выводит справку у URL, query и тела, сохраняя ввод', () => {
   const { cache, wrapper } = cacheContext();
+  /** Изолируем загрузку справки от проверки сессии панели свойств. */
+  cache.setQueryData(['/api/auth/me'], null);
   cache.setQueryData([operationResourceUrl(1, source.collectionId, source)], guide);
   const node = nodeSchema.parse({ id: 'my-request', type: 'http_request', position: { x: 0, y: 0 }, data: {
     httpCollectionOperation: source, httpRequestMethod: 'POST', httpRequestQueryParams: '[{"key":"text","value":"мой текст"}]',
@@ -76,6 +78,28 @@ it('игнорирует неоднозначное совпадение ста�
   view.rerender({ enabled: true });
   await waitFor(() => expect(view.result.current.unavailable).toBe(true));
   expect(view.result.current.guide).toBeNull();
+});
+
+/** Проверяет приоритет настроек проекта и изоляцию справки после переноса. */
+it('выбирает проектную операцию, а при её отсутствии ищет встроенную в текущем проекте', async () => {
+  const { wrapper, cache } = cacheContext();
+  const old = { ...source, collectionId: undefined };
+  const builtin = { ...guide, parameters: [] };
+  for (const project of [1, 2]) {
+    cache.setQueryData([`/api/projects/${project}/api-collections`], { items: [
+      { id: 'common', title: source.collectionTitle, builtin: true },
+      { id: 'local', title: source.collectionTitle },
+    ] });
+  }
+  cache.setQueryData([operationResourceUrl(1, 'local', source)], guide);
+  vi.mocked(fetch).mockImplementation(async url => url === operationResourceUrl(2, 'common', source)
+    ? Response.json(builtin) : Response.json({}, { status: 404 }));
+  const view = renderHook(project => useOperationGuide(project, old), { initialProps: 1, wrapper });
+  await waitFor(() => expect(view.result.current.guide).toEqual(guide));
+  expect(fetch).not.toHaveBeenCalled();
+  view.rerender(2);
+  await waitFor(() => expect(view.result.current.guide).toEqual(builtin));
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it('при отказе в доступе не ищет замену в других коллекциях', async () => {

@@ -1,20 +1,43 @@
-import { useMemo } from 'react';
+/** @fileoverview Настройки кнопок, которые клавиатура формирует из массива ответа. */
+import { useId, useMemo } from 'react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getMaxKeyboardColumns } from '@shared/keyboard-layout-limits';
 import { VariableSelector } from '../variables/variable-selector';
 import type { DynamicButtonsConfig } from '../../types/keyboard-layout';
 import type { ProjectVariable } from '../../utils/variables-utils';
 import { getDynamicButtonsSummary, normalizeDynamicButtonsConfig } from '../../utils/dynamic-buttons';
 
+/** Предельная ширина динамической клавиатуры, которая всегда использует Inline. */
+const maxColumns = getMaxKeyboardColumns('inline');
+
+/** Варианты ширины ряда для быстрого выбора. */
+const columnChoices = Array.from({ length: maxColumns }, (_, index) => index + 1);
+
+/** Свойства панели динамических кнопок. */
 interface DynamicButtonsSectionProps {
+  /** Сохранённые настройки генерации кнопок. */
   config: DynamicButtonsConfig | undefined;
+  /** Переменные сценария, доступные как источник данных. */
   textVariables: ProjectVariable[];
+  /** Сохраняет обновлённые настройки кнопок. */
   onChange: (config: DynamicButtonsConfig) => void;
 }
 
+/**
+ * Показывает настройки шаблонов и ширины рядов динамических кнопок.
+ * @param props - Сохранённые настройки и обработчик изменения.
+ * @returns Панель свойств динамической клавиатуры.
+ */
 export function DynamicButtonsSection({ config, textVariables, onChange }: DynamicButtonsSectionProps) {
   const current = useMemo(() => normalizeDynamicButtonsConfig(config ?? undefined), [config]);
+  const columnsId = useId();
 
+  /**
+   * Обновляет поле с нормализацией остальных настроек.
+   * @param field - Имя изменённого поля.
+   * @param value - Новое значение поля.
+   */
   const updateField = (field: keyof DynamicButtonsConfig, value: string | number) => {
     onChange(normalizeDynamicButtonsConfig({ ...current, [field]: value } as DynamicButtonsConfig));
   };
@@ -117,24 +140,26 @@ export function DynamicButtonsSection({ config, textVariables, onChange }: Dynam
       )}
 
       <div className="space-y-1">
-        <label className="text-xs font-medium text-muted-foreground">Колонки</label>
-        <div className="flex items-center gap-2">
+        <label htmlFor={columnsId} className="text-xs font-medium text-muted-foreground">Колонки (до {maxColumns} в ряду)</label>
+        <div className="flex flex-wrap items-center gap-2">
           <Input
+            id={columnsId}
             type="number"
             min={1}
-            max={6}
+            max={maxColumns}
             value={current.columns}
             onChange={(e) => {
-              const val = Math.min(6, Math.max(1, parseInt(e.target.value, 10) || 1));
+              const val = Math.min(maxColumns, Math.max(1, parseInt(e.target.value, 10) || 1));
               updateField('columns', val);
             }}
             className="h-8 w-16 text-xs"
           />
-          <div className="flex gap-0.5">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
+          <div className="flex min-w-0 flex-wrap gap-0.5">
+            {columnChoices.map((n) => (
               <button
                 key={n}
                 type="button"
+                aria-pressed={current.columns === n}
                 onClick={() => updateField('columns', n)}
                 className={`h-6 w-6 rounded text-xs font-medium transition-colors ${
                   current.columns === n

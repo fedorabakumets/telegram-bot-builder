@@ -11,14 +11,15 @@
  * Блок H: Граничные случаи (8 тестов)
  * Блок I: Взаимодействие с другими action-узлами (8 тестов)
  * Блок J: Полные реальные сценарии (8 тестов)
- * Блок K: keyboardNodeId и динамические кнопки (8 тестов)
+ * Блок K: keyboardNodeId и динамические кнопки (10 тестов)
  * Блок L: Отсутствие дублирующихся обработчиков (8 тестов)
  * Блок M: keyboardLayout — группировка кнопок по рядам (6 тестов)
  * Блок N: Динамический callbackPattern (customCallbackData с переменными) (5 тестов)
  */
 
 import fs from 'fs';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
+import { deepStrictEqual } from 'node:assert';
 import { generatePythonCode } from '../bot-generator.ts';
 
 // ─── Вспомогательные утилиты ─────────────────────────────────────────────────
@@ -1460,6 +1461,82 @@ test('K08', 'полный сценарий пагинации: http_request → 
   ok(code.includes('edit_message_text'), 'edit_message_text должен быть в коде');
   ok(code.includes('reply_markup=_edit_markup'), 'reply_markup=_edit_markup должен быть в коде');
   syntax(code, 'k08');
+});
+
+/**
+ * Выполняет один сгенерированный обработчик и собирает ряды перед отправкой в Telegram.
+ * @param code - Код проекта с обработчиком edit_message.
+ * @returns Ряды callback, переданные методу бота.
+ */
+function editWideCallbackRows(code: string): string[][] {
+  const script = String.raw`
+import ast
+import asyncio
+import json
+import logging
+import re
+import sys
+from types import SimpleNamespace
+from aiogram import types
+from aiogram.fsm.context import FSMContext
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+captured = []
+user_data = {123: {}}
+
+async def capture_markup(*, reply_markup, **kwargs):
+    captured.extend([[button.callback_data for button in row] for row in reply_markup.inline_keyboard])
+
+bot = SimpleNamespace(edit_message_text=capture_markup, edit_message_reply_markup=capture_markup)
+
+async def init_all_user_vars(user_id):
+    return {'products': [{'id': index} for index in range(1, 14)]}
+
+def replace_variables_in_text(template, variables, filters):
+    return re.sub(r'\{(\w+)\}', lambda match: str(variables.get(match.group(1), match.group(0))), template)
+
+tree = ast.parse(sys.stdin.read())
+handler = next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == 'handle_callback_em_wide')
+handler.decorator_list.clear()
+exec(compile(ast.Module(body=[handler], type_ignores=[]), '<обработчик>', 'exec'), globals())
+callback = SimpleNamespace(from_user=SimpleNamespace(id=123), message=SimpleNamespace(message_id=7, chat=SimpleNamespace(id=8)))
+asyncio.run(handle_callback_em_wide(callback))
+print(json.dumps(captured))
+`;
+  const output = execFileSync('python', ['-c', script], {
+    input: code, encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+  });
+  return JSON.parse(output) as string[][];
+}
+
+test('K09', 'редактирование текста и клавиатуры ограничивает динамический ряд восемью кнопками', () => {
+  const project = makeCleanProject([
+    makeCallbackTriggerNode('cb_wide', 'em_wide'),
+    makeEditMessageNode('em_wide', '', { editMode: 'both', editKeyboardMode: 'node', editKeyboardNodeId: 'kb_wide' }),
+    makeKeyboardNode('kb_wide', {
+      enableDynamicButtons: true,
+      dynamicButtons: { sourceVariable: 'products', arrayPath: '', textTemplate: 'Товар {id}', callbackTemplate: 'prod_{id}', columns: 12 },
+      buttons: [{ id: 'back', text: 'Назад', action: 'goto', target: 'msg1', customCallbackData: 'go_back' }],
+    }),
+    makeMessageNode('msg1', 'Готово'),
+  ]);
+  const callbacks = Array.from({ length: 13 }, (_, index) => `prod_${index + 1}`);
+  deepStrictEqual(editWideCallbackRows(gen(project, 'k09')), [callbacks.slice(0, 8), callbacks.slice(8), ['go_back']]);
+});
+
+test('K10', 'редактирование только клавиатуры раскладывает 13 обычных кнопок как 8 + 5', () => {
+  const callbacks = Array.from({ length: 13 }, (_, index) => `static_${index + 1}`);
+  const project = makeCleanProject([
+    makeCallbackTriggerNode('cb_wide', 'em_wide'),
+    makeEditMessageNode('em_wide', '', { editMode: 'markup', editKeyboardMode: 'node', editKeyboardNodeId: 'kb_wide' }),
+    makeKeyboardNode('kb_wide', {
+      keyboardLayout: { autoLayout: true, columns: 12, rows: [] },
+      buttons: callbacks.map(id => ({ id, text: id, action: 'goto', target: 'msg1', customCallbackData: id })),
+    }),
+    makeMessageNode('msg1', 'Готово'),
+  ]);
+  deepStrictEqual(editWideCallbackRows(gen(project, 'k10')), [callbacks.slice(0, 8), callbacks.slice(8)]);
 });
 
 // ════════════════════════════════════════════════════════════════════════════

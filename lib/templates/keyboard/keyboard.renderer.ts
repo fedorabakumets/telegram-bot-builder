@@ -11,6 +11,7 @@ import { renderPartialTemplate } from '../template-renderer';
 import { normalizeDynamicButtonsConfig, shouldUseDynamicButtons } from './dynamic-buttons';
 import { buildStaticRowsAroundDynamic } from './keyboard-layout-rows';
 import { resolveSelectionMarkSymbols } from './selection-mark-symbols';
+import { getMaxKeyboardColumns, normalizeKeyboardColumns } from '../../../shared/keyboard-layout-limits';
 
 /** Специальный ID виртуального ряда динамических кнопок */
 const DYNAMIC_PLACEHOLDER = '__dynamic__';
@@ -61,25 +62,47 @@ export function sortButtonsByLayout(buttons: any[], keyboardLayout?: any): any[]
 }
 
 /**
- * Вычисляет строку аргументов для builder.adjust() на основе keyboardLayout.
- * Пропускает ряды с __dynamic__ при подсчёте.
- * @param keyboardLayout - Раскладка клавиатуры
- * @returns Строка для builder.adjust() или null для автоматического расчёта
+ * Разбивает широкий ряд на группы допустимой ширины, сохраняя все кнопки.
+ * @param buttonCount - Число кнопок в сохранённом ряду.
+ * @param keyboardType - Тип клавиатуры для выбора предела ширины.
+ * @returns Последовательные размеры рядов клавиатуры.
  */
-export function computeAdjustStr(keyboardLayout?: any): string | null {
-  if (!keyboardLayout) return null;
+export function splitKeyboardRowWidth(buttonCount: number, keyboardType?: unknown): number[] {
+  const maxColumns = getMaxKeyboardColumns(keyboardType);
+  return Array.from({ length: Math.ceil(buttonCount / maxColumns) }, (_, index) =>
+    Math.min(maxColumns, buttonCount - index * maxColumns));
+}
+
+/**
+ * Определяет размеры рядов на основе раскладки, пропуская виртуальный ряд __dynamic__.
+ * @param keyboardLayout - Раскладка клавиатуры
+ * @param keyboardType - Тип клавиатуры для выбора предела ширины.
+ * @returns Размеры для корректировки сборщика или пустой массив для автоматического расчёта.
+ */
+export function computeKeyboardRowWidths(keyboardLayout?: any, keyboardType?: unknown): number[] {
+  if (!keyboardLayout) return [];
   if (!keyboardLayout.autoLayout && keyboardLayout.rows?.length) {
-    const counts = (keyboardLayout.rows as any[])
+    return (keyboardLayout.rows as any[])
       .map((r: any) => normalizeRowButtonIds(r.buttonIds))
       .filter((rowButtonIds: string[]) => !rowButtonIds.includes(DYNAMIC_PLACEHOLDER))
-      .map((rowButtonIds: string[]) => rowButtonIds.length)
-      .filter((n: number) => n > 0);
-    if (counts.length > 0) return counts.join(', ');
+      .flatMap((rowButtonIds: string[]) => splitKeyboardRowWidth(rowButtonIds.length, keyboardType));
   }
-  if (keyboardLayout.autoLayout && keyboardLayout.columns) {
-    return String(keyboardLayout.columns);
+  const columns = keyboardLayout.columns;
+  if (keyboardLayout.autoLayout && columns) {
+    return [normalizeKeyboardColumns(columns, keyboardType)];
   }
-  return null;
+  return [];
+}
+
+/**
+ * Преобразует размеры рядов в строку аргументов вызова builder.adjust.
+ * @param keyboardLayout - Раскладка клавиатуры.
+ * @param keyboardType - Тип клавиатуры для выбора предела ширины.
+ * @returns Аргументы для Python или null для автоматического расчёта.
+ */
+export function computeAdjustStr(keyboardLayout?: any, keyboardType?: unknown): string | null {
+  const widths = computeKeyboardRowWidths(keyboardLayout, keyboardType);
+  return widths.length > 0 ? widths.join(', ') : null;
 }
 
 /**
@@ -162,12 +185,18 @@ export function generateKeyboard(params: KeyboardTemplateParams): string {
     sortedButtons = sortButtonsByLayout(rawButtons, params.keyboardLayout);
   }
 
-  const adjustStr = computeAdjustStr(params.keyboardLayout);
+  const keyboardType = useDynamicButtons ? 'inline' : params.keyboardType;
+  const keyboardLayout = params.keyboardLayout && {
+    ...params.keyboardLayout,
+    columns: normalizeKeyboardColumns(params.keyboardLayout.columns, keyboardType),
+  };
+  const adjustStr = computeAdjustStr(keyboardLayout, keyboardType);
   const marks = resolveSelectionMarkSymbols(params);
   const withSortedButtons = {
     ...params,
     ...marks,
-    keyboardType: useDynamicButtons ? 'inline' : params.keyboardType,
+    keyboardType,
+    keyboardLayout,
     buttons: sortedButtons,
     dynamicButtons: dynamicButtons ?? undefined,
     enableDynamicButtons: useDynamicButtons,

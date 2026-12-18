@@ -12,6 +12,8 @@ export interface MockAccountBot {
   name: string;
   /** Имя бота в Telegram с символом @. */
   username: string;
+  /** Имя аккаунта на паузе, за которым закреплён бот. */
+  pausedAccountName?: string;
 }
 
 /** Параметры прокси, которые используются только в интерфейсе. */
@@ -46,6 +48,8 @@ export interface MockTelegramAccount {
   profile?: MockAccountProfile;
   /** Состояние подключения аккаунта в прототипе. */
   status: 'connected' | 'disconnected';
+  /** Сессия сохранена, но обращения к Telegram приостановлены. */
+  paused?: boolean;
   /** Идентификаторы связанных демонстрационных ботов. */
   botIds: string[];
   /** Последний симулированный способ подключения. */

@@ -13,11 +13,15 @@
  * Блок J: customCallbackData — кастомные callback_data для кнопок и обработчиков
  * Блок O: Переменные в customCallbackData — подстановка {var} в callback_data
  * Блок P: shuffleButtons — перемешивание кнопок
+ * Блок Q: Исполнение широких раскладок через aiogram
  */
 
 import fs from 'fs';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
+import { fileURLToPath } from 'node:url';
 import { generatePythonCode } from '../bot-generator.ts';
+import { generateKeyboard, type KeyboardTemplateParams } from '../templates/keyboard/index.ts';
+import type { ButtonWithShortId } from '../templates/keyboard/keyboard.params';
 
 type Result = { id: string; name: string; passed: boolean; note: string };
 const results: Result[] = [];
@@ -102,12 +106,20 @@ function safeId(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'x';
 }
 
+/**
+ * Создаёт типизированную кнопку с обязательными настройками для тестового проекта.
+ * @param text - Подпись кнопки.
+ * @param action - Допустимое действие кнопки.
+ * @param target - Идентификатор следующего узла.
+ * @param extra - Дополнительные свойства кнопки.
+ * @returns Кнопка, подходящая для проекта и низкоуровневого генератора.
+ */
 function makeButton(
   text: string,
-  action: string = 'goto',
+  action: ButtonWithShortId['action'] = 'goto',
   target: string = 'msg_next',
-  extra: Record<string, any> = {},
-) {
+  extra: Partial<ButtonWithShortId> = {},
+): ButtonWithShortId {
   return {
     id: extra.id ?? `btn_${safeId(text)}_${safeId(action)}_${safeId(target)}`,
     text,
@@ -2168,6 +2180,135 @@ test('P05', 'shuffleButtons=true + динамические кнопки со с
   ok(code.includes('shuffle'), 'shuffle должен быть для динамических кнопок со статическими');
   syntax(code, 'p05');
 });
+
+/**
+ * Строит клавиатуру по сгенерированному коду через aiogram без запроса к Telegram.
+ * @param code - Код клавиатуры либо полный сгенерированный бот.
+ * @param handler - Имя обработчика для проверки callback-перехода.
+ * @returns Тексты кнопок по рядам готовой клавиатуры.
+ */
+function executeKeyboardRows(code: string, handler?: string): string[][] {
+  const runtime = fileURLToPath(new URL('./keyboard-width-runtime.py', import.meta.url));
+  const args = ['-X', 'utf8', runtime];
+  if (handler) args.push(handler);
+  return JSON.parse(execFileSync(process.env.PYTHON || 'python', args, { input: code, encoding: 'utf8' }));
+}
+
+/**
+ * Выполняет код штатного генератора обычной клавиатуры.
+ * @param params - Параметры клавиатуры.
+ * @returns Тексты кнопок по рядам готовой клавиатуры.
+ */
+function renderKeyboardRows(params: KeyboardTemplateParams): string[][] {
+  return executeKeyboardRows(generateKeyboard(params));
+}
+
+console.log('══ Блок Q: Исполнение широких раскладок через aiogram ══════════════');
+
+/** Кнопки с уникальными идентификаторами для проверки ширины и порядка. */
+const wideButtons = Array.from({ length: 13 }, (_, index) => makeButton(`Кнопка ${index + 1}`));
+const wideLabels = wideButtons.map(button => button.text);
+
+/**
+ * Проверяет значения строк целиком, чтобы выявить потерю или перемещение кнопок.
+ * @param actual - Ряды выполненной клавиатуры.
+ * @param expected - Ожидаемые ряды в порядке показа кнопок.
+ */
+function expectWideRows(actual: string[][], expected: string[][]) {
+  ok(JSON.stringify(actual) === JSON.stringify(expected), `Получены ряды ${JSON.stringify(actual)}`);
+}
+
+test('Q01', 'авто-раскладка выдаёт 8 + 5 для inline-клавиатуры', () => {
+  expectWideRows(renderKeyboardRows({
+    keyboardType: 'inline', buttons: wideButtons, keyboardLayout: { autoLayout: true, columns: 12, rows: [] },
+  }), [wideLabels.slice(0, 8), wideLabels.slice(8)]);
+});
+
+test('Q02', 'авто-раскладка выдаёт 12 + 1 для reply-клавиатуры', () => {
+  expectWideRows(renderKeyboardRows({
+    keyboardType: 'reply', buttons: wideButtons, keyboardLayout: { autoLayout: true, columns: 12, rows: [] },
+  }), [wideLabels.slice(0, 12), wideLabels.slice(12)]);
+});
+
+test('Q03', 'ручная инлайн раскладка разбивает широкий ряд и сохраняет порядок', () => {
+  const reversed = [...wideButtons].reverse();
+  const labels = reversed.map(button => button.text);
+  expectWideRows(renderKeyboardRows({
+    keyboardType: 'inline', buttons: wideButtons, keyboardLayout: {
+      autoLayout: false, columns: 2,
+      rows: [{ buttonIds: reversed.slice(0, 12).map(button => button.id) }, { buttonIds: [reversed[12].id] }],
+    },
+  }), [labels.slice(0, 8), labels.slice(8, 12), labels.slice(12)]);
+});
+
+test('Q04', 'старая ручная раскладка разбивает ряд длиннее 8 без потери кнопок', () => {
+  expectWideRows(renderKeyboardRows({
+    keyboardType: 'inline', buttons: wideButtons, keyboardLayout: {
+      autoLayout: false, columns: 2, rows: [{ buttonIds: wideButtons.map(button => button.id) }],
+    },
+  }), [wideLabels.slice(0, 8), wideLabels.slice(8)]);
+});
+
+test('Q05', 'без явной раскладки широкое меню сохраняет прежние ряды по две кнопки', () => {
+  const expected = Array.from({ length: 7 }, (_, index) => wideLabels.slice(index * 2, index * 2 + 2));
+  expectWideRows(renderKeyboardRows({ keyboardType: 'inline', buttons: wideButtons }), expected);
+});
+
+test('Q06', 'callback-переход открывает отдельную клавиатуру с рядами 8 + 5', () => {
+  const project = makeProject([
+    makeKeyboardNode('kbd_wide', 'inline', wideButtons, { keyboardLayout: { autoLayout: true, columns: 12, rows: [] } }),
+    makeMessageNode('msg_next', 'Следующий шаг'),
+  ]);
+  const code = gen(project, 'q06');
+  expectWideRows(executeKeyboardRows(code, 'handle_callback_kbd_wide'), [wideLabels.slice(0, 8), wideLabels.slice(8)]);
+});
+
+
+/** Граничные размеры проверяются исполнением готовой разметки aiogram без потери кнопок. */
+test('Q07', 'ровно 12 инлайн кнопок разбиваются на 8 + 4', () => {
+  expectWideRows(renderKeyboardRows({
+    keyboardType: 'inline', buttons: wideButtons.slice(0, 12),
+    keyboardLayout: { autoLayout: true, columns: 12, rows: [] },
+  }), [wideLabels.slice(0, 8), wideLabels.slice(8, 12)]);
+});
+
+/** Ответная клавиатура допускает полный ряд из двенадцати кнопок. */
+test('Q08', 'ровно 12 reply кнопок остаются в одном ряду', () => {
+  expectWideRows(renderKeyboardRows({
+    keyboardType: 'reply', buttons: wideButtons.slice(0, 12),
+    keyboardLayout: { autoLayout: true, columns: 12, rows: [] },
+  }), [wideLabels.slice(0, 12)]);
+});
+
+/** Старый ручной reply ряд разбивается по собственному пределу и сохраняет порядок. */
+test('Q09', 'ручной reply ряд из 13 кнопок разбивается на 12 + 1', () => {
+  expectWideRows(renderKeyboardRows({
+    keyboardType: 'reply', buttons: wideButtons,
+    keyboardLayout: { autoLayout: false, columns: 2, rows: [{ buttonIds: wideButtons.map(button => button.id) }] },
+  }), [wideLabels.slice(0, 12), wideLabels.slice(12)]);
+});
+
+
+/** Полный генератор сохраняет разные пределы ширины при множественном выборе. */
+for (const keyboardType of ['inline', 'reply'] as const) {
+  test(keyboardType === 'inline' ? 'Q10' : 'Q11', 'полная генерация multi-select соблюдает предел ' + keyboardType, () => {
+    const buttons = Array.from({ length: 12 }, (_, index) =>
+      makeButton('Вариант ' + index, 'selection', 'value_' + index, { buttonType: 'option' }));
+    const project = makeProject([
+      makeMessageNode('msg_wide', 'Выберите', { keyboardNodeId: 'kbd_multi_wide' }),
+      makeKeyboardNode('kbd_multi_wide', keyboardType, buttons, {
+        allowMultipleSelection: true, multiSelectVariable: 'choices',
+        keyboardLayout: { autoLayout: true, columns: 12, rows: [] },
+      }),
+    ]);
+    const code = gen(project, 'multi_wide_' + keyboardType);
+    const messageCode = block(code, 'msg_wide');
+    ok(messageCode.includes('builder.adjust(' + (keyboardType === 'reply' ? 12 : 8) + ')'),
+      'Ширина multi-select должна зависеть от типа клавиатуры');
+    if (keyboardType === 'reply') ok(messageCode.includes('builder.max_width = 12'), 'Reply требует расширения ширины aiogram');
+    syntax(code, 'multi_wide_' + keyboardType);
+  });
+}
 
 const passed = results.filter(r => r.passed).length;
 const failed = results.filter(r => !r.passed).length;

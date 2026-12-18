@@ -6,7 +6,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { Button } from '@lib/bot-generator';
 import { KeyboardLayout } from '../types/keyboard-layout';
-import { createLayoutFromButtons, updateLayoutColumns, moveButton } from '../utils/keyboard-layout-utils';
+import { createLayoutFromButtons, updateLayoutColumns, moveButton, normalizeKeyboardLayout } from '../utils/keyboard-layout-utils';
 
 /** Результат работы хука useKeyboardLayout */
 export interface UseKeyboardLayoutReturn {
@@ -29,16 +29,18 @@ export interface UseKeyboardLayoutReturn {
  * @param buttons - Массив кнопок узла
  * @param initialLayout - Начальная раскладка (опционально)
  * @param onLayoutChange - Колбэк при изменении раскладки (вызывается синхронно)
+ * @param keyboardType - Тип клавиатуры для ограничения ширины рядов.
  * @returns Объект с методами управления
  */
 export function useKeyboardLayout(
   buttons: Button[],
   initialLayout?: KeyboardLayout,
   onLayoutChange?: (layout: KeyboardLayout) => void,
+  keyboardType?: string,
 ): UseKeyboardLayoutReturn {
   const [layout, setLayout] = useState<KeyboardLayout>(() => {
-    if (initialLayout) return initialLayout;
-    return createLayoutFromButtons(buttons, 2);
+    if (initialLayout) return normalizeKeyboardLayout(initialLayout, keyboardType);
+    return createLayoutFromButtons(buttons, 2, keyboardType);
   });
 
   const prevButtonsLengthRef = useRef(buttons.length);
@@ -47,7 +49,7 @@ export function useKeyboardLayout(
   // Синхронизируем с initialLayout только при первом рендере
   useEffect(() => {
     if (isFirstRenderRef.current && initialLayout) {
-      setLayout(initialLayout);
+      setLayout(normalizeKeyboardLayout(initialLayout, keyboardType));
       isFirstRenderRef.current = false;
     }
   }, []);
@@ -56,10 +58,15 @@ export function useKeyboardLayout(
   useEffect(() => {
     const currentLen = buttons.length;
     if (currentLen !== prevButtonsLengthRef.current) {
-      setLayout(createLayoutFromButtons(buttons, layout.columns));
+      setLayout(createLayoutFromButtons(buttons, layout.columns, keyboardType));
       prevButtonsLengthRef.current = currentLen;
     }
-  }, [buttons.length, layout.columns]);
+  }, [buttons.length, layout.columns, keyboardType]);
+
+  /** Приводит существующую раскладку к пределу при смене типа клавиатуры. */
+  useEffect(() => {
+    setLayout(prev => normalizeKeyboardLayout(prev, keyboardType));
+  }, [keyboardType]);
 
   /**
    * Устанавливает количество колонок и уведомляет об изменении
@@ -67,24 +74,24 @@ export function useKeyboardLayout(
    */
   const setColumns = useCallback((columns: number) => {
     setLayout(prev => {
-      const next = updateLayoutColumns(prev, buttons, columns);
+      const next = updateLayoutColumns(prev, buttons, columns, keyboardType);
       onLayoutChange?.(next);
       return next;
     });
-  }, [buttons, onLayoutChange]);
+  }, [buttons, onLayoutChange, keyboardType]);
 
   /**
-   * Переключает режим авто-раскладки и уведомляет об изменении
+   * Переключает режим авто-раскладки, сохраняя выбранное количество колонок.
    */
   const toggleAutoLayout = useCallback(() => {
     setLayout(prev => {
       const next = !prev.autoLayout
-        ? createLayoutFromButtons(buttons, 2)
+        ? createLayoutFromButtons(buttons, prev.columns, keyboardType)
         : { ...prev, autoLayout: false };
       onLayoutChange?.(next);
       return next;
     });
-  }, [buttons, onLayoutChange]);
+  }, [buttons, onLayoutChange, keyboardType]);
 
   /**
    * Перемещает кнопку и уведомляет об изменении синхронно
@@ -94,11 +101,11 @@ export function useKeyboardLayout(
    */
   const moveButtonCallback = useCallback((buttonId: string, toRow: number, toIndex: number) => {
     setLayout(prev => {
-      const next = moveButton(prev, buttonId, toRow, toIndex);
+      const next = moveButton(prev, buttonId, toRow, toIndex, keyboardType);
       onLayoutChange?.(next);
       return next;
     });
-  }, [onLayoutChange]);
+  }, [onLayoutChange, keyboardType]);
 
   /**
    * Добавляет пустой ряд и уведомляет об изменении

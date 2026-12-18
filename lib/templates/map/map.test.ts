@@ -16,6 +16,7 @@ import {
   invalidParamsMissingField,
 } from './map.fixture';
 import { mapParamsSchema } from './map.schema';
+import type { Button } from '../../bot-generator/types/button-types';
 
 describe('map.py.jinja2 шаблон', () => {
   describe('generateMap()', () => {
@@ -57,11 +58,12 @@ describe('map.py.jinja2 шаблон', () => {
         assert.ok(result.includes('❌ У вас нет прав для выполнения этой команды'));
       });
 
+      /** Проверка авторизации подсказывает пользователю запустить бота командой /start. */
       it('должен генерировать обработчик с проверкой авторизации', () => {
         const result = generateMap(validParamsWithChecks);
 
         assert.ok(result.includes('check_auth'));
-        assert.ok(result.includes('❌ Необходимо войти в систему'));
+        assert.ok(result.includes('❌ Сначала запустите бота: /start'));
       });
 
       it('должен генерировать HTML форматирование', () => {
@@ -78,10 +80,38 @@ describe('map.py.jinja2 шаблон', () => {
         assert.ok(result.includes('FakeCallbackQuery'));
       });
 
+      /** Адрес кнопки проходит через общую подстановку переменных. */
       it('должен генерировать URL кнопки', () => {
         const result = generateMap(validParamsWithInlineKeyboard);
 
-        assert.ok(result.includes('url="https://yandex.ru/maps"'));
+        assert.ok(result.includes('url=replace_variables_in_text("https://yandex.ru/maps",'));
+      });
+
+      /** Ручной ряд должен передаваться общему шаблону вместе с расположением его кнопок. */
+      it('делит ручной inline ряд геолокации на 8 и 4 кнопки', () => {
+        const buttons = Array.from({ length: 12 }, (_, index): Button => ({
+          id: 'key_' + index, text: String(index), action: 'goto', target: 'next',
+          buttonType: 'normal', skipDataCollection: false, hideAfterClick: false,
+        }));
+        const result = generateMap({
+          ...validParamsWithInlineKeyboard, buttons,
+          keyboardLayout: { autoLayout: false, columns: 2, rows: [{ buttonIds: buttons.map(button => button.id) }] },
+        });
+        assert.match(result, /builder\.adjust\(8, 4\)/);
+        assert.ok(!result.includes("builder.max_width = 12"));
+      });
+
+      /** Reply геолокации сохраняет подтверждённый ряд из двенадцати кнопок. */
+      it('сохраняет ручной Reply ряд из двенадцати кнопок', () => {
+        const buttons = Array.from({ length: 12 }, (_, index): Button => ({
+          id: 'reply_' + index, text: String(index), action: 'goto', target: 'next',
+          buttonType: 'normal', skipDataCollection: false, hideAfterClick: false,
+        }));
+        const result = generateMap({
+          ...validParamsWithInlineKeyboard, keyboardType: 'reply', buttons,
+          keyboardLayout: { autoLayout: false, columns: 12, rows: [{ buttonIds: buttons.map(button => button.id) }] },
+        });
+        assert.match(result, /builder\.max_width = 12\s+builder\.adjust\(12\)/);
       });
 
       it('должен генерировать замену переменных', () => {

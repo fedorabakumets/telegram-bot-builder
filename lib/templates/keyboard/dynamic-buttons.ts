@@ -1,18 +1,30 @@
 /**
- * @fileoverview Shared helpers and types for dynamic inline keyboards.
+ * @fileoverview Общие типы и нормализация динамических инлайн-кнопок.
  * @module templates/keyboard/dynamic-buttons
  */
 
+import { normalizeKeyboardColumns } from '../../../shared/keyboard-layout-limits';
+
+/** Режим выбора оформления динамической кнопки. */
 export type DynamicButtonsStyleMode = 'field' | 'template' | 'none';
 
+/** Настройки динамических Inline кнопок с рядами до восьми элементов. */
 export interface DynamicButtonsConfig {
+  /** Переменная с исходным массивом или ответом API. */
   sourceVariable: string;
+  /** Путь к массиву в исходной переменной. */
   arrayPath: string;
+  /** Шаблон текста кнопки. */
   textTemplate: string;
+  /** Шаблон данных обратного вызова. */
   callbackTemplate: string;
+  /** Способ определения стиля кнопки. */
   styleMode: DynamicButtonsStyleMode;
+  /** Имя поля со стилем кнопки. */
   styleField: string;
+  /** Шаблон стиля кнопки. */
   styleTemplate: string;
+  /** Число Inline кнопок в ряду, от одной до восьми. */
   columns: number;
 }
 
@@ -27,26 +39,28 @@ const DEFAULT_DYNAMIC_BUTTONS_CONFIG: DynamicButtonsConfig = {
   columns: 2,
 };
 
+/**
+ * Приводит непустое строковое поле к сохранённому значению.
+ * @param value - Исходное значение поля.
+ * @returns Строка без краевых пробелов или пустая строка.
+ */
 function toNonEmptyString(value: unknown): string {
   return typeof value === 'string' && value.trim() ? value.trim() : '';
 }
 
-function toColumns(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return DEFAULT_DYNAMIC_BUTTONS_CONFIG.columns;
-  }
-  const rounded = Math.trunc(value);
-  if (rounded < 1) return 1;
-  if (rounded > 6) return 6;
-  return rounded;
-}
-
+/**
+ * Выбирает поддерживаемый способ оформления.
+ * @param value - Сохранённое значение режима.
+ * @returns Режим оформления или отсутствие оформления.
+ */
 function toStyleMode(value: unknown): DynamicButtonsStyleMode {
   return value === 'field' || value === 'template' || value === 'none' ? value : 'none';
 }
 
 /**
- * Normalizes a dynamic buttons config and supports legacy field names.
+ * Нормализует настройки динамических Inline кнопок и прежние названия полей.
+ * @param value - Сохранённые настройки кнопок.
+ * @returns Настройки с шириной до восьми или null при отсутствии настроек.
  */
 export function normalizeDynamicButtonsConfig(value: unknown): DynamicButtonsConfig | null {
   if (!value || typeof value !== 'object') {
@@ -62,7 +76,7 @@ export function normalizeDynamicButtonsConfig(value: unknown): DynamicButtonsCon
     styleMode: toStyleMode(config.styleMode),
     styleField: toNonEmptyString(config.styleField),
     styleTemplate: toNonEmptyString(config.styleTemplate),
-    columns: toColumns(config.columns),
+    columns: normalizeKeyboardColumns(config.columns),
   };
 
   if (
@@ -81,10 +95,20 @@ export function normalizeDynamicButtonsConfig(value: unknown): DynamicButtonsCon
   return normalized;
 }
 
+/**
+ * Проверяет наличие заполненных настроек динамических кнопок.
+ * @param value - Сохранённые настройки.
+ * @returns Признак наличия настроек.
+ */
 export function hasDynamicButtonsConfig(value: unknown): value is DynamicButtonsConfig {
   return normalizeDynamicButtonsConfig(value) !== null;
 }
 
+/**
+ * Определяет необходимость генерации динамической Inline клавиатуры.
+ * @param params - Настройки узла.
+ * @returns Признак включённой динамической клавиатуры.
+ */
 export function shouldUseDynamicButtons(
   params: { enableDynamicButtons?: boolean; dynamicButtons?: unknown; keyboardType?: string } | null | undefined
 ): boolean {

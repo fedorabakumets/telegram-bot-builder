@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@t
 import { afterEach, expect, it, vi } from 'vitest';
 import { CodePanel } from '../code/panel/CodePanel';
 import { useSidebarImportHandler } from '../sidebar/hooks/use-sidebar-import-handler';
+import { exportProjectJson } from './project-transfer';
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
@@ -12,6 +13,18 @@ const scenario = {
   sheets: [{ id: 'first', name: 'Основной', nodes: [] }, { id: 'draft', name: 'Локальная правка', nodes: [] }],
 };
 const portableSpec = { openapi: '3.1.0', info: { title: 'Склад', version: '2' }, paths: {} };
+
+/** Экспорт переносит актуальные настройки в сценарий и удаляет сброшенные значения из черновика. */
+it.each([false, true])('обновляет настройки встроенных операций без копирования документа (оболочка %s)', async wrapped => {
+  const builtinApiSettings = [{ collectionId: 'telegram', method: 'POST', path: '/getUpdates', fields: [{ in: 'query', name: 'offset' }] }];
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ apiCollections: [], builtinApiSettings }))
+    .mockResolvedValueOnce(Response.json({ apiCollections: [], builtinApiSettings: [] }));
+  const original = wrapped ? { name: 'Проект', data: scenario } : scenario;
+  const json = await exportProjectJson(JSON.stringify(original), 14);
+  const exported = JSON.parse(json);
+  expect(exported.data ?? exported).toEqual({ ...scenario, builtinApiSettings });
+  expect(JSON.parse(await exportProjectJson(json, 14))).toEqual(original);
+});
 
 afterEach(() => {
   cleanup();

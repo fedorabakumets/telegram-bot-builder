@@ -48,6 +48,9 @@ function closeAttempt(scope: string) {
   attempt.worker.close();
 }
 
+/** После отключения или удаления карточки завершает отложенный вход по телефону. */
+export { closeAttempt as cancelProjectTelegramPhoneAuth };
+
 /**
  * Отправляет код и сохраняет параметры до следующих этапов.
  * @param scope - Ключ пользователя, проекта и аккаунта.

@@ -14,7 +14,10 @@
 
 import fs from 'fs';
 import { execSync } from 'child_process';
+import { deepStrictEqual } from 'node:assert';
 import { generatePythonCode } from '../bot-generator.ts';
+import { generateKeyboard } from '../templates/keyboard/keyboard.renderer.ts';
+import type { Button, KeyboardTemplateParams } from '../templates/keyboard/keyboard.params.ts';
 
 /** Результат теста */
 type Result = { id: string; name: string; passed: boolean; note: string };
@@ -98,9 +101,10 @@ def InlineKeyboardButton(text, callback_data, **kw):
 
 /**
  * Создаёт минимальный project.json с узлами из сценария новый.json
+ * @param columns - Число колонок динамической клавиатуры.
  * @returns Объект проекта с projects-msg и projects-keyboard
  */
-function makeNewBotProject() {
+function makeNewBotProject(columns = 1) {
   return {
     sheets: [{
       id: 'sheet1', name: 'Test',
@@ -112,7 +116,7 @@ function makeNewBotProject() {
         },
         {
           id: 'projects-keyboard', type: 'keyboard', position: { x: 500, y: 0 },
-          data: { keyboardType: 'inline', buttons: [], enableDynamicButtons: true, dynamicButtons: { columns: 1, arrayPath: '', styleMode: 'none', styleField: '', textTemplate: '📁 {name}', styleTemplate: '', sourceVariable: 'projects', callbackTemplate: 'project_{id}' }, oneTimeKeyboard: false, resizeKeyboard: true },
+          data: { keyboardType: 'inline', buttons: [], enableDynamicButtons: true, dynamicButtons: { columns, arrayPath: '', styleMode: 'none', styleField: '', textTemplate: '📁 {name}', styleTemplate: '', sourceVariable: 'projects', callbackTemplate: 'project_{id}' }, oneTimeKeyboard: false, resizeKeyboard: true },
         },
       ],
     }],
@@ -306,6 +310,73 @@ else:
   const out = runPython(script, 'b04');
   ok(out.includes('btn_callback: project_42'), `Неверный callback: ${out}`);
   ok(out.includes('Мой проект'), `Текст кнопки не содержит "Мой проект": ${out}`);
+});
+
+/** Старая конфигурация 12 колонок для проверки ограничения до восьми для всех сценариев исполнения на настоящем aiogram. */
+const wideDynamicKeyboard = {
+  keyboardType: 'inline',
+  enableDynamicButtons: true,
+  dynamicButtons: {
+    sourceVariable: 'projects', arrayPath: '', textTemplate: 'Проект {id}',
+    callbackTemplate: 'project_{id}', styleMode: 'none', styleField: '', styleTemplate: '', columns: 12,
+  },
+} satisfies KeyboardTemplateParams;
+
+/** Идентификаторы динамических кнопок в исходном порядке. */
+const projectCallbacks = Array.from({ length: 13 }, (_, index) => `project_${index + 1}`);
+
+/**
+ * Выполняет код клавиатуры на настоящем aiogram и возвращает callback каждой строки.
+ * @param generated - Сгенерированный Python-код клавиатуры.
+ * @param label - Метка временного файла.
+ * @returns Ряды callback в порядке выдачи сообщения.
+ */
+function wideCallbackRows(generated: string, label: string): string[][] {
+  const output = runPython(String.raw`
+import re
+import json
+from aiogram.types import InlineKeyboardButton
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+user_id = 123
+user_data = {user_id: {'projects': [{'id': index, 'name': f'Проект {index}'} for index in range(1, 14)]}}
+all_user_vars = dict(user_data[user_id])
+
+def replace_variables_in_text(template, variables, filters):
+    return re.sub(r'\{(\w+)\}', lambda match: str(variables.get(match.group(1), match.group(0))), template)
+
+${generated}
+
+print(json.dumps([[button.callback_data for button in row] for row in keyboard.inline_keyboard]))
+`, label);
+  return JSON.parse(output) as string[][];
+}
+
+/** Полные типизированные статические кнопки для проверки их порядка относительно динамических. */
+const staticButtons = Array.from({ length: 13 }, (_, index): Button => ({
+  id: `static_${index + 1}`, text: `Кнопка ${index + 1}`, action: 'goto',
+  target: `static_${index + 1}`,
+  buttonType: 'normal', skipDataCollection: false, hideAfterClick: false,
+}));
+
+console.log('\n══ Блок C: ограничение до 8 колонок на настоящем aiogram ════════════════════════════');
+
+test('C01', 'раскладывает 13 динамических кнопок на ряды 8 + 5', () => {
+  const generated = extractDynamicBlock(gen(makeNewBotProject(12)));
+  deepStrictEqual(wideCallbackRows(generated, 'c01'), [projectCallbacks.slice(0, 8), projectCallbacks.slice(8)]);
+});
+
+test('C02', 'сохраняет широкие статические ряды до и после блока динамических кнопок', () => {
+  const ids = staticButtons.map(button => button.id);
+  const rows = [ids.slice(0, 12), ['__dynamic__'], ids.slice(12)].map(buttonIds => ({ buttonIds }));
+  const generated = generateKeyboard({ ...wideDynamicKeyboard, buttons: staticButtons, keyboardLayout: { autoLayout: false, columns: 12, rows } });
+  deepStrictEqual(wideCallbackRows(generated, 'c02'), [ids.slice(0, 8), ids.slice(8, 12), projectCallbacks.slice(0, 8), projectCallbacks.slice(8), ids.slice(12)]);
+});
+
+test('C03', 'сохраняет широкий динамический ряд в старой раскладке без служебного ряда', () => {
+  const buttons = staticButtons.slice(0, 2);
+  const generated = generateKeyboard({ ...wideDynamicKeyboard, buttons, keyboardLayout: { autoLayout: true, columns: 2, rows: [] } });
+  deepStrictEqual(wideCallbackRows(generated, 'c03'), [projectCallbacks.slice(0, 8), projectCallbacks.slice(8), buttons.map(button => button.id)]);
 });
 
 // ══ Итог ══════════════════════════════════════════════════════════════════════

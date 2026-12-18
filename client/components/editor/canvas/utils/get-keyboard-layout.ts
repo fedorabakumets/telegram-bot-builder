@@ -7,6 +7,7 @@
  */
 
 import { KeyboardLayout } from '@/components/editor/properties/types/keyboard-layout';
+import { getMaxKeyboardColumns, normalizeKeyboardColumns } from '@shared/keyboard-layout-limits';
 
 /** Минимальная ширина узла keyboard на холсте (px), эквивалент `w-80` */
 export const KEYBOARD_NODE_MIN_WIDTH = 320;
@@ -38,6 +39,7 @@ const KEYBOARD_BUTTON_INNER_PADDING = 52;
  * @param buttons - Массив кнопок
  * @param keyboardLayout - Раскладка клавиатуры (опционально)
  * @param defaultColumns - Количество колонок по умолчанию (2)
+ * @param keyboardType - Тип клавиатуры для ограничения ширины ряда: Inline 8, Reply 12
  * @returns Массив рядов с кнопками
  *
  * @example
@@ -48,7 +50,8 @@ const KEYBOARD_BUTTON_INNER_PADDING = 52;
 export function getKeyboardRows<T extends { id: string }>(
   buttons: T[],
   keyboardLayout?: KeyboardLayout,
-  defaultColumns: number = 2
+  defaultColumns: number = 2,
+  keyboardType: string = 'inline',
 ): T[][] {
   if (!buttons || buttons.length === 0) return [];
 
@@ -61,8 +64,9 @@ export function getKeyboardRows<T extends { id: string }>(
         .map(id => buttons.find(b => b.id === id))
         .filter((b): b is T => b !== undefined);
       
-      if (rowButtons.length > 0) {
-        rows.push(rowButtons);
+      const maxColumns = getMaxKeyboardColumns(keyboardType);
+      for (let index = 0; index < rowButtons.length; index += maxColumns) {
+        rows.push(rowButtons.slice(index, index + maxColumns));
       }
     }
     
@@ -70,7 +74,7 @@ export function getKeyboardRows<T extends { id: string }>(
   }
 
   // Автоматическое распределение
-  const columns = keyboardLayout?.columns || defaultColumns;
+  const columns = normalizeKeyboardColumns(keyboardLayout?.columns ?? defaultColumns, keyboardType);
   const rows: T[][] = [];
   
   for (let i = 0; i < buttons.length; i += columns) {

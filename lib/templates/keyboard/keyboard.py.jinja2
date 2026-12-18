@@ -28,6 +28,13 @@
 {%- if allowMultipleSelection %}2{%- elif total >= 6 %}2{%- else %}1{%- endif -%}
 {%- endmacro -%}
 
+{# Расширяет только конкретный сборщик, когда выбранный ряд шире стандартной границы aiogram. #}
+{%- macro widenKeyboardBuilder(columns, standardWidth, indent='') -%}
+{%- if columns > standardWidth %}
+{{ indent }}builder.max_width = {{ columns }}
+{%- endif -%}
+{%- endmacro -%}
+
 {%- macro generateDynamicInlineKeyboardCode(dynamicButtons, indent='', initializeBuilder=true, finalizeKeyboard=true) -%}
 {%- set sourceVariable = dynamicButtons.sourceVariable or '' -%}
 {%- set arrayPath = dynamicButtons.arrayPath or '' -%}
@@ -36,7 +43,9 @@
 {%- set styleMode = dynamicButtons.styleMode or 'none' -%}
 {%- set styleField = dynamicButtons.styleField or '' -%}
 {%- set styleTemplate = dynamicButtons.styleTemplate or '' -%}
-{%- set columns = dynamicButtons.columns or 2 -%}
+{# Динамические Inline ряды всегда ограничены восемью кнопками. #}
+{%- set rawColumns = dynamicButtons.columns or 2 -%}
+{%- set columns = 8 if rawColumns > 8 else (1 if rawColumns < 1 else rawColumns) -%}
 {{ indent }}import json as _json
 {{ indent }}def _resolve_dynamic_path(_value, _path):
 {{ indent }}    if _path is None or str(_path).strip() == '':
@@ -141,7 +150,7 @@
 {%- endif %}
 {%- endmacro -%}
 
-{%- macro generateAdjustCode(keyboardLayout, buttons, allowMultipleSelection=False, indent='') -%}
+{%- macro generateAdjustCode(keyboardLayout, buttons, allowMultipleSelection=False, indent='', requestedWidth=0) -%}
 {%- if keyboardLayout and not keyboardLayout.autoLayout and keyboardLayout.rows and keyboardLayout.rows|length > 0 -%}
 {%- set _m_counts = [] -%}
 {%- set _m_comments = [] -%}
@@ -155,14 +164,14 @@
 {%- for comment in _m_comments %}
 {{ indent }}# {{ comment }}
 {%- endfor %}
-{{ indent }}builder.adjust({{ _m_counts|join(', ') }})
+{{ indent }}builder.adjust({{ adjustStr or _m_counts|join(', ') }})
 {%- else -%}
 {%- set cols = calculateOptimalColumns(buttons, allowMultipleSelection) %}
 {{ indent }}builder.adjust({{ cols }})
 {%- endif -%}
 {%- elif keyboardLayout and keyboardLayout.autoLayout and keyboardLayout.columns %}
-{{ indent }}# Авто-раскладка: {{ keyboardLayout.columns }} колонок
-{{ indent }}builder.adjust({{ keyboardLayout.columns }})
+{{ indent }}# Авто-раскладка: {{ requestedWidth }} колонок
+{{ indent }}builder.adjust({{ adjustStr or requestedWidth }})
 {%- else -%}
 {%- set cols = calculateOptimalColumns(buttons, allowMultipleSelection) %}
 {{ indent }}builder.adjust({{ cols }})
@@ -183,6 +192,21 @@
 {%- set multiSelectVariable = multiSelectVariable or ('multi_select_' ~ effectiveNodeId) -%}
 {%- set hasMedia = (imageUrl is defined and imageUrl and (imageUrl|trim)|length > 0) or documentUrl or videoUrl or audioUrl -%}
 {%- set shuffleButtons = shuffleButtons or false -%}
+{# Ширину ручной раскладки определяют размеры рядов, а не сохранённый пресет. #}
+{%- set requestedLayoutWidth = 0 -%}
+{%- if adjustStr -%}
+  {%- for size in adjustStr.split(',') -%}
+    {%- if (size|int) > requestedLayoutWidth -%}
+      {%- set requestedLayoutWidth = size|int -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- elif keyboardLayout and keyboardLayout.autoLayout and keyboardLayout.columns -%}
+  {%- set requestedLayoutWidth = keyboardLayout.columns|int -%}
+{%- endif -%}
+
+{# Повторно ограничиваем ширину для включений шаблона без основного рендерера. #}
+{%- set maxLayoutWidth = 12 if keyboardType == 'reply' else 8 -%}
+{%- set requestedLayoutWidth = maxLayoutWidth if requestedLayoutWidth > maxLayoutWidth else requestedLayoutWidth -%}
 
 {# ===== ГЕНЕРАЦИЯ КЛАВИАТУРЫ ===== #}
 {%- if enableDynamicButtons and dynamicButtons and keyboardType == 'inline' %}
@@ -221,7 +245,9 @@
 {# Только динамические кнопки #}
 {{ generateDynamicInlineKeyboardCode(dynamicButtons, indent) }}
 {%- if buttons|length > 0 %}
-{# Добавляем статические кнопки после динамических с учётом keyboardLayout #}
+{# Сохраняем динамические ряды отдельно от раскладки статических кнопок. #}
+{{ indent }}_dynamic_builder = builder
+{{ indent }}builder = InlineKeyboardBuilder()
 {%- for btn in buttons %}
 {%- if btn.action == 'goto' or btn.action == 'complete' %}
 {{ indent }}builder.add(InlineKeyboardButton(text=replace_variables_in_text({% if projectId %}get_content("{{ nodeId }}.btn.{{ btn.id }}", {{ btn.text|format_python_text }}){% else %}{{ btn.text|format_python_text }}{% endif %}, all_user_vars, user_data.get(user_id, {}).get("_variable_filters", {})), callback_data={% if btn.customCallbackData and '{' in btn.customCallbackData %}replace_variables_in_text("{{ btn.customCallbackData }}", all_user_vars, {}){% else %}"{{ btn.customCallbackData or btn.target or btn.id or 'no_action' }}"{% endif %}{% if btn.style %}, style="{{ btn.style }}"{% endif %}))
@@ -241,7 +267,9 @@
 {{ indent }}for _btn in _btns_flat:
 {{ indent }}    builder.add(_btn)
 {%- endif %}
-{{ generateAdjustCode(keyboardLayout, buttons, allowMultipleSelection, indent) }}
+{{ generateAdjustCode(keyboardLayout, buttons, allowMultipleSelection, indent, requestedLayoutWidth) }}
+{{ indent }}_dynamic_builder.attach(builder)
+{{ indent }}builder = _dynamic_builder
 {{ indent }}keyboard = builder.as_markup()
 {%- endif %}
 {%- endif %}
@@ -314,7 +342,7 @@
 {%- if adjustStr %}
 {{ indent }}builder.adjust({{ adjustStr }})
 {%- elif keyboardLayout and keyboardLayout.autoLayout and keyboardLayout.columns %}
-{{ indent }}builder.adjust({{ keyboardLayout.columns }})
+{{ indent }}builder.adjust({{ requestedLayoutWidth }})
 {%- else %}
 {%- set _cols = calculateOptimalColumns(buttons, allowMultipleSelection) %}
 {{ indent }}builder.adjust({{ _cols }})
@@ -349,10 +377,11 @@
 {{ indent }}builder.add(KeyboardButton(text=replace_variables_in_text({% if projectId %}get_content("{{ nodeId }}.btn.{{ btn.id }}", {{ btn.text|format_python_text }}){% else %}{{ btn.text|format_python_text }}{% endif %}, all_user_vars, user_data.get(user_id, {}).get("_variable_filters", {})){% if btn.style %}, style="{{ btn.style }}"{% endif %}))
 {%- endif %}
 {%- endfor %}
+{{- widenKeyboardBuilder(requestedLayoutWidth, 10, indent) }}
 {%- if adjustStr %}
 {{ indent }}builder.adjust({{ adjustStr }})
 {%- elif keyboardLayout and keyboardLayout.autoLayout and keyboardLayout.columns %}
-{{ indent }}builder.adjust({{ keyboardLayout.columns }})
+{{ indent }}builder.adjust({{ requestedLayoutWidth }})
 {%- else %}
 {%- set _cols2 = calculateOptimalColumns(buttons, allowMultipleSelection) %}
 {{ indent }}builder.adjust({{ _cols2 }})

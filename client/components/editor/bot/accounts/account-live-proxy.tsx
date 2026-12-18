@@ -1,5 +1,5 @@
 /** @fileoverview Настройка прокси подключаемого Telegram-аккаунта. */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiRequest } from '@/queryClient';
@@ -13,6 +13,8 @@ interface AccountLiveProxyProps {
   url: string;
   /** Перечитывает сохранённые параметры. */
   onSaved: () => void;
+  /** Блокирует удаление во время проверки и сохранения прокси. */
+  onPending?: (value: boolean) => void;
 }
 
 /**
@@ -20,9 +22,10 @@ interface AccountLiveProxyProps {
  * @param props - Карточка и её путь API.
  * @returns Поля прокси с действиями.
  */
-export function AccountLiveProxy({ account, url, onSaved }: AccountLiveProxyProps) {
+export function AccountLiveProxy({ account, url, onSaved, onPending }: AccountLiveProxyProps) {
   const [enabled, setEnabled] = useState(!!account.proxy);
   const [pending, setPending] = useState(false);
+  useEffect(() => { onPending?.(pending); return () => onPending?.(false); }, [pending, onPending]);
   const [result, setResult] = useState<{ /** Сообщение операции. */ message: string; /** Признак ошибки. */ error: boolean }>();
 
   /**

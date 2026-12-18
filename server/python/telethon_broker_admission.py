@@ -25,6 +25,7 @@ class ClientEntry:
     config_fingerprint: str  # Отпечаток настроек подключения.
     client: object  # Единственное соединение данной авторизации.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # Защита допуска и подключения.
+    connection_info_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # Объединение чтений IP без блокировки ботов.
     idle: asyncio.Event = field(default_factory=asyncio.Event)  # Завершение активных операций.
     users: int = 0  # Число активных операций всех ботов.
     pending: int = 0  # Число запросов, ожидающих допуска.

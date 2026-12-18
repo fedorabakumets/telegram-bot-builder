@@ -46,6 +46,30 @@ test('Каталог проекта выдерживает одновремен�
   const input = { name: 'Проект проверки', data: { version: 2, activeSheetId: 'stock',
     sheets: [{ id: 'stock', name: 'Склад', nodes: [node] }] } };
   const sourceProject = await createProjectWithCollections(input, []);
+  /** Переносится только выбор полей встроенного каталога без документа Telegram. */
+  await pool.query(await readFile(new URL('../../migrations/0052_builtin_api_fields.sql', import.meta.url), 'utf8'));
+  const { builtinMeta, getBuiltinDocument } = await import('./builtin-catalog.ts');
+  const { exportBuiltinApiSettings } = await import('./builtin-transfer.ts');
+  const setting = { collectionId: builtinMeta.id, path: '/getUpdates', method: 'POST', fields: [{ in: 'query', name: 'offset' }] };
+  const builtin = prepareProjectTransfer({ ...input.data, builtinApiSettings: [setting] }, undefined);
+  assert.deepEqual(builtin.data, input.data);
+  const imported = await createProjectWithCollections({ ...input, data: builtin.data }, builtin.collections, builtin.settings);
+  const cloned = await createProjectWithCollections(input, [], await exportBuiltinApiSettings(imported.id));
+  assert.deepEqual(await exportCollections(cloned.id), []);
+  assert.deepEqual(await exportBuiltinApiSettings(cloned.id), [setting]);
+  /** Явный импорт Telegram остаётся самостоятельным ресурсом и сохраняет свои настройки. */
+  const legacyDocument = structuredClone(getBuiltinDocument(builtinMeta.id));
+  legacyDocument.paths[setting.path].post['x-botcraft-visible-fields'] = setting.fields;
+  const legacy = await saveCollection(imported.id, 'legacy-telegram', parseOpenApi(JSON.stringify(legacyDocument)));
+  const legacyTransfer = prepareProjectTransfer(undefined, await exportCollections(imported.id));
+  const legacyCopy = await createProjectWithCollections(input, legacyTransfer.collections, await exportBuiltinApiSettings(imported.id));
+  const [copiedDocument] = await exportCollections(legacyCopy.id);
+  assert.deepEqual(copiedDocument.paths[setting.path].post['x-botcraft-visible-fields'], setting.fields);
+  assert.notEqual((await listCollections(legacyCopy.id))[0].id, legacy.meta.id);
+  assert.deepEqual(await exportBuiltinApiSettings(legacyCopy.id), [setting]);
+  assert.throws(() => prepareProjectTransfer({ builtinApiSettings: [setting, setting] }, undefined), { status: 422 });
+  assert.throws(() => prepareProjectTransfer({ builtinApiSettings: [{ ...setting, fields: [{ in: 'query', name: 'secret' }] }] }, undefined), { status: 422 });
+  await pool.query('DELETE FROM bot_projects WHERE id = ANY($1)', [[imported.id, cloned.id, legacyCopy.id]]);
   const spec = parseOpenApi(JSON.stringify({ openapi: '3.1.0', info: { title: 'Склад', version: '1' },
     paths: { '/stock': {
       get: { operationId: 'items', parameters: [{ $ref: '#/components/parameters/token' }] },

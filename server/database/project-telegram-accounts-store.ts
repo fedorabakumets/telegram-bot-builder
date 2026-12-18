@@ -11,7 +11,10 @@ export {
   DuplicateProjectTelegramSessionError, ProjectTelegramSessionReplacementError,
   setProjectTelegramAccountProxy, setProjectTelegramAccountSession, confirmProjectTelegramAccountSession,
 } from './project-telegram-account-credential-store';
-export { getProjectTelegramAccountSecrets, getProjectTelegramAccountForBot } from './project-telegram-account-credential-read';
+/** Проверки привязки и паузы для подготовки окружения и исполнения команд. */
+export {
+  getProjectTelegramAccountSecrets, getProjectTelegramAccountForBot, getProjectTelegramAccountIdForBot,
+} from './project-telegram-account-credential-read';
 export { ProjectTelegramAccountCutoverActiveError, ProjectTelegramAccountUnavailableForEditError } from './project-telegram-account-edit-lock';
 export { isProjectTelegramLegacySessionBlocked } from './project-telegram-account-legacy-guard';
 
@@ -33,9 +36,10 @@ export class InvalidProjectTelegramAccountBotsError extends Error {
 
 /** Перенесённая привязка меняется только операцией, которая координирует запуск Telegram. */
 export class ProjectTelegramAccountBindingLockedError extends Error {
-  /** Создаёт безопасное описание причины блокировки. */
-  constructor() {
-    super('Чтобы изменить перенесённую привязку, сначала выполните откат переноса');
+  /** Описывает запрет изменения привязки. @param paused - Привязка защищена паузой. */
+  constructor(paused = false) {
+    super(paused ? 'Перед изменением привязок возобновите сессию Telegram' :
+      'Чтобы изменить перенесённую привязку, сначала выполните откат переноса');
   }
 }
 
@@ -67,21 +71,7 @@ export async function getProjectTelegramAccount(projectId: number, accountId: nu
 }
 
 /**
- * Возвращает привязку для запуска бота без чтения секретов Telegram.
- * @param projectId - Проект бота.
- * @param botTokenId - Идентификатор токена бота.
- * @returns Идентификатор аккаунта или undefined.
- */
-export async function getProjectTelegramAccountIdForBot(projectId: number, botTokenId: number): Promise<number | undefined> {
-  const [row] = await db.select({ accountId: projectTelegramAccountBots.accountId })
-    .from(projectTelegramAccountBots).where(and(
-      eq(projectTelegramAccountBots.projectId, projectId), eq(projectTelegramAccountBots.botTokenId, botTokenId),
-    ));
-  return row?.accountId;
-}
-
-/**
- * Создаёт пустую карточку без сессии.
+ * Создаёт пустую карточку без сессии и паузы.
  * @param projectId - Проект для записи.
  * @param input - Название и необязательный номер.
  * @returns Созданная карточка.
@@ -92,7 +82,7 @@ export async function createProjectTelegramAccount(projectId: number, input: Cre
     .returning({ id: projectTelegramAccounts.id, name: projectTelegramAccounts.name });
   return {
     ...account, projectId, maskedPhone, telegramUserId: null, telegramName: null, telegramUsername: null,
-    status: 'disconnected', botIds: [], sessionKind: null, proxy: null,
+    status: 'disconnected', paused: false, botIds: [], sessionKind: null, proxy: null,
   };
 }
 
@@ -107,10 +97,15 @@ export function setProjectTelegramAccountBots(projectId: number, accountId: numb
   return db.transaction(async tx => {
     if (!(await lockTelegramAccountProject(tx, projectId))) return undefined;
     await assertProjectTelegramAccountEditable(tx, projectId);
-    const [account] = await readProjectTelegramAccounts(projectId, accountId, tx);
+    /** Под блокировкой проекта проверяем и целевую карточку, и прежних владельцев ботов. */
+    const accounts = await readProjectTelegramAccounts(projectId, undefined, tx);
+    const account = accounts.find(item => item.id === accountId);
     if (!account) return undefined;
 
     const selectedIds = [...new Set(botIds)];
+    if (account.paused || accounts.some(item => item.paused && item.botIds.some(id => selectedIds.includes(id)))) {
+      throw new ProjectTelegramAccountBindingLockedError(true);
+    }
     if (selectedIds.length && account.status !== 'connected') throw new ProjectTelegramAccountAuthorizationRequiredError();
     const cutovers = await tx.execute<{ account_id: number; bot_ids: number[] }>(sql`
       SELECT account_id, bot_ids FROM project_telegram_account_cutovers WHERE project_id = ${projectId} AND phase = 'shared-ready'

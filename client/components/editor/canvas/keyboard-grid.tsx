@@ -18,6 +18,8 @@ export interface KeyboardGridProps<T extends { id: string }> {
   keyboardLayout?: KeyboardLayout;
   /** Количество колонок по умолчанию */
   defaultColumns?: number;
+  /** Тип клавиатуры для ограничения ширины ряда */
+  keyboardType?: string;
   /** Класс для каждой кнопки */
   buttonClassName?: string;
   /** Рендер кнопки */
@@ -38,10 +40,11 @@ export function KeyboardGrid<T extends { id: string }>({
   buttons,
   keyboardLayout,
   defaultColumns = 2,
+  keyboardType = 'inline',
   buttonClassName = '',
   renderButton,
 }: KeyboardGridProps<T>) {
-  const rows = getKeyboardRows(buttons, keyboardLayout, defaultColumns);
+  const rows = getKeyboardRows(buttons, keyboardLayout, defaultColumns, keyboardType);
 
   if (rows.length === 0) return null;
 

@@ -1,7 +1,9 @@
-/** @fileoverview Список сохранённых API-коллекций и приглашение к первому импорту. */
+/** @fileoverview Поиск по встроенным и импортированным API-коллекциям. */
+import { useState } from 'react';
 import { ChevronRight, Upload } from 'lucide-react';
 import type { CollectionMeta } from '@shared/api-collections/types';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { CatalogReadError, collectionUrl, useCatalogQuery } from './catalog-request';
 
 /** Свойства списка сохранённых коллекций. */
@@ -20,6 +22,7 @@ interface CollectionListProps {
  * @returns Список коллекций или соответствующее состояние загрузки.
  */
 export function CollectionList({ projectId, onSelect, onImport }: CollectionListProps) {
+  const [search, setSearch] = useState('');
   const query = useCatalogQuery<{ /** Коллекции текущего проекта. */ items: CollectionMeta[] }>(collectionUrl(projectId));
   if (query.isError) return <CatalogReadError error={query.error} retry={() => void query.refetch()} />;
   if (!query.data) return <p role="status" className="text-sm text-muted-foreground">Загружаем коллекции…</p>;
@@ -32,12 +35,40 @@ export function CollectionList({ projectId, onSelect, onImport }: CollectionList
       {upload}
     </section>
   );
+  const term = search.trim().toLowerCase();
+  const matches = items.filter(item => item.title.toLowerCase().includes(term));
+  const groups = [
+    { title: 'Встроенные', items: matches.filter(item => item.builtin) },
+    { title: 'Мои коллекции', items: matches.filter(item => !item.builtin) },
+  ];
   return (
-    <section className="space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-semibold">Коллекции проекта</h3>
+        <Input type="search" aria-label="Поиск коллекций" placeholder="Поиск по названию"
+          className="min-w-0 flex-1 basis-52" value={search} onChange={event => setSearch(event.target.value)} />
         {upload}
       </div>
+      {!matches.length && <p role="status" className="text-sm text-muted-foreground">Коллекции не найдены</p>}
+      {groups.map(group => group.items.length > 0 && (
+        <section key={group.title} aria-label={group.title} className="space-y-2">
+          <h3 className="font-semibold">{group.title}</h3>
+          <CollectionRows items={group.items} onSelect={onSelect} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Отображает результаты одного раздела с выбором по идентификатору.
+ * @param props - Метаданные коллекций и обработчик выбора.
+ * @returns Список кнопок для открытия коллекций.
+ */
+function CollectionRows({ items, onSelect }: Pick<CollectionListProps, 'onSelect'> & {
+  /** Коллекции, прошедшие фильтр поиска. */
+  items: CollectionMeta[];
+}) {
+  return (
       <ul className="divide-y rounded-lg border">
         {items.map(item => (
           <li key={item.id}>
@@ -54,6 +85,5 @@ export function CollectionList({ projectId, onSelect, onImport }: CollectionList
           </li>
         ))}
       </ul>
-    </section>
   );
 }

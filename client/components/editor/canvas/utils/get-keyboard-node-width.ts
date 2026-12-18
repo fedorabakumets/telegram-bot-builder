@@ -23,6 +23,7 @@ export function getKeyboardNodeWidth(node: Node): number {
     params.previewButtons,
     params.keyboardLayout,
     params.defaultColumns,
+    params.effectiveKeyboardType,
   );
 
   return computeKeyboardNodeWidthFromRows(rows);

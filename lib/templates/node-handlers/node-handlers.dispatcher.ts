@@ -10,8 +10,9 @@
  */
 
 import { Node } from '@shared/schema';
+import { normalizeKeyboardColumns } from '@shared/keyboard-layout-limits';
 import { generateBroadcastHandler, generateStickerHandler, generateVoiceHandler, resolveMediaUrls } from './node-handlers.renderer';
-import { sortButtonsByLayout } from '../keyboard/keyboard.renderer';
+import { computeKeyboardRowWidths, sortButtonsByLayout } from '../keyboard/keyboard.renderer';
 import { generateMessage } from '../message/message.renderer';
 import { generateContactHandler, generateLocationHandler } from './contact-location.renderer';
 import { generateMessageHandlerFromNode } from '../message-handler';
@@ -166,14 +167,14 @@ function generateKeyboardHandler(node: Node): string {
     lines.push(`        for _btn in _btns_flat:`);
     lines.push(`            builder.add(_btn)`);
   }
-  if (layout && !layout.autoLayout && layout.rows?.length > 0) {
-    const counts = layout.rows.map((r: any) => (r.buttonIds || []).length).filter((n: number) => n > 0);
-    if (counts.length > 0) {
-      lines.push(`        builder.adjust(${counts.join(', ')})`);
-    }
-  } else {
-    const cols = layout?.columns || (buttons.length >= 6 ? 2 : 1);
-    lines.push(`        builder.adjust(${cols})`);
+  /** Используем те же размеры рядов при замене inline-клавиатуры в сообщении. */
+  const widths = computeKeyboardRowWidths(layout, 'inline');
+  if (!widths.length && !(layout && !layout.autoLayout && layout.rows?.length)) {
+    const defaultWidth = buttons.length >= 6 ? 2 : 1;
+    widths.push(layout?.columns ? normalizeKeyboardColumns(layout.columns, 'inline') : defaultWidth);
+  }
+  if (widths.length) {
+    lines.push(`        builder.adjust(${widths.join(', ')})`);
   }
 
   lines.push(

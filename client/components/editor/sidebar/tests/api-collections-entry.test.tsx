@@ -1,6 +1,6 @@
 /** @fileoverview Проверка раскрытия коллекций, поиска и безопасного добавления метода на текущий лист. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiCollectionsEntry } from '../components/api-collections-entry';
 import { watchCollectionSession } from '@/utils/collection-session-cache';
@@ -52,6 +52,19 @@ async function expand() {
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+/** Проверяет группировку независимо от порядка ответа и наличия флага у старых записей. */
+it('показывает встроенные API перед коллекциями проекта', async () => {
+  const telegram = { ...metadata, id: 'telegram', title: 'Telegram Bot API', builtin: true };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [metadata, telegram] })));
+  palette();
+  fireEvent.click(screen.getByRole('button', { name: 'API-коллекции' }));
+  const builtins = await screen.findByRole('region', { name: 'Встроенные' });
+  const personal = screen.getByRole('region', { name: 'Мои коллекции' });
+  expect(builtins.compareDocumentPosition(personal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(builtins).getByRole('button', { name: /Telegram Bot API/ })).toBeVisible();
+  expect(within(personal).getByRole('button', { name: /Склад/ })).toBeVisible();
+});
 
 it('загружает методы по раскрытию, находит по описанию и добавляет только выбранную HTTP-ноду', async () => {
   const request = serve(async () => Response.json(template));

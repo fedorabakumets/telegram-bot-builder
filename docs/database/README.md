@@ -40,7 +40,7 @@
 | [user_telegram_settings](./user_telegram_settings.md) | 9 | Таблица пользовательских настроек для Telegram Client API |
 | [project_api_collections](./project_api_collections.md) | 12 | Удаление проекта также удаляет все его коллекции. |
 | [project_telegram_account_bots](./project_telegram_account_bots.md) | 3 | Связь нескольких ботов с одним аккаунтом внутри проекта. |
-| [project_telegram_accounts](./project_telegram_accounts.md) | 15 | Telegram-аккаунты, принадлежащие проекту. |
+| [project_telegram_accounts](./project_telegram_accounts.md) | 16 | Telegram-аккаунты, принадлежащие проекту. |
 | [worker_processes](./worker_processes.md) | 8 | Таблица процессов воркеров — мониторинг Python worker pool |
 
 ---

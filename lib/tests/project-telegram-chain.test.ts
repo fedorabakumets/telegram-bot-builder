@@ -5,6 +5,8 @@ import { resolve } from 'node:path';
 import type { Server } from 'node:http';
 import express from 'express';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+/** Подключаем заглушки БД до загрузки маршрутов аккаунта. */
+import './project-telegram-connection-mocks';
 
 /** Управляемое состояние только синтетической записи раннера. */
 const state = vi.hoisted(() => ({ generation: 1, accountId: 81, desiredStatus: 'running', status: 'running' }));

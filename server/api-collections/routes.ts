@@ -8,8 +8,9 @@ import { sendTemporaryDatabaseError } from '../middleware/temporary-database-err
 import { decodeCollectionBody, readCollectionBody } from './import-body';
 import { createOperationHandler } from './operation-handler';
 import { createVisibleFieldsHandler, requireCollectionWrite } from './operation-visibility-handler';
-import { saveOperationVisibleFields } from './operation-visibility-store';
-import { exportCollections, getCollection, getCollectionDocument, listCollections, saveCollection } from './store';
+import { getCatalogDetail, listCatalog, readCatalogDocument, saveCatalogFields } from './catalog';
+import { exportBuiltinApiSettings } from './builtin-transfer';
+import { exportCollections, saveCollection } from './store';
 
 /** UUID коллекции, записанной и возвращённой хранилищем. */
 const collectionUuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -60,7 +61,7 @@ function safely(handler: (req: Request, res: Response) => Promise<void>): Reques
 export function registerApiCollectionRoutes(app: Express, requireDbReady: RequestHandler): void {
   const guard = [requireDbReady, validateProjectId, requireProjectAccess];
   app.get('/api/projects/:id/api-collections', ...guard, safely(async (req, res) => {
-    res.json({ items: await listCollections(Number(req.params.id)) });
+    res.json({ items: await listCatalog(Number(req.params.id)) });
   }));
   app.post('/api/projects/:id/api-collections', ...guard, requireCollectionWrite, readCollectionBody, safely(async (req, res) => {
     const parsed = parseOpenApi(decodeCollectionBody(req.body));
@@ -69,14 +70,17 @@ export function registerApiCollectionRoutes(app: Express, requireDbReady: Reques
     res.status(created ? 201 : 200).json(meta);
   }));
   app.get('/api/projects/:id/api-collections/export', ...guard, safely(async (req, res) => {
-    res.json({ apiCollections: await exportCollections(Number(req.params.id)) });
+    /** Встроенные операции переносятся по ссылке с настройками проекта. */
+    const id = Number(req.params.id);
+    const [apiCollections, builtinApiSettings] = await Promise.all([exportCollections(id), exportBuiltinApiSettings(id)]);
+    res.json({ apiCollections, builtinApiSettings });
   }));
   app.get('/api/projects/:id/api-collections/:collectionId/operation', ...guard, validateCollectionId,
-    safely(createOperationHandler(getCollectionDocument)));
+    safely(createOperationHandler(readCatalogDocument)));
   app.put('/api/projects/:id/api-collections/:collectionId/operation/visible-fields', ...guard,
-    validateCollectionId, requireCollectionWrite, readCollectionBody, safely(createVisibleFieldsHandler(saveOperationVisibleFields)));
+    validateCollectionId, requireCollectionWrite, readCollectionBody, safely(createVisibleFieldsHandler(saveCatalogFields)));
   app.get('/api/projects/:id/api-collections/:collectionId', ...guard, validateCollectionId, safely(async (req, res) => {
-    const detail = await getCollection(Number(req.params.id), req.params.collectionId);
+    const detail = await getCatalogDetail(Number(req.params.id), req.params.collectionId);
     if (!detail) {
       res.status(404).json({ code: 'COLLECTION_NOT_FOUND', message: 'Коллекция в этом проекте не найдена.' });
       return;

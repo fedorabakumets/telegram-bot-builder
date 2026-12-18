@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { keyboardParamsSchema } from '../keyboard/keyboard.schema';
 
 /** Схема для валидации параметров обработчика геолокации */
 export const mapParamsSchema = z.object({
@@ -30,6 +31,8 @@ export const mapParamsSchema = z.object({
 
   // --- Клавиатура ---
   keyboardType: z.enum(['inline', 'reply', 'none']).optional(),
+  /** Раскладка общих клавиатур BotCraft Studio. */
+  keyboardLayout: keyboardParamsSchema.shape.keyboardLayout,
   buttons: z.array(z.object({
     text: z.string(),
     action: z.string(),

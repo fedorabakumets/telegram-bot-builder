@@ -6,6 +6,7 @@ import { botProjects, projectApiCollections } from '@shared/schema';
 import { db } from '../database/db';
 import type { StorageBotProjectInput } from '../storages/storageTypes';
 import { collectionValues } from './store';
+import { extractBuiltinSettings, insertBuiltinSettings, type BuiltinSetting } from './builtin-transfer';
 
 /** Схема для записи вместе с вычисленным на сервере отпечатком. */
 interface TransferCollection {
@@ -32,7 +33,9 @@ export function prepareProjectTransfer(data: unknown, collections: unknown) {
     collections = apiCollections;
     pointer = '/data/apiCollections';
   }
-  if (collections === undefined) return { data, collections: [] as TransferCollection[] };
+  /** Выбор полей переносится и в проектах без импортированных файлов. */
+  const transfer = extractBuiltinSettings(data);
+  if (collections === undefined) return { ...transfer, collections: [] as TransferCollection[] };
   if (!Array.isArray(collections)) {
     throw new CollectionImportError(422, 'invalid_collections', 'Ожидается массив документов OpenAPI.', pointer);
   }
@@ -62,22 +65,24 @@ export function prepareProjectTransfer(data: unknown, collections: unknown) {
     const fingerprint = occurrence ? createHash('sha256').update(`${digest}:${occurrence}`).digest('hex') : digest;
     return { spec, fingerprint };
   });
-  return { data, collections: parsed };
+  return { ...transfer, collections: parsed };
 }
 
 /**
  * Сохраняет проект и его заново проверенные коллекции в одной транзакции.
  * @param input - Данные с установленным сервером владельцем.
  * @param collections - Результат проверки подготовленного пакета.
+ * @param settings - Выбор начальных полей встроенных операций.
  * @returns Новый проект с подтверждённым базой идентификатором.
  */
-export async function createProjectWithCollections(input: StorageBotProjectInput, collections: TransferCollection[]) {
+export async function createProjectWithCollections(input: StorageBotProjectInput, collections: TransferCollection[], settings: BuiltinSetting[] = []) {
   return db.transaction(async tx => {
     const [project] = await tx.insert(botProjects).values({ ...input, data: input.data ?? {} }).returning();
     // Драйвер сериализует индекс операций одной схемы за раз, даже при большом экспорте.
     for (const { spec, fingerprint } of collections) {
       await tx.insert(projectApiCollections).values(collectionValues(project.id, fingerprint, spec));
     }
+    await insertBuiltinSettings(tx, project.id, settings);
     return project;
   });
 }

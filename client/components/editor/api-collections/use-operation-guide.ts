@@ -19,14 +19,22 @@ export function operationResourceUrl(projectId: number, collectionId: string, op
 
 /**
  * Находит единственную операцию в одноимённых коллекциях; при неоднозначности оставляет ручной режим.
- * @param urls - Ресурсы текущего проекта с точным названием, методом и путём операции.
+ * @param resources - Сначала коллекции проекта, затем встроенные с тем же названием.
  * @param cache - Общий кэш ресурсов редактора.
  * @param signal - Отмена при уходе с операции или проекта.
  * @returns Описание операции либо отсутствие единственного совпадения.
  */
-async function findMatchingGuide(urls: string[], cache: QueryClient, signal: AbortSignal) {
+async function findMatchingGuide(resources: Array<{
+  /** Адрес операции в пределах открытого проекта. */
+  url: string;
+  /** Источник каталога для выбора приоритета. */
+  builtin: boolean;
+}>, cache: QueryClient, signal: AbortSignal) {
   let match: OperationTemplate | null = null;
-  for (const url of urls) {
+  let localMatch = false;
+  for (const { url, builtin } of resources) {
+    /** Старая нода сохраняет настройки импортированной операции при появлении встроенной. */
+    if (builtin && localMatch) return match;
     const stored = cache.getQueryState<OperationTemplate>([url]);
     try {
       const recent = stored?.status === 'success' && !stored.isInvalidated && stored.data && Date.now() - stored.dataUpdatedAt < freshness;
@@ -35,6 +43,7 @@ async function findMatchingGuide(urls: string[], cache: QueryClient, signal: Abo
       if (!recent) cache.setQueryData([url], candidate);
       if (match) return null;
       match = candidate;
+      localMatch = !builtin;
     } catch (error) {
       if (!(error instanceof HttpResponseError && error.status === 404)) throw error;
     }
@@ -63,17 +72,18 @@ export function useOperationGuide(projectId?: number, source?: OperationSource) 
     queryKey: [base || 'operation-collections-disabled'], enabled: lookup,
     queryFn: ({ signal }) => apiRequest('GET', base, undefined, { signal }), staleTime: freshness, retry: false,
   });
-  const urls = lookup && !list.isError && projectId && source ? (list.data?.items ?? [])
+  const resources = lookup && !list.isError && projectId && source ? (list.data?.items ?? [])
     .filter(item => item.title === source.collectionTitle && item.id !== source.collectionId)
-    .map(item => operationResourceUrl(projectId, item.id, source)) : [];
+    .map(item => ({ url: operationResourceUrl(projectId, item.id, source), builtin: !!item.builtin }))
+    .sort((a, b) => Number(a.builtin) - Number(b.builtin)) : [];
   const fallback = useQuery({
-    queryKey: [base, 'operation-guide-by-title', source?.collectionTitle, source?.method, source?.path, urls],
-    enabled: lookup && urls.length > 0,
-    queryFn: ({ signal }) => findMatchingGuide(urls, cache, signal), staleTime: freshness, retry: false,
+    queryKey: [base, 'operation-guide-by-title', source?.collectionTitle, source?.method, source?.path, resources],
+    enabled: lookup && resources.length > 0,
+    queryFn: ({ signal }) => findMatchingGuide(resources, cache, signal), staleTime: freshness, retry: false,
   });
   const guide = lookup ? (!list.isError && !fallback.isError ? fallback.data : undefined) : (direct.isError ? undefined : direct.data);
   const unavailable = enabled && !guide && (lookup
-    ? list.isError || (list.isSuccess && (!urls.length || fallback.isError || fallback.isSuccess))
+    ? list.isError || (list.isSuccess && (!resources.length || fallback.isError || fallback.isSuccess))
     : direct.isError);
   return { guide, unavailable };
 }

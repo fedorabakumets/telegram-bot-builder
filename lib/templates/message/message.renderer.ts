@@ -121,7 +121,7 @@ export function generateMessage(params: MessageTemplateParams): string {
   return renderPartialTemplate('message/message.py.jinja2', {
     ...validated,
     handlerContext: 'callback',
-    adjustStr: computeAdjustStr(params.keyboardLayout),
+    adjustStr: computeAdjustStr(params.keyboardLayout, useDynamicButtons ? 'inline' : params.keyboardType),
     userInputBlock,
     callbackPattern: params.callbackPattern || params.nodeId,
     messageSendRecipients: params.messageSendRecipients || [],

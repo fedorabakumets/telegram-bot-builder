@@ -12,6 +12,7 @@
     - editMessageIdManual: string — ID или {переменная}
     - editKeyboardMode: string    — 'keep' | 'remove' | 'node'
     - editKeyboardNodeId: string  — ID keyboard-узла
+  @param {number} maxKeyboardColumns - Допустимое число кнопок в ряду
 #}
 
 # Обработчики узлов edit_message
@@ -20,6 +21,9 @@
 {%- set sanitized_target_id = entry.targetNodeId | safe_name -%}
 {%- set _cb_pattern = entry.callbackPattern if entry.callbackPattern else entry.nodeId -%}
 {%- set _cb_is_dynamic = entry.callbackPattern and '{' in entry.callbackPattern -%}
+{%- set _edit_columns = entry.keyboardLayout.columns if entry.keyboardLayout else 2 -%}
+{# Динамический блок сохраняет собственную раскладку в пределах восьми колонок. #}
+{%- set _wide_dynamic = entry.keyboardEnableDynamicButtons and entry.keyboardDynamicButtons -%}
 
 {%- if _cb_is_dynamic %}
 {%- set _cb_static_prefix = entry.callbackPattern.split('{')[0] %}
@@ -93,8 +97,8 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
         _edit_rows = []
         {% for row in entry.keyboardLayout.rows %}
         _edit_row = [_edit_btn_map[bid] for bid in {{ row.buttonIds | tojson }} if bid in _edit_btn_map]
-        if _edit_row:
-            _edit_rows.append(_edit_row)
+        for _edit_offset in range(0, len(_edit_row), {{ maxKeyboardColumns }}):
+            _edit_rows.append(_edit_row[_edit_offset:_edit_offset + {{ maxKeyboardColumns }}])
         {% endfor %}
         _edit_markup = InlineKeyboardMarkup(inline_keyboard=_edit_rows)
         {% else %}
@@ -120,6 +124,11 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
             if _edit_text and _edit_cb:
                 _edit_builder.add(InlineKeyboardButton(text=_edit_text, callback_data=_edit_cb[:64]))
         _edit_builder.adjust({{ entry.keyboardDynamicButtons.columns }})
+        {% if _wide_dynamic %}
+        # Формируем статические ряды отдельно, сохраняя динамическую раскладку.
+        _edit_dynamic_rows = _edit_builder.export()
+        _edit_builder = InlineKeyboardBuilder()
+        {% endif %}
         {% endif %}
         {% for btn in entry.keyboardButtons %}
         {% if btn.action == 'url' %}
@@ -130,8 +139,12 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
         _edit_builder.add(InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data="{{ btn.id or 'btn' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %}))
         {% endif %}
         {% endfor %}
-        _edit_builder.adjust({{ entry.keyboardLayout.columns if entry.keyboardLayout else 2 }})
+        _edit_builder.adjust({{ _edit_columns }})
+        {% if _wide_dynamic %}
+        _edit_markup = InlineKeyboardMarkup(inline_keyboard=_edit_dynamic_rows + _edit_builder.export())
+        {% else %}
         _edit_markup = _edit_builder.as_markup()
+        {% endif %}
         {% endif %}
         {% elif entry.editKeyboardMode == 'keep' %}
         # Не восстанавливаем меню, снятое общим обработчиком hideAfterClick.
@@ -188,8 +201,8 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
         _edit_rows = []
         {% for row in entry.keyboardLayout.rows %}
         _edit_row = [_edit_btn_map[bid] for bid in {{ row.buttonIds | tojson }} if bid in _edit_btn_map]
-        if _edit_row:
-            _edit_rows.append(_edit_row)
+        for _edit_offset in range(0, len(_edit_row), {{ maxKeyboardColumns }}):
+            _edit_rows.append(_edit_row[_edit_offset:_edit_offset + {{ maxKeyboardColumns }}])
         {% endfor %}
         await bot.edit_message_reply_markup(chat_id=_chat_id, message_id=_msg_id, reply_markup=InlineKeyboardMarkup(inline_keyboard=_edit_rows))
         {% else %}
@@ -203,7 +216,7 @@ async def handle_callback_{{ sanitized_node_id }}(callback_query: types.Callback
         _edit_builder.add(InlineKeyboardButton(text=replace_variables_in_text({{ btn.text | format_python_text }}, _all_vars, {}), callback_data="{{ btn.id or 'btn' }}"{% if btn.style %}, style="{{ btn.style }}"{% endif %}))
         {% endif %}
         {% endfor %}
-        _edit_builder.adjust({{ entry.keyboardLayout.columns if entry.keyboardLayout else 2 }})
+        _edit_builder.adjust({{ _edit_columns }})
         await bot.edit_message_reply_markup(chat_id=_chat_id, message_id=_msg_id, reply_markup=_edit_builder.as_markup())
         {% endif %}
         {% else %}

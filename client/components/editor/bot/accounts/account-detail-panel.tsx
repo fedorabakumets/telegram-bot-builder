@@ -1,68 +1,26 @@
 /** @fileoverview Панель настроек Telegram-аккаунта проекта. */
 import { useId, useState } from 'react';
-import { apiRequest } from '@/queryClient';
-import { UserRound, X } from 'lucide-react';
+import { useAccountProfile } from './use-account-profile';
+import { AccountSessionPause } from './account-session-pause';
+import { Check, UserRound, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Checkbox } from '@/components/ui/checkbox';
+import { AccountBotBindings } from './account-bot-bindings';
 import { SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/utils/utils';
 import { AccountMockProxy } from './account-mock-proxy';
 import { AccountSessionImport } from './account-session-import';
 import { AccountProfileDetails } from './account-profile-details';
+import { AccountConnectionFields } from './account-connection-fields';
+import { AccountSessions } from './account-sessions';
+import { AccountRemovalActions } from './account-removal-actions';
 import { AccountLiveProxy } from './account-live-proxy';
 import { AccountLiveSession } from './account-live-session';
-import type { ProjectTelegramAccount } from '@shared/project-telegram-accounts';
-import type { MockAccountBot, MockAccountProxy, MockSessionKind, MockTelegramAccount } from './mock-account-types';
-
-/** Данные профиля для текущей открытой карточки. */
-export interface LiveProfile {
-  /** Идентификатор пользователя Telegram. */
-  id?: string;
-  /** Полный номер аккаунта. */
-  phone?: string | null;
-  /** Имя из Telegram. */
-  firstName?: string | null;
-  /** Фамилия из Telegram. */
-  lastName?: string | null;
-  /** Имя пользователя из Telegram. */
-  username?: string | null;
-  /** Аватар JPEG в Base64. */
-  avatar?: string | null;
-}
-
-/** Настройки и действия панели аккаунта. */
-interface AccountDetailPanelProps {
-  /** Аккаунт, открытый для настройки. */
-  account: MockTelegramAccount;
-  /** Боты, доступные в текущем проекте. */
-  bots: readonly MockAccountBot[];
-  /** Устанавливает состояние привязки одного бота. */
-  onToggleBot: (botId: string, selected: boolean) => void;
-  /** Запоминает выбранный формат демонстрационной сессии. */
-  onSessionImport: (kind: MockSessionKind) => void;
-  /** Обновляет параметры демонстрационного прокси. */
-  onProxyChange: (proxy: MockAccountProxy) => void;
-  /** Закрывает панель. */
-  onClose: () => void;
-  /** Использует доступный заголовок модальной панели на узком экране. */
-  compact?: boolean;
-  /** Рабочая карточка проекта, если включено реальное подключение. */
-  liveAccount?: ProjectTelegramAccount | null;
-  /** Пользователь может менять настройки. */
-  canManage?: boolean;
-  /** Бежит запись изменений привязок. */
-  busy?: boolean;
-  /** Путь API рабочей карточки. */
-  url?: string;
-  /** Перечитывает данные после успешного изменения. */
-  onSaved?: () => void;
-  /** Актуальный профиль, общий с плиткой на холсте. */
-  profile?: LiveProfile;
-  /** Передаёт обновлённый профиль рабочей области. */
-  onProfileLoaded: (profile: LiveProfile) => void;
-}
-
+import type { AccountDetailPanelProps } from './account-detail-types';
+import { useAccountPhone } from './use-account-phone';
+import { AccountPhone } from './account-phone';
+import { AccountSpamCheck } from './account-spam-check';
+export type { LiveProfile } from './account-detail-types';
 /**
  * Показывает фотографию аккаунта, привязки ботов, сессию и прокси.
  * @param props - Аккаунт и его доступные действия.
@@ -70,39 +28,33 @@ interface AccountDetailPanelProps {
  */
 export function AccountDetailPanel({
   account, bots, onToggleBot, onSessionImport, onProxyChange, onClose, compact,
-  liveAccount, canManage = true, busy, url, onSaved, profile, onProfileLoaded,
+  liveAccount, canManage = !liveAccount, busy, url, onSaved, onRemoved, profile, onProfileLoaded, phoneScope,
 }: AccountDetailPanelProps) {
-  const fieldId = useId();
   const headingId = useId();
   const connected = account.status === 'connected';
-  const bindingDisabled = !canManage || busy || (!!liveAccount && !connected);
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileError, setProfileError] = useState('');
-  const phone = profile ? profile.phone || 'Номер не указан' : account.maskedPhone;
+  const savedPhone = useAccountPhone(url, !!liveAccount && connected && canManage, phoneScope);
+  /** Пауза запрещает подключения, оставляя доступ к локальным данным карточки. */
+  const paused = !!liveAccount?.paused;
+  const [pauseBusy, setPauseBusy] = useState(false);
+  const offline = paused || pauseBusy;
+  const activeUrl = liveAccount && connected && canManage && !offline ? url : undefined;
+  const { profileLoading, profileError, setProfileError, fetchProfile } = useAccountProfile(activeUrl, onProfileLoaded);
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [proxyBusy, setProxyBusy] = useState(false);
+  /** Смена ключа закрывает показанные секреты и отменяет их чтение. */
+  const [fieldsRevision, setFieldsRevision] = useState(0);
+  const [spamStatus, setSpamStatus] = useState<{ /** Ключ аккаунта и подключения. */ key: string; /** Отсутствие ограничений. */ clear: boolean; /** Время проверки. */ checkedAt: string }>();
+  const phone = profile?.phone || savedPhone || (savedPhone === null ? '\u00a0' : account.maskedPhone || 'Номер не указан');
   const profileName = profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') : liveAccount?.telegramName;
   const heading = profileName?.trim() || account.name;
   const username = profile ? profile.username : liveAccount?.telegramUsername;
   const telegramId = profile?.id ?? liveAccount?.telegramUserId;
 
-  /** Загружает актуальные данные для показа в открытой панели. */
-  async function fetchProfile() {
-    if (!url || profileLoading) return;
-    setProfileLoading(true);
-    setProfileError('');
-    try {
-      onProfileLoaded(await apiRequest('POST', `${url}/profile`, {}));
-    } catch (error) {
-      setProfileError(error instanceof Error ? error.message : 'Не удалось получить профиль');
-    } finally {
-      setProfileLoading(false);
-    }
-  }
-
   return (
     <section className="flex h-full min-h-0 flex-1 flex-col" aria-labelledby={compact ? undefined : headingId}>
-      <header className="flex shrink-0 items-start gap-3 border-b border-border px-4 py-3">
+      <header className="flex shrink-0 items-start gap-2 border-b border-border px-3 py-2">
         <Avatar className="mt-0.5 size-9 shrink-0 rounded-lg border border-border">
-          <AvatarImage src={profile ? profile.avatar ? `data:image/jpeg;base64,${profile.avatar}` : undefined : account.avatarUrl} alt="" className="object-cover" />
+          <AvatarImage src={profile?.avatar ? `data:image/jpeg;base64,${profile.avatar}` : account.avatarUrl} alt="" className="object-cover" />
           <AvatarFallback className="rounded-lg text-muted-foreground">
             <UserRound className="size-4" aria-hidden="true" />
           </AvatarFallback>
@@ -111,22 +63,25 @@ export function AccountDetailPanel({
           {compact
             ? <SheetTitle className="truncate text-left text-sm" title={heading}>{heading}</SheetTitle>
             : <h2 id={headingId} className="truncate text-sm font-semibold" title={heading}>{heading}</h2>}
+          {/** При смене номера сбрасываем подсказку о копировании. */}
           {compact
-            ? <SheetDescription className="truncate text-left text-xs">{phone}</SheetDescription>
-            : <p className="truncate text-xs text-muted-foreground">{phone}</p>}
-          {liveAccount && connected && canManage && url && (
-            <Button type="button" variant="outline" size="sm" className="mt-2" disabled={profileLoading}
+            ? <SheetDescription className="truncate text-left text-xs"><AccountPhone key={phone} phone={phone} /></SheetDescription>
+            : <p className="truncate text-xs text-muted-foreground"><AccountPhone key={phone} phone={phone} /></p>}
+          {activeUrl && (
+            <div className="mt-1.5 flex flex-wrap items-start gap-1.5"><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={profileLoading} aria-label={profileLoading ? 'Загружаем профиль…' : profile ? 'Обновить профиль' : 'Показать профиль Telegram'}
               onClick={() => void fetchProfile()}>
-              {profileLoading ? 'Загружаем профиль…' : profile ? 'Обновить профиль' : 'Показать профиль Telegram'}
+              {profileLoading ? 'Загружаем…' : 'Профиль Telegram'}
             </Button>
-          )}
+              <AccountSpamCheck key={'spam:' + activeUrl + ':' + fieldsRevision} url={activeUrl} compact onResult={result => setSpamStatus(result ? { key: activeUrl + ':' + fieldsRevision, clear: result.status === 'clear', checkedAt: result.checkedAt } : undefined)} />
+            </div>)}
           {profileError && <p role="alert" className="mt-1 text-xs text-destructive">{profileError}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span role="status" className={cn('flex items-center gap-1.5', connected ? 'text-emerald-500' : 'text-muted-foreground')}>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span role="status" className={cn('flex items-center gap-1.5', paused ? 'text-amber-700 dark:text-amber-400' : connected ? 'text-emerald-500' : 'text-muted-foreground')}>
               <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-              {liveAccount ? connected ? 'Сессия подтверждена' : liveAccount.sessionKind ? 'Ожидает проверки' : 'Без сессии'
+              {paused ? 'Сессия на паузе' : liveAccount ? connected ? 'Сессия подтверждена' : liveAccount.sessionKind ? 'Ожидает проверки' : 'Без сессии'
                 : connected ? 'Подключён' : 'Отключён'}
             </span>
+            {connected && canManage && spamStatus?.key === url + ':' + fieldsRevision && <span title={'Проверено: ' + new Date(spamStatus.checkedAt).toLocaleString('ru-RU')} className={cn('inline-flex items-center gap-1.5', spamStatus.clear ? 'text-emerald-500' : 'text-muted-foreground')}>{spamStatus.clear && <Check className="size-3.5 shrink-0" aria-hidden="true" />}{spamStatus.clear ? 'Ограничений нет' : 'Статус не распознан'}</span>}
             {!liveAccount && <span className="text-muted-foreground">Демонстрационный режим</span>}
           </div>
         </div>
@@ -135,7 +90,6 @@ export function AccountDetailPanel({
           <X className="size-4" aria-hidden="true" />
         </Button>
       </header>
-
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4">
         {liveAccount ? (username || telegramId) && (
           <section aria-label="Данные аккаунта" className="space-y-2">
@@ -146,48 +100,24 @@ export function AccountDetailPanel({
             </div>
           </section>
         ) : <AccountProfileDetails account={account} />}
-        <fieldset className="min-w-0" disabled={bindingDisabled}>
-          <legend className="mb-2 text-sm font-semibold">Привязанные боты</legend>
-          {bots.length > 0 ? (
-            <>
-              <p className="mb-3 text-xs text-muted-foreground">{liveAccount && !connected ? 'Сначала подключите Telegram-аккаунт.'
-                : 'Выбор бота переносит сюда его привязку, если у него уже есть аккаунт.'}</p>
-              <ul className="divide-y divide-border rounded-lg border border-border">
-                {bots.map((bot) => {
-                  const id = `${fieldId}-${bot.id}`;
-                  return (
-                    <li key={bot.id} className="flex items-center gap-2 px-3 py-2 focus-within:bg-muted/30 hover:bg-muted/30">
-                      <Checkbox id={id} className="shrink-0" checked={account.botIds.includes(bot.id)} disabled={bindingDisabled}
-                        onCheckedChange={(checked) => onToggleBot(bot.id, checked === true)} />
-                      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-                        <span className="block truncate text-sm font-medium" title={bot.name}>{bot.name}</span>
-                        {bot.username && (
-                          <span className="block truncate text-xs text-muted-foreground">
-                            @{bot.username.replace(/^@/, '')}
-                          </span>
-                        )}
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">В проекте пока нет доступных ботов.</p>
-          )}
-        </fieldset>
+        {/** После выбора прокси обновляем данные аккаунта без закрытия карточки. */}
+        {liveAccount && connected && canManage && url && <AccountConnectionFields key={url + ':' + fieldsRevision} url={url} offline={offline} proxy={liveAccount.proxy} onProxySelected={() => { setProfileError(''); onSaved?.(); }} />}
+        {activeUrl && <AccountSessions key={'sessions:' + activeUrl + ':' + fieldsRevision} url={activeUrl} />}
+        <AccountBotBindings account={account} bots={bots} onToggleBot={onToggleBot}
+          liveAccount={liveAccount} canManage={canManage} busy={busy || pauseBusy} />
         {liveAccount ? canManage && url && onSaved && (
           connected ? (
-            <p className="text-xs text-muted-foreground">Сессия подтверждена. Изменение сессии и прокси уже подключённого аккаунта пока закрыто.</p>
+            <AccountSessionPause key={'pause:' + url} url={url} paused={paused} hasBots={liveAccount.botIds.length > 0}
+              busy={busy || profileLoading} onPending={setPauseBusy} onSaved={onSaved} />
           ) : (
             <>
-              {!liveAccount.sessionKind && <AccountLiveProxy account={liveAccount} url={url} onSaved={onSaved} />}
+              {!liveAccount.sessionKind && <AccountLiveProxy account={liveAccount} url={url} onSaved={onSaved} onPending={setProxyBusy} />}
               {liveAccount.sessionKind === 'legacy' ? (
                 <p className="text-sm text-muted-foreground">
                   {connected ? 'Используется сохранённая сессия Telegram.'
                     : 'Сессия сохранена. Проверка доступна после подтверждения закрытия прежнего подключения Telethon.'}
                 </p>
-              ) : <AccountLiveSession url={url} onSaved={onSaved} pendingVerification={!!liveAccount.sessionKind} />}
+              ) : <AccountLiveSession url={url} onSaved={onSaved} pendingVerification={!!liveAccount.sessionKind} onPending={setSessionBusy} />}
             </>
           )
         ) : (
@@ -195,6 +125,12 @@ export function AccountDetailPanel({
             <AccountSessionImport key={`session-${account.id}`} currentMethod={account.sessionKind ?? undefined} onImport={onSessionImport} />
             <AccountMockProxy key={`proxy-${account.id}`} proxy={account.proxy} onChange={onProxyChange} />
           </>
+        )}
+        {liveAccount && canManage && url && onSaved && (
+          <AccountRemovalActions key={url} url={url} name={heading}
+            botCount={liveAccount.botIds.length} busy={busy || pauseBusy || profileLoading || sessionBusy || proxyBusy}
+            onHideFields={() => setFieldsRevision(previous => previous + 1)}
+            onSaved={() => { onRemoved?.(); onSaved(); }} onClose={onClose} />
         )}
       </div>
     </section>

@@ -26,7 +26,8 @@ function displayAccount(account: ProjectTelegramAccount): MockTelegramAccount {
     id: String(account.id), name: account.telegramName?.trim() || account.name,
     maskedPhone: account.maskedPhone ?? 'Номер не указан',
     telegramUsername: account.telegramUsername, telegramId: account.telegramUserId,
-    status: account.status, botIds: account.botIds.map(id => `project-bot-${id}`),
+    status: account.status, paused: account.paused === true,
+    botIds: account.botIds.map(id => `project-bot-${id}`),
     sessionKind: account.sessionKind === 'legacy' ? null : account.sessionKind,
     proxy: account.proxy ? {
       enabled: true, type: account.proxy.type, host: account.proxy.host, port: String(account.proxy.port), status: 'idle',
@@ -67,6 +68,12 @@ export function useProjectTelegramAccounts(projectId: number | null | undefined,
   const live = query.data;
   const demo = actorId == null || query.data === null;
   const cards = live?.accounts.map(displayAccount) ?? [];
+  /** Сохраняем привязки на паузе и при открытии другой карточки. */
+  const pausedBots = new Map<string, string>();
+  for (const card of cards) {
+    if (card.paused) card.botIds.forEach(id => pausedBots.set(id, card.name));
+  }
+  const bots = pausedBots.size ? projectBots.map(bot => ({ ...bot, pausedAccountName: pausedBots.get(bot.id) })) : projectBots;
   /** Перезагружает только аккаунты выбранного проекта. */
   const refreshAccounts = () => cache.invalidateQueries({ queryKey });
   /**
@@ -113,6 +120,7 @@ export function useProjectTelegramAccounts(projectId: number | null | undefined,
     const tokenId = Number(botId.replace(/^project-bot-/, ''));
     const target = live?.accounts.find(account => account.id === Number(accountId));
     const source = live?.accounts.find(account => account.botIds.includes(tokenId));
+    if (target?.paused || source?.paused) return;
     if (target) void write('PUT', `/${target.id}/bots`, { botIds: [...new Set([...target.botIds, tokenId])] });
     else if (accountId === null && source) void write('PUT', `/${source.id}/bots`, { botIds: source.botIds.filter(id => id !== tokenId) });
   }
@@ -120,7 +128,7 @@ export function useProjectTelegramAccounts(projectId: number | null | undefined,
   return {
     ...mock,
     ...(demo ? {} : {
-      accounts: cards, bots: projectBots, selectedAccount, selectAccount, createAccount, changeBotAccount,
+      accounts: cards, bots, selectedAccount, selectAccount, createAccount, changeBotAccount,
       toggleBot: (id: string, botId: string) =>
         changeBotAccount(botId, cards.find(account => account.id === id)?.botIds.includes(botId) ? null : id),
     }),
@@ -129,5 +137,6 @@ export function useProjectTelegramAccounts(projectId: number | null | undefined,
     pending: !demo && query.isPending, busy: !!projectId && busyProjects.includes(projectId),
     error: !demo && query.isError ? query.error : null,
     selectedLiveAccount: demo ? null : live?.accounts.find(account => String(account.id) === selectedAccount?.id) ?? null,
+    liveAccounts: demo ? [] : live?.accounts ?? [],
   };
 }

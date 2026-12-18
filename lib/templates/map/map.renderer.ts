@@ -6,6 +6,7 @@
 import type { MapTemplateParams } from './map.params';
 import { mapParamsSchema } from './map.schema';
 import { renderPartialTemplate } from '../template-renderer';
+import { computeAdjustStr, sortButtonsByLayout } from '../keyboard/keyboard.renderer';
 
 /**
  * Генерация Python обработчика геолокации с валидацией параметров
@@ -21,5 +22,11 @@ export function generateMap(params: MapTemplateParams): string {
     requestUserLocation: params.requestUserLocation ?? false,
   });
 
-  return renderPartialTemplate('map/map.py.jinja2', { ...validated, handlerContext: 'callback' });
+  return renderPartialTemplate('map/map.py.jinja2', {
+    ...validated,
+    /** Передаёт ширину и порядок ручных рядов общему шаблону клавиатуры. */
+    buttons: sortButtonsByLayout(validated.buttons ?? [], validated.keyboardLayout),
+    adjustStr: computeAdjustStr(validated.keyboardLayout, validated.keyboardType),
+    handlerContext: 'callback',
+  });
 }

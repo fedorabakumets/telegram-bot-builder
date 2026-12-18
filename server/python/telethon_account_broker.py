@@ -13,6 +13,8 @@ from telethon_broker_operations import OPERATIONS
 from telethon_broker_profile import read_profile
 from telethon_broker_stdin import request_broker_shutdown
 from telethon_broker_health import readiness_handler
+from telethon_broker_http_connection import connection_info_handler
+from telethon_broker_http_revoke import revoke_authorizations_handler
 
 
 def build_app(secret, factory=create_client, config_parser=parse_config, blocked_accounts=None, ownership=None):
@@ -23,6 +25,8 @@ def build_app(secret, factory=create_client, config_parser=parse_config, blocked
         raise ValueError("Настоящий клиент Telegram требует распределённого владельца")
     expected = f"Bearer {secret}".encode()
     broker = TelethonClientBroker(factory)
+    # Отключение отменяет даже запросы, которые ещё ждут разрешения адреса прокси.
+    preparing = {}
     blocked = blocked_accounts if blocked_accounts is not None else BlockedAccounts()
 
     @web.middleware
@@ -87,7 +91,17 @@ def build_app(secret, factory=create_client, config_parser=parse_config, blocked
         session_account_id = account_id(document)
         if session_account_id in blocked:
             raise BrokerError("ACCOUNT_BLOCKED", "Подключение аккаунта заблокировано", 409)
-        fingerprint, config_fingerprint, config = await config_parser(document)
+        pending = preparing.setdefault(session_account_id, set())
+        token = object()
+        pending.add(token)
+        try:
+            fingerprint, config_fingerprint, config = await config_parser(document)
+            if preparing.get(session_account_id) is not pending:
+                raise BrokerError("ACCOUNT_CLOSING", "Подключение отменено", 409)
+        finally:
+            pending.discard(token)
+            if not pending and preparing.get(session_account_id) is pending:
+                del preparing[session_account_id]
         if session_account_id in blocked:
             raise BrokerError("ACCOUNT_BLOCKED", "Подключение аккаунта заблокировано", 409)
         return await broker.execute(session_account_id, fingerprint, config_fingerprint, config, operation)
@@ -112,6 +126,7 @@ def build_app(secret, factory=create_client, config_parser=parse_config, blocked
         """Освобождает соединение при изменении конфигурации или отключении аккаунта."""
         document = await body(request)
         target = account_id(document)
+        preparing.pop(target, None)
         block = document.get("block") is True
         if block:
             blocked.add(target)
@@ -134,6 +149,9 @@ def build_app(secret, factory=create_client, config_parser=parse_config, blocked
     app = web.Application(middlewares=[guard], client_max_size=64 * 1024)
     app.add_routes([web.get("/healthz", readiness_handler(broker, ownership)),
                     web.post("/v1/execute", execute), web.post("/v1/verify", verify),
+                    web.post("/v1/connection-info", connection_info_handler(broker, blocked, body)),
+                    web.post("/v1/authorizations", connection_info_handler(broker, blocked, body, "authorizations")),
+                    web.post("/v1/revoke-authorizations", revoke_authorizations_handler(broker, blocked, body)),
                     web.post("/v1/disconnect", disconnect)])
     app.on_cleanup.append(close)
     app.on_startup.append(start)

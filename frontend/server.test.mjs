@@ -67,3 +67,30 @@ test('различает прямой локальный HTTP и вход чер
     await close(backend);
   }
 });
+
+/** Проверяем прямой доступ через Railway и перенос ссылок с www. */
+test('canonical panel redirects', async () => {
+  const app = createFrontendServer({ backendUrl: 'http://127.0.0.1:1', distPath: os.tmpdir() });
+  const url = await listen(app);
+  try {
+    for (const host of ['telegram-bot-builder-e3u-production.up.railway.app', 'www.telegram-bot-builder.com']) {
+      const result = await new Promise((resolve, reject) => {
+        http.get(url + '/editor/77?tab=a%20b', { headers: { host } }, resolve).on('error', reject);
+      });
+      result.resume();
+      if (host.endsWith('.up.railway.app')) {
+        assert.equal(result.headers.location, undefined);
+        assert.notEqual(result.statusCode, 308);
+        continue;
+      }
+      assert.equal(result.statusCode, 308);
+      assert.equal(result.headers.location, 'https://telegram-bot-builder.com/editor/77?tab=a%20b');
+      /** Ссылка с указанием другого хоста не меняет домен назначения. */
+      const external = await new Promise((resolve, reject) => {
+        http.get(url + '//example.org/editor?tab=bot', { headers: { host } }, resolve).on('error', reject);
+      });
+      external.resume();
+      assert.equal(external.headers.location, 'https://telegram-bot-builder.com/editor?tab=bot');
+    }
+  } finally { await close(app); }
+});

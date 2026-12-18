@@ -17,6 +17,9 @@ import { getOwnerIdFromRequest } from "../../../telegram/auth-middleware";
 import { ensureContentTable } from "../../../services/content-table";
 import { broadcastProjectsChanged } from "../../../terminal/broadcastProjectsChanged";
 import { toProjectListItem } from "../project-list-dto";
+import { exportBuiltinApiSettings } from "../../../api-collections/builtin-transfer";
+import { createProjectWithCollections, prepareProjectTransfer } from "../../../api-collections/project-transfer";
+import { exportCollections } from "../../../api-collections/store";
 
 /**
  * Считает количество узлов и листов в data проекта
@@ -86,7 +89,12 @@ export async function duplicateProjectHandler(req: Request, res: Response): Prom
             sessionId: null,
         };
 
-        const project = await storage.createBotProject(projectData);
+        /** Пользовательские документы получают новые ID, общая схема переносится только выбором полей. */
+        const [settings, documents] = await Promise.all([exportBuiltinApiSettings(sourceId), exportCollections(sourceId)]);
+        const { collections } = prepareProjectTransfer(undefined, documents);
+        const project = settings.length || collections.length
+            ? await createProjectWithCollections(projectData, collections, settings)
+            : await storage.createBotProject(projectData);
         const persistence = { confirmed: true, method: 'returning', projectId: project.id, revision: project.revision };
         await res.locals.actionRequestCheckpoint?.({ id: project.id, name: project.name, revision: project.revision, persistence });
 

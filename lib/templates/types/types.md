@@ -36,7 +36,7 @@ const config: ConfigTemplateParams = {
 ```typescript
 interface KeyboardLayout {
   rows: KeyboardRow[];   // ряды кнопок
-  columns: number;       // количество колонок (1–6)
+  columns: number;       // количество колонок (Inline: 1–8, Reply: 1–12)
   autoLayout: boolean;   // автоматическая раскладка
 }
 
@@ -52,7 +52,7 @@ interface DynamicButtonsConfig {
   styleMode: 'field' | 'template' | 'none';
   styleField: string;         // Поле style внутри элемента массива
   styleTemplate: string;      // Шаблон style для runtime
-  columns: number;            // Количество колонок для inline keyboard
+  columns: number;            // Количество колонок для Inline (1–8)
 }
 ```
 
