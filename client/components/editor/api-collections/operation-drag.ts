@@ -40,9 +40,9 @@ export function startCollectionOperationDrag(transfer: DataTransfer, context: Om
  * @param sheetId - Активный лист целевого холста.
  * @returns Действие размещения либо undefined для неподходящего переноса.
  */
-export function takeCollectionOperationDrag(transfer: DataTransfer, projectId?: number, sheetId?: string): CollectionDrag['place'] | undefined {
+export function takeCollectionOperationDrag(transfer: DataTransfer, projectId?: number, sheetId?: string) {
   const drag = active;
-  if (!drag || transfer.getData(collectionOperationDragType) !== drag.id) return undefined;
+  if (!drag || transfer.getData(collectionOperationDragType) !== drag.id) return;
   active = undefined;
   return drag.projectId === projectId && drag.sheetId === sheetId ? drag.place : undefined;
 }

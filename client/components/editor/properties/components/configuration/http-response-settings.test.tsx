@@ -23,7 +23,6 @@ const success: NonNullable<OperationTemplate['successResponse']> = {
 
 afterEach(cleanup);
 
-/** Ищет элементы по точному доступному имени, поддерживаемому запросом роли. */
 it('показывает подписи полей и обновляет пояснение при смене переменной', () => {
   const update = vi.fn();
   const view = render(<HttpResponseSettings data={fromCollection} successResponse={success} onUpdate={update} />);
@@ -74,7 +73,6 @@ it('для ответа без схемы и ручного API использу
   expect(view.container).not.toHaveTextContent('tracking_id');
 });
 
-/** Проверяет значения переменной через поле с точным доступным именем. */
 it('различает отсутствующее имя старой ноды и явно очищенную переменную', () => {
   const view = render(<HttpResponseSettings data={{ ...manual, httpRequestResponseVariable: undefined }} onUpdate={vi.fn()} />);
   const input = screen.getByRole('textbox', { name: 'Ответ сохранить в' });
@@ -87,7 +85,6 @@ it('различает отсутствующее имя старой ноды �
   expect(view.container).not.toHaveTextContent('{response}');
 });
 
-/** Находит пакетное поле по роли и его полному доступному имени. */
 it('в пакетном режиме редактирует переменную списка результатов', () => {
   const update = vi.fn();
   render(<HttpResponseSettings data={{ ...manual, httpRequestBatchEnabled: true, httpRequestBatchResultVariable: 'parcels' }}

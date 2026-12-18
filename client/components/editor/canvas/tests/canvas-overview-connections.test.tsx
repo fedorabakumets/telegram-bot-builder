@@ -8,8 +8,7 @@ import { overviewTestNode, OverviewSizeObserver } from './node-overview-fixture'
 beforeEach(() => { OverviewSizeObserver.instances = []; vi.stubGlobal('ResizeObserver', OverviewSizeObserver); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-/** Обзорный слой упрощает связи, сохраняя прогретые тела видимых нод. */
-it('сохраняет путь связи, тела видимых нод и измеренные размеры при уменьшении масштаба', () => {
+it('сохраняет путь связи и измеренные размеры при уменьшении детализации и возврате полного масштаба', () => {
   const base = overviewTestNode();
   const source = { ...base, data: { ...base.data, enableAutoTransition: true, autoTransitionTo: 'overview-target' } } as Node;
   const target = { id: 'overview-target', type: 'delay', position: { x: 650, y: 220 }, data: { buttons: [], delay: 5 } } as unknown as Node;
@@ -31,19 +30,19 @@ it('сохраняет путь связи, тела видимых нод и и
   const view = render(content(100));
   const line = () => view.container.querySelector('path[marker-end]')!;
   const path = line().getAttribute('d');
-  const media = view.container.querySelector('img');
-  expect(media).not.toBeNull();
-  const fullPaths = view.container.querySelectorAll('svg path').length;
+  /** Подробности видимой карточки не заменяются при упрощении слоя связей. */
+  const image = view.container.querySelector('[data-canvas-node] img');
+  expect(image).not.toBeNull();
+  const fullPaths = view.container.querySelectorAll('[data-canvas-connections] path').length;
   expect(path).toBeTruthy();
   view.rerender(content(1));
   expect(line().getAttribute('d')).toBe(path);
-  expect(view.container.querySelectorAll('svg path').length).toBeLessThan(fullPaths);
-  expect(view.container.querySelector('[data-node-overview="true"]')).toBeNull();
-  expect(view.container.querySelector('img')).toBe(media);
+  expect(view.container.querySelectorAll('[data-canvas-connections] path').length).toBeLessThan(fullPaths);
+  expect(view.container.querySelector('[data-canvas-node] img')).toBe(image);
   expect(JSON.stringify([...nodeSizes])).toBe(originalSizes);
   view.rerender(content(100));
   expect(line().getAttribute('d')).toBe(path);
-  expect(view.container.querySelectorAll('svg path').length).toBe(fullPaths);
+  expect(view.container.querySelectorAll('[data-canvas-connections] path').length).toBe(fullPaths);
   expect(JSON.stringify(nodes)).toBe(original);
   expect(edit).not.toHaveBeenCalled();
 });

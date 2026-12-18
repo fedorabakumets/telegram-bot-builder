@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, Play } from 'lucide-react';
 import type { Node } from '@shared/schema';
 import type { OperationTemplate } from '@shared/api-collections/types';
+import { owns } from '@shared/api-collections/parser-tree';
 import { splitHttpPathUrl } from '@shared/http-request-path';
 import { Button } from '@/components/ui/button';
 import { useHttpTestResult } from '../../hooks/use-http-test-result';
@@ -67,9 +68,8 @@ function RequestTestForm({ projectId, node, guide, displayUrl, stored }: Props &
   /** Показывает пустые параметры адреса рядом с тестовым JSON. */
   const query = new URLSearchParams(splitHttpPathUrl(displayUrl ?? node.data.httpRequestUrl ?? '').suffix.split('#', 1)[0]);
   const queryValues = new Map<string, string>();
-  /** Проверка собственных полей совместима с целевой библиотекой JavaScript проекта. */
   for (const { name } of queryExamples) {
-    if (!parsed.variables || !Object.prototype.hasOwnProperty.call(parsed.variables, name)) continue;
+    if (!parsed.variables || !owns(parsed.variables, name)) continue;
     const value = parsed.variables[name];
     if (typeof value === 'string') queryValues.set(name, value);
     else if (value !== null) queryValues.set(name, JSON.stringify(value));

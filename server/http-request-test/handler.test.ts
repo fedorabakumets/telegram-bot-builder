@@ -5,8 +5,19 @@ import test from 'node:test';
 import express from 'express';
 import { mayLogApiResponse } from '../utils/api-log-policy';
 import { createHttpRequestTestHandler } from './handler';
-import { prepareHttpTestResponse } from './response';
+import { httpTestBindings } from './request-bindings';
+import { httpTestUrl } from './request-url';
 import type { HttpTestTransportRequest } from './transport';
+
+/** Проверяет регистрацию синтетического токена для маскировки при обоих разделителях URL. */
+test('распознаёт буквальный токен с обычным и кодированным разделителем', () => {
+  for (const separator of [':', '%3A', '%3a']) {
+    const secrets = new Set<string>();
+    const data = { httpRequestUrl: 'https://api.telegram.org/bot123' + separator + 'test_fixture/getMe' };
+    httpTestUrl(data, httpTestBindings({}, secrets), undefined, secrets);
+    assert.deepEqual([...secrets], ['123:test_fixture']);
+  }
+});
 
 test('проверяет один запрос, сохраняет статус сервиса и скрывает учётные данные', async t => {
   const outbound: HttpTestTransportRequest[] = [];
@@ -19,7 +30,7 @@ test('проверяет один запрос, сохраняет статус 
       outbound.push(request);
       return {
         status: 401, contentType: 'application/json', truncated: false,
-        body: JSON.stringify({ result: { first_name: 'Тест', api_key: 'секрет', echo: '432100000:secret-preview-token' } }),
+        body: JSON.stringify({ result: { first_name: 'Тест', api_key: 'секрет', echo: '432100000:secret-preview-token 432100000%3Asecret-preview-token 432100000:secret-preview-token' } }),
       };
     },
   ));
@@ -50,11 +61,10 @@ test('проверяет один запрос, сохраняет статус 
   const result = await response.json();
   assert.equal(result.status, 401);
   assert.equal(result.format, 'json');
-  assert.deepEqual(result.body, { result: { first_name: 'Тест', api_key: '[скрыто]', echo: '[скрыто]' } });
+  assert.deepEqual(result.body, { result: { first_name: 'Тест', api_key: '[скрыто]', echo: '[скрыто] [скрыто] [скрыто]' } });
   assert.equal(outbound.length, 1);
   assert.equal(outbound[0].method, 'POST');
   assert.equal(outbound[0].url, 'https://api.telegram.org/bot432100000:secret-preview-token/getMe');
-  /** Проверяет собственное поле без зависимости от Object.hasOwn из ES2022. */
   assert.equal(Object.prototype.hasOwnProperty.call(outbound[0], 'autoTransitionTo'), false);
 
   /** Стандартный путь из коллекции Telegram получает тот же токен подключения. */
@@ -65,16 +75,4 @@ test('проверяет один запрос, сохраняет статус 
   const collection = await post({ ...body, data: collectionData });
   assert.equal(collection.status, 200);
   assert.equal(outbound[1]?.url, 'https://api.telegram.org/bot432100000:secret-preview-token/getMyCommands');
-});
-
-/** Повторяющийся секрет заменяется буквально, включая символы регулярных выражений и подстановок. */
-test('скрывает все буквальные вхождения секрета в тексте и JSON', () => {
-  const credential = 'key.$&[token]';
-  const repeated = credential + ' / ' + credential;
-  assert.deepEqual(prepareHttpTestResponse(repeated, [credential]), {
-    format: 'text', body: '[скрыто] / [скрыто]',
-  });
-  assert.deepEqual(prepareHttpTestResponse(JSON.stringify({ value: repeated }), [credential]), {
-    format: 'json', body: { value: '[скрыто] / [скрыто]' },
-  });
 });

@@ -61,7 +61,7 @@ function statusSources(nodes: readonly Node[]): SourceIndex {
  * @returns Метаданные операции при однозначной связи.
  */
 export function findHttpStatusGuideSource(condition: Node, nodes: readonly Node[]): Source | undefined {
-  if (condition.type !== 'condition' || !condition.data.variable) return undefined;
+  if (condition.type !== 'condition' || !condition.data.variable) return;
   return statusSources(nodes).get(condition.id)?.get(condition.data.variable) ?? undefined;
 }
 
@@ -69,7 +69,7 @@ export function findHttpStatusGuideSource(condition: Node, nodes: readonly Node[
  * Сопоставляет действительное условие ветки с текстом ответа из спецификации операции.
  * @param branch - Оператор и значение сравнения из редактируемой ветки.
  * @param guide - Объявленные статусы и описания выбранной операции.
- * @returns Код и описание подходящей записи либо undefined, если подсказка отсутствует.
+ * @returns Код для показа и описание автора при наличии подходящей записи.
  */
 export function httpBranchResponseHint(branch: Pick<ConditionBranch, 'operator' | 'value'> & Partial<Pick<ConditionBranch, 'id'>>,
   guide?: Pick<OperationTemplate, 'responseDescriptions' | 'responseStatuses'> | null) {
@@ -77,7 +77,7 @@ export function httpBranchResponseHint(branch: Pick<ConditionBranch, 'operator' 
     return { code: '0', description: HTTP_NO_RESPONSE_DESCRIPTION };
   }
   const descriptions = guide?.responseDescriptions;
-  if (!descriptions) return undefined;
+  if (!descriptions) return;
   let key: string, code: string;
   if (branch.operator === 'else') {
     key = 'default';
@@ -88,8 +88,7 @@ export function httpBranchResponseHint(branch: Pick<ConditionBranch, 'operator' 
     code = branch.value;
     const exact = Object.prototype.hasOwnProperty.call(descriptions, code) || guide?.responseStatuses?.includes(code);
     key = exact ? code : code[0] + 'XX';
-  } else return undefined;
+  } else return;
   const description = descriptions[key]?.trim();
-  if (description) return { code, description };
-  return undefined;
+  return description ? { code, description } : undefined;
 }

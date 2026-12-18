@@ -117,12 +117,12 @@ class BrokerOperationTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(task.done())
             reply = message(1 if kind == "edited" else 2)
             reply.sender_id = 7
-            reply.text = "Введите сумму"
+            reply.text = "Выберите раздел"
             await handlers[int(kind == "edited")](SimpleNamespace(chat_id=7, message=reply))
             result = await asyncio.wait_for(task, 1)
             self.assertEqual(result["response"]["text"], reply.text)
             click.assert_awaited_once()
-            await asyncio.wait_for(OPERATIONS["send_message"](client, {"target": 7, "text": "15031"}), 1)
+            await asyncio.wait_for(OPERATIONS["send_message"](client, {"target": 7, "text": "Настройки"}), 1)
 
     async def test_limits_reject_improper_requests_before_network(self):
         """Отсекает слишком долгие ожидания и некорректный режим разметки."""

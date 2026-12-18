@@ -1,4 +1,4 @@
-/** @fileoverview Проверка безопасных параметров сессии для обычного и локального запуска. */
+/** @fileoverview Проверка безопасных параметров сессии для обычного и локального запуска. Для сетевых сценариев используются вымышленные IPv4-адреса. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request } from 'express';
 import { applySessionCookiePolicy, shouldUseSecureSessionCookie } from '../../utils/resolveSessionCookie';
@@ -13,8 +13,8 @@ const localRequest = {
 /** Прямое подключение к панели с клиента из доверенной подсети. */
 const privateRequest = {
   secure: false,
-  headers: { host: '192.168.1.116:5000' },
-  socket: { localAddress: '192.168.1.116', localPort: 5000, remoteAddress: '192.168.1.42' },
+  headers: { host: '10.0.0.1:5000' },
+  socket: { localAddress: '10.0.0.1', localPort: 5000, remoteAddress: '10.0.0.2' },
 };
 
 describe('Флаги сессионной cookie', () => {
@@ -79,8 +79,8 @@ describe('Флаги сессионной cookie', () => {
 
   describe('Прямой HTTP из разрешённой подсети', () => {
     beforeEach(() => {
-      vi.stubEnv('HOST', '192.168.1.116');
-      vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', '192.168.1.0/24');
+      vi.stubEnv('HOST', '10.0.0.1');
+      vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', '10.0.0.0/24');
     });
 
     it.each(['development', 'production'])('разрешает сессию в режиме %s после явной настройки', mode => {
@@ -88,26 +88,26 @@ describe('Флаги сессионной cookie', () => {
       expect(shouldUseSecureSessionCookie(privateRequest)).toBe(false);
     });
 
-    it.each(['192.168.2.42', '203.0.113.42'])('сохраняет Secure для клиента вне подсети %s', remoteAddress => {
+    it.each(['10.0.1.2', '203.0.113.42'])('сохраняет Secure для клиента вне подсети %s', remoteAddress => {
       const socket = { ...privateRequest.socket, remoteAddress };
       expect(shouldUseSecureSessionCookie({ ...privateRequest, socket })).toBe(true);
     });
 
-    it.each(['0.0.0.0/0', '192.168.0.0/15', '192.168.1.0/33', '192.168.1.0/24/24', '203.0.113.0/24'])(
+    it.each(['0.0.0.0/0', '10.0.0.0/7', '10.0.0.0/33', '10.0.0.0/24/24', '203.0.113.0/24'])(
       'сохраняет Secure при недопустимой настройке %s', cidr => {
         vi.stubEnv('COOKIE_HTTP_ALLOWED_CIDR', cidr);
         expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);
       },
     );
 
-    it.each(['192.168.1.117:5000', '192.168.1.116:5001', '192.168.1.116'])(
+    it.each(['10.0.0.3:5000', '10.0.0.1:5001', '10.0.0.1'])(
       'сохраняет Secure при несовпадении Host %s с TCP-адресом', host => {
         expect(shouldUseSecureSessionCookie({ ...privateRequest, headers: { host } })).toBe(true);
       },
     );
 
     it('сохраняет Secure на другом интерфейсе и при прослушивании всех интерфейсов', () => {
-      const socket = { ...privateRequest.socket, localAddress: '192.168.1.117' };
+      const socket = { ...privateRequest.socket, localAddress: '10.0.0.3' };
       expect(shouldUseSecureSessionCookie({ ...privateRequest, socket })).toBe(true);
       vi.stubEnv('HOST', '0.0.0.0');
       expect(shouldUseSecureSessionCookie(privateRequest)).toBe(true);

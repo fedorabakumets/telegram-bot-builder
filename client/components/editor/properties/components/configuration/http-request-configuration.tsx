@@ -109,7 +109,7 @@ interface HttpRequestConfigurationProps {
 }
 
 /**
- * Компонент настройки узла HTTP запроса
+ * Настраивает узел HTTP-запроса и передаёт в тест подсказки загруженной операции.
  * @param props - свойства компонента
  * @returns JSX элемент
  */
@@ -119,8 +119,6 @@ export function HttpRequestConfiguration({ projectId, selectedNode, onNodeUpdate
   /** Связывает пояснение о времени ожидания с числовым полем. */
   const waitHintId = React.useId();
   const { guide, unavailable } = useOperationGuide(projectId, data.httpCollectionOperation);
-  /** Необязательные свойства дочерних секций получают отсутствие описания как undefined. */
-  const optionalGuide = guide ?? undefined;
   const body = guide?.requestBody;
   const jsonBody = body && /(?:\/|\+)json$/i.test(body.mediaType?.split(';', 1)[0].trim() ?? '');
   const method = (data.httpRequestMethod as string) || 'GET';
@@ -161,7 +159,7 @@ export function HttpRequestConfiguration({ projectId, selectedNode, onNodeUpdate
         <HttpRequestUrlField key={selectedNode.id} value={address.url} onChange={address.editUrl} textVariables={textVariables}
           onEditStart={address.startEditing} onEditEnd={address.finishEditing} />
         {projectId && <HttpRequestTestSection key={`${projectId}:${selectedNode.id}`} projectId={projectId} node={selectedNode}
-          guide={optionalGuide} displayUrl={address.url} />}
+          guide={guide ?? undefined} displayUrl={address.url} />}
       </Section>
 
       <HttpRequestPathFields key={selectedNode.id} rows={address.pathParameters} parameters={guide?.parameters}

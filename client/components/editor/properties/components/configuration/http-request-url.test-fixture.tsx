@@ -6,8 +6,8 @@ import { resolve } from 'node:path';
 import type { OperationTemplate } from '@shared/api-collections/types';
 import { nodeSchema, type Node } from '@shared/schema/tables/node-schema';
 import { operationResourceUrl } from '@/components/editor/api-collections/use-operation-guide';
-import { AUTH_ME_QUERY_KEY } from '@/components/editor/header/hooks/use-auth-me-query';
 import type { Variable } from '@/components/editor/inline-rich/types';
+import { AUTH_ME_QUERY_KEY } from '@/components/editor/header/hooks/use-auth-me-query';
 import { HttpRequestConfiguration } from './http-request-configuration';
 
 /** Операция из тестового проекта, справка которой заранее лежит в кэше палитры. */
@@ -28,8 +28,8 @@ const guide: OperationTemplate = { ...source, servers: [], parameters: [
  */
 export function openUrlForm(data: Partial<Node['data']>, collection = true, textVariables?: Variable[], parameters = guide.parameters) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  /** Задаёт аккаунт локально, чтобы настоящая панель не запрашивала сессию при проверке редактирования URL. */
-  cache.setQueryData(AUTH_ME_QUERY_KEY, { id: 1, firstName: 'Тестовый пользователь' });
+  /** В тестах URL сессия уже определена; открытие формы не должно отправлять запрос к серверу. */
+  cache.setQueryData(AUTH_ME_QUERY_KEY, null);
   const operation = data.httpCollectionOperation ?? source;
   if (operation.collectionId) cache.setQueryData([operationResourceUrl(1, operation.collectionId, operation)],
     { ...guide, method: operation.method, path: operation.path, parameters });

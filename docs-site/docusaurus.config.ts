@@ -1,3 +1,4 @@
+/** @fileoverview Настройки публикации документации на собственном поддомене. */
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
@@ -16,8 +17,8 @@ const config: Config = {
     v4: true,
   },
 
-  url: 'https://fedorabakumets.github.io',
-  baseUrl: '/telegram-bot-builder/',
+  url: 'https://docs.telegram-bot-builder.com',
+  baseUrl: '/',
 
   organizationName: 'fedorabakumets',
   projectName: 'telegram-bot-builder',

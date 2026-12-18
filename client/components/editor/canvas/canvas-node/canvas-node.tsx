@@ -508,14 +508,16 @@ export function CanvasNode({ node, overview = false, retainDetails = false, over
         onContextMenu={openContextMenu}
         style={{
           position: 'relative',
-          /** Обзор переопределяет подробные стили без повторения ключей в объекте. */
+          /** В обзоре обрезает содержимое карточки, оставляя видимыми порты разделённого HTTP-узла. */
           overflow: isOverview && !splitHttp ? 'hidden' : 'visible',
           ...(keyboardNodeWidth != null ? { width: keyboardNodeWidth } : {}),
-          transform: isOverview ? 'none' : isDragActive ? 'translate3d(0, 0, 0)' : isConnectedToDragging && !isDragActive ? 'scale(1.02)' : undefined,
+          transform: isOverview ? 'none' : isDragActive ? 'translate3d(0, 0, 0)' : isConnectedToDragging ? 'scale(1.02)' : undefined,
           /** 3D-слой нужен только перемещаемой карточке; обзор и покой не создают слой для каждого узла. */
           backfaceVisibility: isDragActive ? 'hidden' : undefined,
           WebkitBackfaceVisibility: isDragActive ? 'hidden' : undefined,
-          boxShadow: isOverview ? 'none' : isDragActive
+          boxShadow: isOverview
+            ? 'none'
+            : isDragActive
             ? undefined
             : isConnectedToDragging
             ? '0 0 0 2px #8b5cf6, 0 0 20px 4px rgba(139, 92, 246, 0.5), 0 0 40px 8px rgba(139, 92, 246, 0.2)'

@@ -23,11 +23,13 @@ import { requiresBotCommandFence } from '../../../bots/resolveBotCommandFence';
 function parseTokenId(raw: unknown): number | undefined {
     if (typeof raw === 'number' && !isNaN(raw)) return raw;
     if (typeof raw === 'string') {
-        const match = raw.match(/(\d+)$/);
-        if (match) {
-            const n = parseInt(match[1], 10);
-            return isNaN(n) ? undefined : n;
+        let digitStart = raw.length;
+        while (digitStart > 0) {
+            const character = raw.charAt(digitStart - 1);
+            if (character < '0' || character > '9') break;
+            digitStart--;
         }
+        if (digitStart < raw.length) return parseInt(raw.slice(digitStart), 10);
     }
     return undefined;
 }

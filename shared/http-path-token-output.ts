@@ -17,16 +17,16 @@ interface HttpTokenOutputData {
 /**
  * Находит назначение и исходный текст token, когда они относятся к действующему пути ноды.
  * @param data - Данные HTTP-ноды, включая ранее сохранённые проекты.
- * @returns Имя назначения и источник до кодирования либо undefined при отсутствии записи.
+ * @returns Имя назначения и источник до кодирования либо отсутствие записи.
  */
 export function readHttpPathTokenOutput(data: HttpTokenOutputData) {
   const name = data.httpRequestPathTokenVariable;
-  if (!name || !isHttpTokenVariableName(name)) return undefined;
+  if (!name || !isHttpTokenVariableName(name)) return;
   const { pathname } = splitHttpPathUrl(data.httpRequestUrl ?? '');
   const template = data.httpRequestPathTemplate;
   const values = data.httpRequestPathValues ?? [];
   if (template) {
-    if (!httpPathParameters(template).includes('token') || renderHttpPath(template, values) !== pathname) return undefined;
+    if (!httpPathParameters(template).includes('token') || renderHttpPath(template, values) !== pathname) return;
     const source = new Map(values.map(pair => [pair.name, pair.value])).get('token');
     return { name, source: source || '{token}' };
   }

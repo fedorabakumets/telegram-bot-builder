@@ -10,7 +10,7 @@ npm install
 npm start
 ```
 
-Откроется http://localhost:3000/telegram-bot-builder/
+Откроется http://localhost:3000/
 
 ## Сборка
 
@@ -23,7 +23,7 @@ npm run serve
 
 GitHub Actions (`.github/workflows/deploy-docs-site.yml`) собирает сайт и публикует на GitHub Pages:
 
-https://fedorabakumets.github.io/telegram-bot-builder/
+https://docs.telegram-bot-builder.com/
 
 В настройках репозитория: **Settings → Pages → Source: GitHub Actions**.
 

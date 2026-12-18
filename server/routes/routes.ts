@@ -514,8 +514,14 @@ export async function registerRoutes(app: Express, httpServer?: Server): Promise
   setupInvoiceMediaRoute(app);
   app.use("/api", setupGuard);
   app.use("/api", authMiddleware);
-  // Сессия + PAT: TorLink/MCP тянут приватные /uploads/ с Bearer без cookie.
-  app.use("/uploads", authMiddleware, identifyAgent);
+  /** Ограничивает обращения к медиа по IP до определения пользователя по сессии или токену агента. */
+  const uploadsIdentityLimit = rateLimit({
+    windowMs: 60_000, limit: 1800, store: new UsersRateLimitStore("uploads-identity"),
+    standardHeaders: "draft-7", legacyHeaders: false,
+    message: { message: "Слишком много запросов к медиа. Повторите позже." },
+  });
+  /** Поддерживает доступ к приватным медиа через сессию или токен агента. */
+  app.use("/uploads", uploadsIdentityLimit, authMiddleware, identifyAgent);
   app.use("/api", sessionActivityMiddleware);
 
   /** Ограничивает проверки личности без воздействия на поток событий ботов и проверку готовности. */

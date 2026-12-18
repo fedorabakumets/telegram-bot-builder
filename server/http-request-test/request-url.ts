@@ -52,8 +52,8 @@ export function httpTestUrl(data: Partial<Node['data']>, bindings: HttpTestBindi
     secrets.add(projectBotToken);
     url.pathname = url.pathname.split(marker).join(encodeSegment(projectBotToken));
   }
-  /** Буквально введённый токен в Telegram URL также закрываем в отражённом ответе. */
-  const literal = /\/bot(\d+(?::|%3a)[\w-]+)(?:\/|$)/i.exec(url.pathname);
-  if (literal) secrets.add(literal[1].replace(/%3a/i, ':'));
+  /** Собирает буквальный токен из двух частей независимо от кодировки разделителя. */
+  const literal = /\/bot(\d+)(?::|%3a)([\w-]+)(?:\/|$)/i.exec(url.pathname);
+  if (literal) secrets.add(literal[1] + ':' + literal[2]);
   return url;
 }

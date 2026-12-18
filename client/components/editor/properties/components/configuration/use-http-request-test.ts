@@ -64,7 +64,7 @@ function errorMessage(cause: unknown): string {
  * Отправляет ровно один запрос по нажатию и игнорирует запоздавшие результаты после смены контекста.
  * @param projectId - Текущий проект.
  * @param nodeId - Идентификатор открытой ноды.
- * @returns Команды запуска, отмены и очистки, состояние и ответ; неудачный запуск возвращает undefined.
+ * @returns Команды запуска, отмены и очистки, состояние и последний полученный ответ.
  */
 export function useHttpRequestTest(projectId: number | undefined, nodeId: string) {
   const cache = useQueryClient();
@@ -97,24 +97,25 @@ export function useHttpRequestTest(projectId: number | undefined, nodeId: string
     };
   }, [scope, cache, abort, reset]);
 
+  /** Возвращает полученный ответ или undefined, когда проверка не дала результата. */
   const run = useCallback(async (input: TestInput): Promise<HttpRequestTestResult | undefined> => {
-    if (mounted.current !== scope || active.current || !projectId || !nodeId) return;
+    if (mounted.current !== scope || active.current || !projectId || !nodeId) return undefined;
     const request = new AbortController();
     active.current = request;
     setState(previous => ({ ...previous, pending: true, error: null }));
     try {
       const body = await apiRequest('POST', `/api/projects/${projectId}/http-request-test`,
         { nodeId, data: input.data, variables: input.variables, tokenId: input.tokenId }, { signal: request.signal });
-      if (request.signal.aborted) return;
+      if (request.signal.aborted) return undefined;
       const result = httpRequestTestResultSchema.parse(body);
       setState({ pending: false, error: null, result });
       return result;
     } catch (cause) {
       if (!request.signal.aborted) setState(previous => ({ ...previous, pending: false, error: errorMessage(cause) }));
+      return undefined;
     } finally {
       if (active.current === request) active.current = null;
     }
-    return undefined;
   }, [projectId, nodeId, scope]);
   return { ...state, run, cancel, reset };
 }
