@@ -4,7 +4,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { nodeSchema } from '@shared/schema/tables/node-schema';
 import { BotTableConfiguration } from './BotTableConfiguration';
 
-vi.mock('../../../tables/hooks/use-tables-query', () => ({ useTablesQuery: () => ({ data: [] }) }));
+/** Проверка режима конфликта не зависит от загруженных таблиц и колонок. */
+vi.mock('../../../tables/hooks/use-tables-query', () => ({
+  useTablesQuery: () => ({ data: [] }),
+  useColumnsQuery: () => ({ data: [] }),
+}));
 afterEach(cleanup);
 
 it('сохраняет прежний режим по умолчанию и позволяет обновлять только переданные поля', async () => {

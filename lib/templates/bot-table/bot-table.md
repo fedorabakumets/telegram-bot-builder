@@ -2,7 +2,7 @@
 
 ## Описание
 
-Генерирует Python-обработчики для узлов типа `bot_table`. Поддерживает операции: read, insert, update, upsert, delete с внутренними таблицами конструктора (Bot Tables).
+Генерирует Python-обработчики для узлов типа `bot_table`. Поддерживает операции: read, insert, update, upsert, delete, count, sum, max, min, avg, distinct, delete_all с внутренними таблицами конструктора (Bot Tables).
 
 ## Параметры
 
@@ -10,7 +10,7 @@
 |----------|-----|----------|
 | `nodeId` | string | ID узла |
 | `tableName` | string | Имя таблицы (поддерживает {переменные}) |
-| `operation` | string | Операция: read, insert, update, upsert, delete |
+| `operation` | string | Операция: read, insert, update, upsert, delete, count, sum, max, min, avg, distinct, delete_all |
 | `where` | array | Условия WHERE: [{column, value, operator}] |
 | `updates` | array | Обновления: [{column, op, value}] |
 | `row` | object | Данные строки (для insert, upsert) |
@@ -18,11 +18,18 @@
 | `onConflict` | string | При совпадении ключа `ignore` пропускает запись, `update` заменяет строку, `merge` заполняет только пустые поля, `patch` обновляет все колонки из `row` и сохраняет остальные. В режиме `patch` переданная пустая строка очищает значение. При пустом ключе, отсутствии ключевой колонки или пустом значении ключа режим `patch` прерывает запись. |
 | `saveResultTo` | string | Переменная для сохранения результата |
 | `resultFormat` | string | Формат: first_row, all_rows, scalar, count |
+| `aggregateColumn` | string | Колонка для sum, max, min, avg, distinct |
 | `returnColumns` | array | Колонки для возврата |
 | `orderBy` | string | Сортировка |
 | `orderDirection` | string | Направление: asc, desc |
 | `limit` | number | Лимит строк |
 | `autoTransitionTo` | string | ID следующего узла |
+
+## Имена колонок
+
+Во всех операциях обработчик сначала ищет точное внутреннее имя колонки (`name`), затем однозначную подпись (`settings.displayName`). Неоднозначная подпись вызывает ошибку. Селектор «A — telegram_id» сохраняет только внутреннее имя `telegram_id`.
+
+Правило распространяется на `where[].column`, `updates[].column`, ключи `row`, `key`, `orderBy`, `aggregateColumn` и `returnColumns[]`. Для `upsert` оно действует при `ignore`, `update`, `merge` и `patch`. Операция `delete_all` не требует выбора колонок.
 
 ## Операции обновления (op)
 

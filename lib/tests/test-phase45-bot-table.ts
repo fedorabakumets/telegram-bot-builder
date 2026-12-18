@@ -18,6 +18,7 @@
  * Блок N: WHERE операторы (N01–N07)
  * Блок O: Автопереход (O01–O03)
  * Блок P: Синтаксис полных сценариев (P01–P05)
+ * Блок Q: Подписи колонок во всех операциях таблицы
  */
 
 import fs from 'fs';
@@ -245,13 +246,14 @@ test('E06', 'upsert с patch объединяет поля в БД и возвр
       row: { telegram_id: '{user_id}', phone: '{user_phone}', bio: '' },
     }),
   ]), 'E06');
-  ok(code.includes('not str(_key_value).strip()') && code.includes('if _patch_key not in _name_to_id:'),
+  ok(code.includes('not str(_key_value).strip()') && code.includes('if _upsert_key not in _name_to_id:'),
     'Нельзя искать строку по пустому ключу или отсутствующей колонке');
   ok(code.includes('UPDATE bot_table_rows SET data = data || $1::jsonb WHERE id = $2 RETURNING data'),
     'Ожидалось атомарное объединение JSONB с возвратом результата');
-  const patch = code.slice(code.indexOf('if _found_row:'), code.indexOf('UPDATE bot_table_rows SET data'));
-  ok(patch.includes('{user_phone}'), 'Переменная телефона не передана в обновление');
-  ok(/"bio"\s*\n[^\n]*replace_variables_in_text\("", _vars\)/.test(patch), 'Явно пустая строка потеряна');
+  const patch = code.slice(code.indexOf('_input_row ='), code.indexOf('INSERT INTO bot_table_rows'));
+  ok(patch.includes('{user_phone}') && patch.includes('json.dumps(_row_data)'), 'Переменная телефона не передана в обновление');
+  ok(/"bio"\s*:\s*""/.test(patch) && patch.includes('_fields[_column] = replace_variables_in_text(_value, _vars)'),
+    'Явно пустая строка потеряна');
   ok(code.includes('INSERT INTO bot_table_rows'), 'Нет вставки при отсутствии строки');
   syntax(code, 'E06');
 });
@@ -550,6 +552,68 @@ test('P05', 'Полный сценарий: cmd → upsert + returnInsertedId �
     makeBT('bt_p5', { operation: 'upsert', tableName: 'players', key: 'name', row: { name: '{first_name}', score: '0', level: '1' }, onConflict: 'update', returnInsertedId: true, saveResultTo: 'player', autoTransitionTo: 'msg_p5', enableAutoTransition: true }),
     makeMsg('msg_p5', 'Добро пожаловать!'),
   ]), 'P05'), 'P05');
+});
+
+/** Проверяем путь от полей узла до Python для всех операций с колонками. */
+const columnOperations = [
+  'read', 'count', 'sum', 'max', 'min', 'avg', 'distinct', 'insert', 'update', 'upsert', 'delete',
+];
+columnOperations.forEach((operation, index) => {
+  const id = 'Q' + String(index + 1).padStart(2, '0');
+  test(id, `${operation} разрешает пользовательские подписи колонок`, () => {
+    const code = gen(makeCleanProject([makeBT('bt_labels', {
+      operation,
+      where: [{ column: 'Клиент', operator: 'equals', value: '{user_id}' }],
+      orderBy: 'Рейтинг', returnColumns: ['Телефон'],
+      aggregateColumn: 'Бонусы',
+      updates: [{ column: 'Баланс', op: 'set', value: '10' }],
+      row: { Клиент: '{user_id}', Баланс: '10' }, key: 'Клиент', onConflict: 'patch',
+    })]), id);
+    const handler = code.split('async def handle_callback_bt_labels(')[1]?.split(/\n\S/)[0] ?? '';
+    ok(code.includes('def _bt_column_names('), 'Генератор не подключил функцию разрешения имён');
+    ok(handler.includes('settings FROM bot_table_columns'), 'Не загружены настройки колонок');
+    ok(handler.includes('_bt_column_names(_cols)'), 'Не построен справочник имён');
+    ok(handler.includes('Клиент'), 'Не передана подпись условия или ключа');
+    if (operation === 'read') {
+      ok(handler.includes('Рейтинг') && handler.includes('Телефон'), 'Потеряны сортировка или выборка');
+    } else if (['sum', 'max', 'min', 'avg', 'distinct'].includes(operation)) {
+      ok(handler.includes('Бонусы'), 'Потеряна подпись агрегируемой колонки');
+    } else if (['insert', 'update', 'upsert'].includes(operation)) {
+      ok(handler.includes('Баланс'), 'Потеряна подпись записываемой колонки');
+    }
+    syntax(code, id);
+  });
+});
+
+test('Q12', 'очистка таблицы не требует разрешения колонок', () => {
+  const code = gen(makeCleanProject([makeBT('bt_clear', { operation: 'delete_all' })]), 'Q12');
+  const handler = code.split('async def handle_callback_bt_clear(')[1]?.split(/\n\S/)[0] ?? '';
+  ok(handler.includes('DELETE FROM bot_table_rows') && !handler.includes('_bt_column_names(_cols)'),
+    'Очистка должна работать независимо от подписей');
+});
+
+/** Проверяем реально сгенерированный Python без соединения с базой. */
+test('Q13', 'приоритет внутренних имён и отказ при неоднозначной подписи', () => {
+  const code = gen(makeCleanProject([makeBT('bt_resolve', { operation: 'read' })]), 'Q13');
+  const resolver = code.match(/^def _bt_column_names\([^\n]*\n(?:[ \t][^\n]*\n|\n)*/m)?.[0];
+  if (!resolver) throw new Error('В коде нет функции разрешения имён');
+  const script = `${resolver}
+resolve = _bt_column_names([
+    {"name": "A", "settings": {"displayName": "Цена"}},
+    {"name": "B", "settings": {"displayName": "Цена"}},
+    {"name": "C", "settings": {"displayName": "A"}},
+    {"name": "D", "settings": '{"displayName":"Сумма"}'},
+])
+assert resolve("A") == "A"
+assert resolve("Сумма") == "D"
+try:
+    resolve("Цена")
+except ValueError:
+    pass
+else:
+    raise AssertionError("Неоднозначная подпись принята")
+`;
+  execSync('python -X utf8 -', { input: script, stdio: 'pipe' });
 });
 
 // ─── Итоги ───────────────────────────────────────────────────────────────────

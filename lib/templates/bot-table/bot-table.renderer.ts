@@ -45,11 +45,12 @@ export function collectBotTableEntries(nodes: Node[]): BotTableEntry[] {
  * @returns Сгенерированный Python-код или пустая строка
  */
 export function generateBotTableHandlers(nodes: Node[]): string {
-  const entries = collectBotTableEntries(nodes);
+  const entries = collectBotTableEntries(nodes).filter(entry => entry.tableName);
   if (entries.length === 0) return '';
 
-  return entries
-    .filter(e => e.tableName)
+  /** Общую функцию разрешения подписей добавляем один раз на весь сценарий. */
+  const resolver = renderPartialTemplate('bot-table/column-names.py.jinja2', {});
+  return resolver + '\n\n' + entries
     .map(entry => {
       const validated = botTableEntrySchema.parse(entry);
       return renderPartialTemplate('bot-table/bot-table.py.jinja2', validated);

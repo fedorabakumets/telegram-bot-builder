@@ -39,7 +39,7 @@ export function ColumnSettingsDialog({ projectId, tableId, column, onClose }: Co
   function limit(key: 'min' | 'max', value: string) { setSettings((previous) => ({ ...previous, [key]: value === '' ? undefined : Number(value) })); }
   const control = 'mt-2 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm';
   return <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}><DialogContent className="table-cell-dialog max-h-[85vh] overflow-auto sm:max-w-lg">
-    <DialogHeader><DialogTitle>Настройки столбца</DialogTitle><DialogDescription>Подпись видна в таблице. Внутреннее имя продолжает использоваться ботом.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>Настройки столбца</DialogTitle><DialogDescription>В блоке «Таблица» можно указать внутреннее имя или уникальную подпись. При выборе из списка сохраняется внутреннее имя.</DialogDescription></DialogHeader>
     <p className="text-sm text-muted-foreground">Внутреннее имя: <code>{column.name}</code></p>
     <label className="text-sm">Подпись<input aria-label="Подпись столбца" value={settings.displayName} disabled={pending} placeholder={column.name} onChange={(event) => setSettings({ ...settings, displayName: event.target.value })} className={control} /></label>
     <label className="text-sm">Тип данных<select aria-label="Тип данных столбца" value={settings.dataType} disabled={pending} onChange={(event) => setSettings({ ...settings, dataType: event.target.value as TableColumnSettings['dataType'] })} className={control}>

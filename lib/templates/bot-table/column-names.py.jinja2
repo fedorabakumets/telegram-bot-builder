@@ -1,0 +1,36 @@
+{# @fileoverview Сопоставление подписей с внутренними именами колонок таблицы. #}
+def _bt_column_names(columns):
+    """Возвращает функцию разрешения имён для актуальной структуры одной таблицы."""
+    import json
+    names = {column["name"] for column in columns}
+    aliases = {}
+    ambiguous = set()
+    for column in columns:
+        settings = column.get("settings")
+        if isinstance(settings, str):
+            try:
+                settings = json.loads(settings)
+            except ValueError:
+                continue
+        if not isinstance(settings, dict):
+            continue
+        label = settings.get("displayName")
+        if not isinstance(label, str):
+            continue
+        label = label.strip()
+        if not label or label in names or label in ambiguous:
+            continue
+        if label in aliases:
+            ambiguous.add(label)
+            del aliases[label]
+        else:
+            aliases[label] = column["name"]
+
+    def resolve(name):
+        """При совпадении подписей требуем явное внутреннее имя."""
+        if name in ambiguous:
+            raise ValueError(f"Подпись {name!r} встречается несколько раз. Укажите внутреннее имя колонки.")
+        return aliases.get(name, name)
+
+    resolve.aliases = aliases
+    return resolve
