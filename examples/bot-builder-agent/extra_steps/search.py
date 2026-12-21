@@ -11,14 +11,25 @@ async def _search(query, limit):
     from urllib.parse import urlsplit
 
     endpoint = (os.environ.get("SEARXNG_URL") or "http://localhost:8890").rstrip("/") + "/search"
+    # Ключ передаётся только в заголовке HTTPS, без редиректов и параметров адреса.
+    key = os.getenv("SEARXNG_API_KEY", "").strip()
+    target = urlsplit(endpoint)
+    if key and (target.scheme != "https" or not target.hostname or target.username is not None
+                or target.query or target.fragment):
+        raise ValueError("Для ключа поиска нужен адрес HTTPS без параметров")
     lang = "ru" if re.search("[Ѐ-ӿ]", query) else "en"
     headers = {"User-Agent": "bot-builder-agent/1.0", "Accept": "application/json"}
+    if key:
+        headers["Authorization"] = "Bearer " + key
     success = False
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=18), headers=headers) as client:
         for engines in ("google,duckduckgo,yandex,wikipedia", "bing,mojeek"):
             params = dict(q=query, format="json", language=lang, safesearch="0", engines=engines)
             try:
-                async with client.get(endpoint, params=params, allow_redirects=False) as resp:
+                # Прямой SearXNG принимает GET, шлюз скрывает поисковый запрос из журнала URL.
+                request = (client.post(endpoint, json=params, allow_redirects=False) if key else
+                           client.get(endpoint, params=params, allow_redirects=False))
+                async with request as resp:
                     resp.raise_for_status()
                     if resp.status != 200:
                         continue

@@ -35,6 +35,13 @@ execFileSync('python', ['-m', 'py_compile', pythonFile], { stdio: 'pipe' });
 fs.rmSync(pythonFile, { force: true });
 
 const disabled = code(false);
+/** Названия нужны в диалогах независимо от уведомлений о членстве. */
+for (const source of [enabled, disabled]) {
+  assert.match(source, /await _sync_dialog_group_title\(event\)/);
+  assert.match(source, /await _sync_dialog_group_title\(getattr\(event, 'message', None\)\)/);
+  assert.match(source, /ON CONFLICT \(project_id, token_id, group_id\)/);
+  assert.match(source, /bot_groups\.name IS DISTINCT FROM EXCLUDED\.name/);
+}
 assert.doesNotMatch(disabled, /track_group_bot_membership/);
 assert.doesNotMatch(disabled, /@dp\.my_chat_member\(\)/);
 console.log('✅ Фаза 87: слежение за группами генерируется только при включённой настройке');

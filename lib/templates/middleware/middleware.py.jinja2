@@ -287,8 +287,9 @@ async def message_logging_middleware(handler, event: types.Message, data: dict):
 {% if userDatabaseEnabled %}
 # Middleware для сохранения нажатий на кнопки
 async def callback_query_logging_middleware(handler, event: types.CallbackQuery, data: dict):
-    """Middleware для автоматического сохранения нажатий на кнопки"""
+    """Сохраняет нажатия и обновляет название группы даже без новых текстовых сообщений."""
     try:
+        await _sync_dialog_group_title(getattr(event, 'message', None))
         user_id = str(event.from_user.id)
         analytics_event = _analytics_classify_callback(event)
         if not analytics_event:

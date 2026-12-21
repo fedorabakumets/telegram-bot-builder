@@ -9,6 +9,8 @@ import { DialogHeaderIdentity } from '../dialogs-tab/dialog-header-identity';
 import { DialogListItem } from '../dialogs-tab/dialog-list-item';
 import type { UserBotData } from '@shared/schema';
 
+/** Исключаем загрузку справочника ботов из запросов синхронизации групп. */
+vi.mock('@/hooks/use-project-tokens', () => ({ useProjectTokens: () => [] }));
 vi.mock('../../dialog/components/user-avatar', () => ({ UserAvatar: () => null }));
 /** Сохранённый диалог из серверного списка. */
 const group = { userId: '-1001', firstName: 'Сохранённое название', isGroup: true,

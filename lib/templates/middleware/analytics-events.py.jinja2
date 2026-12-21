@@ -2,15 +2,50 @@
 
 from contextvars import ContextVar as _AnalyticsContextVar
 from datetime import datetime as _AnalyticsDateTime, timezone as _AnalyticsTimezone
+from time import monotonic as _dialog_clock
 
 ANALYTICS_METHOD_VERSION = 2
 _analytics_incoming_context = _AnalyticsContextVar('analytics_incoming', default=None)
 _analytics_observation = _AnalyticsContextVar('analytics_observation', default=None)
 _analytics_last_outgoing = _AnalyticsContextVar('analytics_last_outgoing', default=None)
+_dialog_group_titles = {}
+
+
+async def _sync_dialog_group_title(event):
+    """Запоминает название группы из сообщения Telegram, включая служебное переименование."""
+    chat = getattr(event, 'chat', None)
+    if getattr(chat, 'type', None) not in ('group', 'supergroup') or getattr(event, '_is_fake', False):
+        return
+    title = (getattr(event, 'new_chat_title', None) or '').strip() or (getattr(chat, 'title', None) or '').strip()
+    if not title or not globals().get('db_pool') or not globals().get('PROJECT_ID') or not globals().get('TOKEN_ID'):
+        return
+    key = (PROJECT_ID, TOKEN_ID, str(chat.id))
+    cached = _dialog_group_titles.get(key)
+    if cached and cached[:2] == (title, chat.type) and cached[2] > _dialog_clock():
+        return
+    try:
+        async with db_pool.acquire() as conn:
+            await conn.execute("""
+                INSERT INTO bot_groups (project_id, token_id, group_id, name, url, chat_type, is_active, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, '', $5, 1, NOW(), NOW())
+                ON CONFLICT (project_id, token_id, group_id) WHERE group_id IS NOT NULL AND token_id IS NOT NULL
+                DO UPDATE SET name=EXCLUDED.name, chat_type=EXCLUDED.chat_type, updated_at=NOW()
+                WHERE bot_groups.name IS DISTINCT FROM EXCLUDED.name
+                   OR bot_groups.chat_type IS DISTINCT FROM EXCLUDED.chat_type
+            """, *key, title, chat.type)
+        # Ограничиваем память и периодически перепроверяем данные после ручных изменений.
+        if len(_dialog_group_titles) >= 2048 and key not in _dialog_group_titles:
+            _dialog_group_titles.pop(next(iter(_dialog_group_titles)))
+        _dialog_group_titles[key] = (title, chat.type, _dialog_clock() + 300)
+    except Exception as error:
+        # Ошибка справочника групп не должна прерывать сценарий или раскрывать текст сообщения.
+        import logging
+        logging.warning("Не удалось обновить название группы: %s", type(error).__name__)
 
 
 async def _analytics_observe_message(handler, event, data):
     """Сохраняет также сообщения без обработчика; внутренний middleware сообщает о принятой команде."""
+    await _sync_dialog_group_title(event)
     marker = {'recorded': False}
     token = _analytics_observation.set(marker)
     try:
