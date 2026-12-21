@@ -60,9 +60,14 @@ export function SetVariableConfiguration({
    * @param val - новое значение
    */
   const handleChange = (id: string, field: string, val: any) => {
-    const updated = assignments.map((a) =>
-      a.id === id ? { ...a, [field]: val } : a
-    );
+    const updated = assignments.map((a) => {
+      if (a.id !== id) return a;
+      /** Ключ сортировки и поле поиска используют одно свойство с разным смыслом. */
+      if (field === 'mode' && val !== a.mode && (val === 'json_format' || a.mode === 'json_format')) {
+        return { ...a, mode: val, lookupField: '' };
+      }
+      return { ...a, [field]: val };
+    });
     onNodeUpdate(selectedNode.id, { assignments: updated });
   };
 

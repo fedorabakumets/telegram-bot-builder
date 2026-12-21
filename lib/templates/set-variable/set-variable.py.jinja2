@@ -106,11 +106,11 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
         if not isinstance(_sv_arr_{{ loop.index }}, list):
             _sv_arr_{{ loop.index }} = []
         {%- if assignment.lookupField %}
-        # Сортировка по полю {{ assignment.lookupField }} (по убыванию)
+        # Имя поля передаём строковым литералом с экранированием кавычек.
         def _sv_sort_key_{{ loop.index }}(x):
             """Безопасный ключ сортировки: невалидные значения уходят в конец."""
             try:
-                return float(x.get("{{ assignment.lookupField }}", 0) or 0)
+                return float(x.get({{ assignment.lookupField | tojson }}, 0) or 0)
             except (ValueError, TypeError):
                 return -1
         try:

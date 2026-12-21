@@ -10,6 +10,7 @@
  * Блок F: Автопереход (F01–F02)
  * Блок G: Синтаксис Python (G01–G04)
  * Блок O: Режим array_concat (O01–O05)
+ * Блок P: Сбор режимов и форматирование списка пользователей (P01–P04)
  */
 
 import fs from 'fs';
@@ -687,7 +688,7 @@ test('O05', 'array_concat → с другими modes синтаксис OK', ()
   syntax(gen(p, 'O05'), 'O05');
 });
 
-// ─── Итоги ───────────────────────────────────────────────────────────────────
+console.log('── Блок P: Сбор режимов и форматирование списка пользователей ──');
 test('P01', 'сборщик сохраняет поддерживаемые режимы поиска, замены и JSON', () => {
   const modes = ['lookup', 'str_replace', 'json_push', 'json_format'] as const;
   const node = nodeSchema.parse(makeSV('sv_modes', modes.map(mode => ({ id: mode, variable: 'result', value: 'value', mode }))));
@@ -695,6 +696,48 @@ test('P01', 'сборщик сохраняет поддерживаемые ре
   ok(entry.assignments.map(assignment => assignment.mode).join(',') === modes.join(','), 'Режимы присваиваний потерялись');
 });
 
+/**
+ * Генерирует сценарий вывода пользователей из переменной с результатом выборки.
+ * @param lookupField - Поле числовой сортировки или пустая строка для порядка выборки
+ * @returns Код бота со списком имён и возрастов
+ */
+function generateUserList(lookupField: string): string {
+  const node = nodeSchema.parse(makeSV('format_users', [{
+    id: 'list', mode: 'json_format', variable: 'users', lookupField,
+    value: '👤 {item.name} — возраст {item.age}\n',
+  }], 'show_users'));
+  return gen(makeCleanProject([
+    makeCmd('cmd_users', '/users', 'format_users'),
+    node,
+    makeMsg('show_users', 'Пользователи города {city}:\n{users}'),
+  ]), 'UserList');
+}
+
+test('P02', 'json_format сохраняет порядок выборки, поля строки и перенос между пользователями', () => {
+  const code = generateUserList('');
+  syntax(code, 'P02');
+  ok(code.includes('user_data[user_id].get("users", [])'), 'Не читается массив users');
+  ok(code.includes('{item.name} — возраст {item.age}\\n'), 'Потеряны поля или завершающий перенос');
+  ok(code.includes('f"item.{_ik}"'), 'Поля строки недоступны через item');
+  ok(!code.includes('_sv_arr_1.sort('), 'Без поля сортировки порядок должен сохраняться');
+  ok(code.includes('user_data[user_id]["users"] = _sv_result_1'), 'Текст не записан обратно в users');
+});
+
+test('P03', 'json_format сортирует по числовому возрасту по убыванию', () => {
+  const code = generateUserList('age');
+  syntax(code, 'P03');
+  ok(code.includes('float(x.get("age", 0) or 0)'), 'Не используется числовой ключ age');
+  ok(code.includes('_sv_arr_1.sort(key=_sv_sort_key_1, reverse=True)'), 'Нет сортировки по убыванию');
+});
+
+/** Кавычка в названии колонки должна остаться частью строкового ключа Python. */
+test('P04', 'json_format экранирует кавычки в поле сортировки', () => {
+  const code = generateUserList('age "years"');
+  syntax(code, 'P04');
+  ok(code.includes('x.get("age \\"years\\"", 0)'), 'Кавычки в ключе не экранированы');
+});
+
+// ─── Итоги ───────────────────────────────────────────────────────────────────
 const passed = results.filter(r => r.passed).length;
 const failed = results.filter(r => !r.passed).length;
 console.log(`\n${'─'.repeat(64)}`);
