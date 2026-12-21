@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Trash2 } from 'lucide-react';
+import { JsonFormatFields } from './json-format-fields';
 import { VariableNameInput } from '../variables/variable-name-input';
 import { VariableSelector } from '../variables/variable-selector';
 import type { Variable } from '../../../inline-rich/types';
@@ -29,7 +30,7 @@ export interface Assignment {
   mode: AssignmentMode;
   /** Имя таблицы для поиска (только lookup) */
   lookupTable?: string;
-  /** Поле таблицы для извлечения (только lookup) */
+  /** Поле для извлечения из таблицы или числовой сортировки массива */
   lookupField?: string;
   /** Условия поиска (только lookup) */
   lookupWhere?: Array<{ field: string; value: string }>;
@@ -53,6 +54,7 @@ type AssignmentMode =
   | 'random_item'
   | 'array_item'
   | 'array_concat'
+  | 'json_format'
   | 'timestamp'
   | 'format_duration'
   | 'format_number'
@@ -134,6 +136,12 @@ const MODE_CONFIGS: Record<AssignmentMode, ModeConfig> = {
     label: 'Объединить массивы',
     hint: 'Склеить два массива в один',
     borderClass: 'border-pink-400 dark:border-pink-600',
+  },
+  json_format: {
+    icon: '📝',
+    label: 'Форматировать массив',
+    hint: 'Шаблон применяется к каждой записи',
+    borderClass: '',
   },
   lookup: {
     icon: '🔍',
@@ -235,6 +243,8 @@ export function AssignmentRow({
   canRemove,
   textVariables,
 }: AssignmentRowProps) {
+  /** Шаблон массива и подсказка занимают всю ширину карточки. */
+  const isJsonFormat = assignment.mode === 'json_format';
   const modeConfig = MODE_CONFIGS[assignment.mode] || MODE_CONFIGS.text;
 
   /**
@@ -259,12 +269,16 @@ export function AssignmentRow({
           />
         </div>
 
-        <span className="text-muted-foreground text-xs font-mono">=</span>
-
-        {/* Значение (зависит от режима) */}
-        <div className="flex-1 min-w-0">
-          {renderValueInput(assignment, modeConfig, onChange, handleInsertVariable, textVariables)}
-        </div>
+        {isJsonFormat ? (
+          <span className="flex-1 text-xs text-muted-foreground">Массив → текст</span>
+        ) : (
+          <>
+            <span className="text-muted-foreground text-xs font-mono">=</span>
+            <div className="flex-1 min-w-0">
+              {renderValueInput(assignment, modeConfig, onChange, handleInsertVariable, textVariables)}
+            </div>
+          </>
+        )}
 
         {/* Кнопка удаления */}
         {canRemove && (
@@ -280,12 +294,12 @@ export function AssignmentRow({
       </div>
 
       {/* Нижняя строка: выбор режима + подсказка */}
-      <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 ${isJsonFormat ? 'flex-wrap' : ''}`}>
         <Select
           value={assignment.mode}
           onValueChange={(val) => onChange(assignment.id, 'mode', val)}
         >
-          <SelectTrigger className="h-6 w-[160px] text-[11px] bg-muted/40 border-0">
+          <SelectTrigger className={`h-6 text-[11px] bg-muted/40 border-0 ${isJsonFormat ? 'w-[190px]' : 'w-[160px]'}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -299,7 +313,7 @@ export function AssignmentRow({
             ))}
           </SelectContent>
         </Select>
-        <span className="text-[10px] text-muted-foreground truncate">
+        <span className={`text-[10px] text-muted-foreground ${isJsonFormat ? 'order-last w-full' : 'truncate'}`}>
           {modeConfig.hint}
         </span>
         <label className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground whitespace-nowrap cursor-pointer">
@@ -312,6 +326,10 @@ export function AssignmentRow({
           В базу
         </label>
       </div>
+
+      {isJsonFormat && (
+        <JsonFormatFields assignment={assignment} onChange={onChange} />
+      )}
 
       {/* Условия lookup (если режим lookup) */}
       {assignment.mode === 'lookup' && (

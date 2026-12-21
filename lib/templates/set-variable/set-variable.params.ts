@@ -11,6 +11,8 @@ export interface SetVariableAssignment {
   variable: string;
   /** Значение или шаблон с {переменными} */
   value: string;
+  /** Поле результата поиска или ключ числовой сортировки массива. */
+  lookupField?: string;
   /** Режим преобразования, включая поиск, замену текста и обработку JSON. */
   mode: 'text' | 'expression' | 'lookup' | 'str_replace' | 'json_push' | 'json_format' | 'random' | 'random_item' | 'array_item' | 'timestamp' | 'format_duration' | 'format_number' | 'regex_extract' | 'extract_number' | 'split_get' | 'json_get' | 'substring' | 'conditional' | 'lowercase' | 'uppercase' | 'trim' | 'length' | 'array_concat';
   /** Имя второго массива для объединения (только array_concat) */
