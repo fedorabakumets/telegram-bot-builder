@@ -8,4 +8,4 @@ python-dotenv==1.2.4
 redis==7.4.1
 pytz==2026.6
 croniter==7.0.0
-cryptography==49.0.0
+cryptography==51.0.1
