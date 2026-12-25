@@ -53,7 +53,8 @@ export function MobileUserCard(props: MobileUserCardProps): React.JSX.Element {
       <div className="space-y-3">
         <div className="flex items-start gap-3">
           <MobileUserHeader {...props} />
-          {props.deleteUserMutation && <DesktopActionsCell inCard user={user} index={index} formatUserName={props.formatUserName} deleteUserMutation={props.deleteUserMutation} />}
+          {/** Подтверждение удаления учитывает фильтр, даже когда у карточки несколько ботов. */}
+          {props.deleteUserMutation && <DesktopActionsCell inCard tokenId={props.tokenId} user={user} index={index} formatUserName={props.formatUserName} deleteUserMutation={props.deleteUserMutation} />}
         </div>
         <MobileUserBadges user={user} />
         <UserContactOrigin user={user} />

@@ -3,9 +3,15 @@
  * @module templates/main/main.renderer
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { getTemplatesDir } from '../utils/get-templates-dir';
 import type { MainTemplateParams } from './main.params';
 import { mainParamsSchema } from './main.schema';
 import { renderPartialTemplate } from '../template-renderer';
+
+/** Одна реализация для снимков воркера и экспортируемого автономного Python-бота. */
+let deletionSource: string | undefined;
 
 /**
  * Генерация Python функции main() с валидацией параметров
@@ -24,5 +30,7 @@ export function generateMain(params: MainTemplateParams): string {
     ...params,
     userDatabaseEnabled: params.userDatabaseEnabled ?? false,
   });
-  return renderPartialTemplate('main/main.py.jinja2', validated);
+  /** Читаем при первом рендеринге, чтобы импорт модуля в редакторе не обращался к файлам. */
+  deletionSource ??= readFileSync(resolve(getTemplatesDir(), '../../server/python/demand_variable_deletion.py'), 'utf8');
+  return renderPartialTemplate('main/main.py.jinja2', { ...validated, deletionSource });
 }

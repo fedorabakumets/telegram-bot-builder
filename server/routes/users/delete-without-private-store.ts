@@ -23,8 +23,15 @@ export async function countWithoutPrivateContacts(database: Pick<Pool,'query'>, 
     FROM bot_users u WHERE ${cleanupWhere(kind)}`, [projectId,tokenId]);
   return rows[0];
 }
-/** Удаляет только профили после повторной проверки; групповая история и факты аналитики сохраняются. @param database - Пул. @param projectId - Проект. @param tokenId - Бот либо весь проект. @param expected - Подтверждённое количество. @returns Реальное количество удалённых карточек и людей. */
-export async function deleteWithoutPrivateContacts(database: Pick<Pool,'connect'>, projectId: number, tokenId: number | null, expected: WithoutPrivateCounts, kind: UserCleanupKind = 'without-private'): Promise<WithoutPrivateCounts> {
+/** Удаляет только профили после повторной проверки; групповая история и факты аналитики сохраняются.
+ * @param database - Пул.
+ * @param projectId - Проект.
+ * @param tokenId - Бот либо весь проект.
+ * @param expected - Подтверждённое количество.
+ * @param kind - Выбранный критерий.
+ * @returns Количества и группы удалённых карточек для очистки памяти после фиксации.
+ */
+export async function deleteWithoutPrivateContacts(database: Pick<Pool,'connect'>, projectId: number, tokenId: number | null, expected: WithoutPrivateCounts, kind: UserCleanupKind = 'without-private') {
   const where = cleanupWhere(kind);
   const client = await database.connect();
   try {
@@ -33,10 +40,17 @@ export async function deleteWithoutPrivateContacts(database: Pick<Pool,'connect'
     await client.query(`SELECT u.user_id FROM bot_users u WHERE ${where} FOR UPDATE OF u`, [projectId,tokenId]);
     const current = await countWithoutPrivateContacts(client,projectId,tokenId,kind);
     if (current.people !== expected.people || current.botRecords !== expected.botRecords) throw new Error('selection_changed');
-    const { rows } = await client.query(`WITH removed AS (DELETE FROM bot_users u WHERE ${where} RETURNING u.user_id)
-      SELECT COUNT(DISTINCT user_id)::integer people,COUNT(*)::integer "botRecords" FROM removed`, [projectId,tokenId]);
+    /** Оповещаем только о действительно удалённых связях, без очистки других ботов контакта. */
+    const { rows } = await client.query<{
+      /** Токен удалённой связи. */ tokenId: number;
+      /** Пользователи, прошедшие подтверждённый фильтр. */ userIds: string[];
+    }>(`WITH removed AS (DELETE FROM bot_users u WHERE ${where} RETURNING u.token_id,u.user_id)
+      SELECT token_id AS "tokenId",array_agg(user_id::text) AS "userIds" FROM removed GROUP BY token_id`, [projectId,tokenId]);
+    const botRecords = rows.reduce((total,row) => total + row.userIds.length,0);
+    const people = new Set(rows.flatMap(row => row.userIds)).size;
+    if (people !== current.people || botRecords !== current.botRecords) throw new Error('selection_changed');
     await client.query('COMMIT');
-    return rows[0];
+    return { people, botRecords, removed: rows };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }

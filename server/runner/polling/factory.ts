@@ -95,7 +95,8 @@ export class ProcessPollingRuntime {
       const child = this.shared ? await this.shared.start(bot, signal) : await startPythonPollingChild({ command: this.config.pythonPath,
         args: ["-u", join(dirname(this.config.workerScript), "process_child_guard.py")], env: process.env,
         init: { token_id: bot.tokenId, token: bot.token, bot_file: bot.botFile,
-          env: bot.env, project_id: bot.projectId, idle: bot.idleTimeout }, signal,
+          /** Группа нужна только для однократного переноса снимка старого Python-воркера. */
+          legacy_project_id: bot.workerKey, env: bot.env, project_id: bot.projectId, idle: bot.idleTimeout }, signal,
         onEvent: (event) => {
           this.timing.handled(bot.tokenId, event);
           if (event.type === "process" && event.event === "memory") memory.record(event.memory_kb);

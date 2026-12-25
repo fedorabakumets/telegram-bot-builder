@@ -65,7 +65,8 @@ export async function startSharedActivation(host: ActivationOwner, bot: PollingB
       if (signal.aborted) throw new Error("Запуск обработчика отменён");
       issued = true;
       await transport.send({ cmd: "start", activation_id: id, token_id: bot.tokenId, token: bot.token,
-        bot_file: bot.botFile, env: bot.env, project_id: bot.projectId, idle: bot.idleTimeout });
+        /** При переходе на общий процесс сохраняем доступ к снимку группы владельца. */
+        legacy_project_id: bot.workerKey, bot_file: bot.botFile, env: bot.env, project_id: bot.projectId, idle: bot.idleTimeout });
       await started;
       const owner = host;
       return { pid: transport.pid, get actualPid() { return owner.actualPid ?? transport.pid; }, done, stop,

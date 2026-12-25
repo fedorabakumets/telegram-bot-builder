@@ -26,7 +26,12 @@ it('предварительно считает людей отдельно от
 });
 it('удаляет только карточки выбранной области, сохраняя сообщения, факты и другой проект',async()=>{
   const counts=await countWithoutPrivateContacts(database.pool,1,null);
-  expect(await deleteWithoutPrivateContacts(database.pool,1,null,counts)).toEqual(counts);
+  /** Для повторного запуска бота очищаются только связи, удалённые фактически. */
+  const { removed, ...result } = await deleteWithoutPrivateContacts(database.pool,1,null,counts);
+  expect(result).toEqual(counts);
+  expect(removed).toHaveLength(2);
+  expect(removed.find(row => row.tokenId === 11)?.userIds.sort()).toEqual(['200','201']);
+  expect(removed.find(row => row.tokenId === 12)?.userIds).toEqual(['200']);
   const rows=(await database.pool.query('SELECT project_id,user_id::text user_id FROM bot_users ORDER BY project_id,user_id')).rows;
   expect(rows).toEqual([{project_id:1,user_id:'100'},{project_id:1,user_id:'100'},{project_id:2,user_id:'200'}]);
   expect((await database.pool.query('SELECT COUNT(*)::integer n FROM bot_messages')).rows[0].n).toBe(5);

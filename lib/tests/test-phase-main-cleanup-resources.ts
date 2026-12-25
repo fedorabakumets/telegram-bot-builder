@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { generateMain } from '../templates/main/main.renderer';
+import { generatePythonCode } from '../bot-generator';
 
 /** Временный каталог содержит только сгенерированный шаблон теста. */
 const directory = mkdtempSync(join(tmpdir(), 'botcraft-main-cleanup-'));
@@ -21,6 +22,11 @@ try {
   writeFileSync(generated, source, 'utf8');
   /** Проверяем область уведомлений и сохранность состояния диалога в живом словаре. */
   execFileSync('python', [resolve('lib/tests/main-variable-deletion.py'), generated], { stdio: 'inherit' });
+  /** Проверяем и точку входа настоящего генератора, которая используется при запуске проекта. */
+  const bot = join(directory, 'bot.py');
+  const project = { nodes: [{ id: 'm', type: 'message', position: { x: 0, y: 0 }, data: { messageText: 'Ответ', buttons: [] } }], connections: [] };
+  writeFileSync(bot, generatePythonCode(project as any, { botName: 'Пользователи', userDatabaseEnabled: true }), 'utf8');
+  execFileSync('python', [resolve('lib/tests/main-variable-deletion.py'), bot], { stdio: 'inherit' });
   execFileSync('python', [resolve('lib/tests/main-cleanup-resources-runtime.py'), generated], { stdio: 'inherit' });
   /** Настоящий polling не должен регистрировать loop signal handles отдельных ботов. */
   const polling = join(directory, 'polling.py');

@@ -86,6 +86,14 @@ class DirectPreflightTests(unittest.IsolatedAsyncioTestCase):
         await prepare_direct(self.ctx)
         self.queue.open.assert_not_awaited()
 
+    async def test_owner_snapshot_requires_restore_protocol(self):
+        """Старый снимок владельца проверяется даже при отсутствии ключа проекта."""
+        self.ctx.legacy_project_id = 93
+        self.queue.redis.exists.side_effect = lambda key: key.endswith(":state:93:8")
+        self.markers["_WORKER_DIRECT_STATE_PROTOCOL"] = False
+        with self.assertRaisesRegex(ValueError, "переноса состояния"):
+            await prepare_direct(self.ctx)
+
 
 if __name__ == "__main__":
     unittest.main()

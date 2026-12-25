@@ -319,7 +319,7 @@ export function AssignmentRow({
         <label className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground whitespace-nowrap cursor-pointer">
           <input
             type="checkbox"
-            checked={!!assignment.persistToDb}
+            checked={assignment.persistToDb ?? true}
             onChange={(e) => onChange(assignment.id, 'persistToDb', e.target.checked)}
             className="h-3 w-3"
           />
@@ -327,6 +327,13 @@ export function AssignmentRow({
         </label>
       </div>
 
+      {/* Пустая строка остаётся значением ключа, даже когда его записывают в базу. */}
+      {assignment.mode === 'text' && (assignment.value === '' || assignment.value === '""') && (
+        <p className="text-xs text-muted-foreground">
+          {assignment.value === '""' ? 'Кавычки сохранятся как текст.' : 'Пустое значение сохранит ключ.'}
+          {' '}Удалить ключ можно в разделе «Пользователи» → «Переменные».
+        </p>
+      )}
       {isJsonFormat && (
         <JsonFormatFields assignment={assignment} onChange={onChange} />
       )}

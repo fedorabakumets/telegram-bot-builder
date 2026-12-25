@@ -43,7 +43,8 @@ export function HeaderActions({
       data-project-id={projectId}
       title={`Действия для проекта ${projectName}`}
     >
-      <AlertDialog>
+      {/** При смене проекта или бота закрываем подтверждение предыдущей области. */}
+      <AlertDialog key={`${projectId}:${selectedTokenId}`}>
         <AlertDialogTrigger asChild>
           <Button
             variant="outline"
@@ -58,9 +59,10 @@ export function HeaderActions({
         </AlertDialogTrigger>
         <AlertDialogContent className="users-portal">
           <AlertDialogHeader>
-            <AlertDialogTitle>Удалить все данные пользователей?</AlertDialogTitle>
+            <AlertDialogTitle>Очистить базу пользователей?</AlertDialogTitle>
             <AlertDialogDescription>
-              Это действие нельзя отменить. Будут удалены данные пользователей {selectedTokenId == null ? `всех ботов проекта «${projectName}»` : `выбранного бота в проекте «${projectName}»`}.
+              Будут удалены карточки, переменные и переписка всех пользователей {selectedTokenId == null ? `у всех ботов проекта «${projectName}»` : `только у бота №${selectedTokenId} в проекте «${projectName}»`}.
+              Фильтры и поиск не ограничивают очистку. Это действие нельзя отменить.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

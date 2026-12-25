@@ -15,7 +15,9 @@ class SharedSession:
         """Проверяет настройки и создаёт независимые контекст и очередь."""
         self.ctx = BotContext(int(init["token_id"]), init["token"], init["bot_file"])
         self.ctx.env = dict(init.get("env") or {})
-        self.ctx.project_id = int(init.get("project_id", 0))
+        # Изолируем окружение проекта даже при общей группе обработчиков.
+        from demand_project import bind_child_project
+        bind_child_project(self.ctx, init)
         idle = float(init["idle"])
         if not 0.1 <= idle <= 86400:
             raise ValueError("Недопустимый таймер простоя")

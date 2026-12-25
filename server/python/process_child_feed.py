@@ -18,7 +18,9 @@ class ProcessChildFeed:
         """Привязывает очередь к Telegram ID, а снимок к проекту и записи токена."""
         self.ctx, self.idle = ctx, idle
         self.queue = DemandQueue(redis_url, int(ctx.token.split(":", 1)[0]))
-        self.state = DemandState(self.queue, ctx.project_id, ctx.token_id)
+        # Ранее дочерний процесс мог записать снимок в пространство группы.
+        self.state = DemandState(self.queue, ctx.project_id, ctx.token_id,
+                                 legacy_project_id=getattr(ctx, "legacy_project_id", None))
         self.stopping = asyncio.Event()
         self.idled = False
 
@@ -41,6 +43,8 @@ class ProcessChildFeed:
                 except asyncio.TimeoutError:
                     pass
                 continue
+            # Удаления имеют приоритет над ранее сохранёнными ответами.
+            await self.state.apply_pending(self.ctx.module)
             parsed = Update.model_validate(update, context={"bot": bot})
             async with update_tasks():
                 await dispatcher.feed_update(bot, parsed)

@@ -7,7 +7,7 @@ import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { MessageErrorSchema, UnauthorizedSchema } from "../schemas/common";
 import {
   BotUsersProjectIdParamsSchema,
-  BotUsersTokenQuerySchema,
+  BotUsersDeleteQuerySchema,
 } from "../schemas/bot-users-params";
 import {
   BotUsersVariablesQuerySchema,
@@ -102,7 +102,7 @@ export function registerBotUsersExtraPaths(
     summary: "Удалить всех пользователей и сообщения проекта",
     description:
       "Wipe: DELETE из `bot_users` и `bot_messages` по project_id " +
-      "(и token_id, если задан). `deletedCount` — сумма rowCount обеих таблиц.\n\n" +
+      "с обязательным выбором tokenId или allBots=true. `deletedCount` — сумма rowCount обеих таблиц.\n\n" +
       "**UI:** очистка базы (`use-delete-all-users`). Не путать с DELETE …/users/{userId}.\n\n" +
       "```bash\n" +
       "curl -s -X DELETE 'http://localhost:5000/api/projects/42/users?tokenId=7' -b cookies.txt\n" +
@@ -112,7 +112,7 @@ export function registerBotUsersExtraPaths(
       cookies: ProjectsCookiesSchema,
       headers: ProjectsAuthHeadersSchema,
       params: BotUsersProjectIdParamsSchema,
-      query: BotUsersTokenQuerySchema,
+      query: BotUsersDeleteQuerySchema,
     },
     responses: {
       200: {
@@ -123,6 +123,10 @@ export function registerBotUsersExtraPaths(
             example: BOT_USERS_WIPE_OK_EXAMPLE,
           },
         },
+      },
+      400: {
+        description: "Нужна ровно одна область удаления",
+        content: { "application/json": { schema: MessageErrorSchema } },
       },
       401: {
         description: "Нет session cookie и Bearer PAT",
@@ -141,6 +145,10 @@ export function registerBotUsersExtraPaths(
             example: BOT_USERS_FORBIDDEN_EXAMPLE,
           },
         },
+      },
+      404: {
+        description: "Бот не найден в проекте",
+        content: { "application/json": { schema: MessageErrorSchema } },
       },
       500: {
         description: "Ошибка удаления",

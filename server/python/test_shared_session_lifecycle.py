@@ -11,6 +11,14 @@ from shared_session import SharedSession
 class SharedSessionLifecycleTest(unittest.IsolatedAsyncioTestCase):
     """Проверяет порядок сохранения, очистки и подтверждения остановки сессии."""
 
+    def test_project_scope_precedes_owner_and_environment(self):
+        """Приоритет проекта команды одинаков для окружения и снимка после запуска в process."""
+        session = SharedSession(dict(token="123:fake", token_id=42, bot_file="unused", idle=30,
+            project_id=12, legacy_project_id="93", env={"PROJECT_ID": "94", "REDIS_URL": "redis://test"}), None)
+        self.assertEqual(session.ctx.env["PROJECT_ID"], "12")
+        self.assertEqual(session.adapter.state.key, "tbb:demand:{123}:state:12:42")
+        self.assertIn("tbb:demand:{123}:state:93:42", session.adapter.state.legacy_keys)
+
     async def test_exit_waits_for_worker_cleanup_and_queue_close(self):
         """Не разрешает завершить общий процесс до полной очистки сценария."""
         events = []

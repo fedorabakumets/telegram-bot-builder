@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { pool } from '../../database/db';
 import { requireProjectAccess } from '../../middleware/requireProjectAccess';
 import { storage } from '../../storages/storage';
+import { invalidateDeletedUsers } from '../botUsers/invalidate-deleted-users';
 import { countWithoutPrivateContacts, deleteWithoutPrivateContacts } from './delete-without-private-store';
 /** Числа подтверждения не преобразуются из произвольных строк. */
 const confirmation = z.object({ people:z.number().int().nonnegative(),botRecords:z.number().int().nonnegative() }).strict();
@@ -12,7 +13,7 @@ async function scope(req: Request,res: Response) {
   const projectId = Number(req.params.projectId);
   const raw = req.query.tokenId;
   const tokenId = raw === undefined ? null : typeof raw === 'string' && /^[1-9]\d*$/.test(raw) ? Number(raw) : NaN;
-  if (!Number.isSafeInteger(projectId) || projectId<=0 || tokenId!==null && !Number.isSafeInteger(tokenId)) {
+  if (!/^[1-9]\d*$/.test(req.params.projectId) || !Number.isSafeInteger(projectId) || tokenId!==null && !Number.isSafeInteger(tokenId)) {
     res.status(400).json({message:'Некорректный проект или бот'}); return null;
   }
   if (tokenId!==null) {
@@ -32,7 +33,10 @@ async function handle(req:Request,res:Response) {
     if (req.method==='GET') { res.json(await countWithoutPrivateContacts(pool,selected.projectId,selected.tokenId,kind)); return; }
     const parsed = confirmation.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({message:'Подтвердите количество пользователей'}); return; }
-    res.json(await deleteWithoutPrivateContacts(pool,selected.projectId,selected.tokenId,parsed.data,kind));
+    /** Идентификаторы удалённых контактов нужны только серверу для синхронизации. */
+    const { removed, ...counts } = await deleteWithoutPrivateContacts(pool,selected.projectId,selected.tokenId,parsed.data,kind);
+    const invalidated = await invalidateDeletedUsers(selected.projectId,removed);
+    res.json({ ...counts, invalidated });
   } catch (error) {
     const changed = error instanceof Error && error.message==='selection_changed';
     res.status(changed ? 409 : 500).json({message:changed ? 'Список изменился. Обновите количество перед удалением.' : 'Не удалось обработать пользователей'});

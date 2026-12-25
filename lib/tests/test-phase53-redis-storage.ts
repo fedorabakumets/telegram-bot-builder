@@ -14,7 +14,7 @@
  */
 
 import fs from 'fs';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { generatePythonCode } from '../bot-generator.ts';
 
 /** Минимальный проект с одним узлом для тестирования */
@@ -203,8 +203,12 @@ test('C02', 'переменные пользователя сохраняютс�
   ok(codeNoDb.includes('user_data[user_id][key] = value'), 'сохранение переменной в памяти не найдено');
 });
 
-test('C03', 'с включённой БД переменные сохраняются фоново', () => {
-  ok(codeWithDb.includes('asyncio.create_task(_persist_user_var(user_id, key, _safe_value))'), 'фоновое сохранение переменной в БД не найдено');
+/** Проверяем исполняемые функции с отложенным подтверждением записи. */
+test('C03', 'запись пустого значения завершается до возврата из set_user_var', () => {
+  const result = execFileSync('python', ['-X', 'utf8', 'lib/tests/variable-empty-runtime.py'], {
+    input: codeWithDb, encoding: 'utf8',
+  });
+  ok(result.includes('OK'), 'не подтверждено сохранение пустой строки');
 });
 
 // ══ Блок D: Обратная совместимость ════════════════════════════════════════════

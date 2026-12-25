@@ -93,10 +93,17 @@ jobs:
         run: npx vitest run lib/tests/project-telegram-accounts-postgres.test.ts
         env:
           TELEGRAM_ACCOUNTS_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      # Синтетические данные создаются в изолированных схемах PostgreSQL.
+      - name: Удаление переменных, конкурирующая запись и выбор бота
+        run: npx vitest run --config server/routes/users/vitest.config.ts delete- user-redis-scope
+        env:
+          USERS_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      - name: Подтверждение удаления в панели пользователя
+        run: npx vitest run variable-list.test.tsx user-deletion-scope.test.tsx delete-without-private-button.test.tsx assignment-row.test.tsx
       # Проверяем перенос до готовности polling; реальные Redis-ключи изолированы случайными идентификаторами.
       - name: Очередь ondemand, атомарный перенос в direct и барьер Telegram
         working-directory: server/python
-        run: python -m unittest test_demand_handoff_preflight test_demand_direct_drain test_demand_handoff_fences test_demand_direct_barrier -v
+        run: python -m unittest test_demand_handoff_preflight test_demand_direct_drain test_demand_handoff_fences test_demand_direct_barrier test_demand_state_deletions test_variable_deletion_cycle -v
         env:
           DEMAND_TEST_REDIS_URL: redis://127.0.0.1:6379/0
       - name: Готовность polling после переноса и повтор после ошибки commit

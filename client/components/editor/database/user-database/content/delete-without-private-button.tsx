@@ -6,10 +6,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2, X } from 'lucide-react';
 import { apiRequest } from '@/queryClient';
 import { useToast } from '@/hooks/use-toast';
+import { incompleteReset } from '../hooks/mutations/user-deletion-scope';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 /** Точные количества области, показанные перед подтверждением. */
 interface Counts {
+  /** Подтверждение очистки состояния бота после удаления. */ invalidated?: boolean;
   /** Люди без личных обращений. */ people: number;
   /** Отдельные карточки ботов. */ botRecords: number;
 }
@@ -33,7 +35,8 @@ export function DeleteWithoutPrivateButton({ projectId, tokenId, kind = 'without
     mutationFn:()=>apiRequest('DELETE',url,preview.data),
     onSuccess:(result:Counts)=>{
       setOpen(false);
-      toast({title:`Удалено пользователей: ${result.people.toLocaleString('ru-RU')}`});
+      toast({title:`Удалено пользователей: ${result.people.toLocaleString('ru-RU')}`,
+        ...(result.invalidated === false ? { description: incompleteReset, variant: 'destructive' as const } : {})});
       void client.invalidateQueries({predicate:query=>query.queryKey[1]===projectId
         || typeof query.queryKey[0]==='string' && query.queryKey[0].startsWith(`/api/projects/${projectId}/`)});
     },

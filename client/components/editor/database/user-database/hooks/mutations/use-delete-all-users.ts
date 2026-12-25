@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { buildUsersApiUrl } from '@/components/editor/database/utils';
+import { incompleteReset, userDeletionUrl } from './user-deletion-scope';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/queryClient';
 
@@ -29,27 +29,19 @@ interface UseDeleteAllUsersParams {
  */
 export function useDeleteAllUsers(params: UseDeleteAllUsersParams) {
   const { projectId, selectedTokenId, refetchUsers, refetchStats } = params;
-  const usersQueryKey = buildUsersApiUrl(`/api/projects/${projectId}/users`, selectedTokenId);
-  const statsQueryKey = buildUsersApiUrl(`/api/projects/${projectId}/users/stats`, selectedTokenId);
-  const requestUrl = buildUsersApiUrl(`/api/projects/${projectId}/users`, selectedTokenId);
   const { toast } = useToast();
   const qClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => apiRequest('DELETE', requestUrl),
+    /** Область соответствует подтверждению в заголовке таблицы. */
+    mutationFn: () => apiRequest('DELETE', userDeletionUrl(`/api/projects/${projectId}/users`, selectedTokenId ?? 'all')),
     onSuccess: (data) => {
-      qClient.removeQueries({ queryKey: [usersQueryKey, selectedTokenId] });
-      qClient.removeQueries({ queryKey: [statsQueryKey, selectedTokenId] });
-
-      setTimeout(() => {
-        refetchUsers();
-        refetchStats();
-      }, 100);
-
-      const deletedCount = data?.deletedCount || 0;
+      void qClient.invalidateQueries({ queryKey: ['infinite-users', projectId], refetchType: 'none' });
+      refetchUsers();
+      refetchStats();
       toast({
-        title: 'База данных очищена',
-        description: `Удалено записей: ${deletedCount}. Все пользовательские данные удалены.`,
+        title: `Удалено карточек: ${data.deletedUsers}. Удалено сообщений: ${data.deletedMessages}.`,
+        ...(data.invalidated === false ? { description: incompleteReset, variant: 'destructive' as const } : {}),
       });
     },
     onError: (error) => {

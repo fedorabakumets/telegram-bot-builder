@@ -1,8 +1,9 @@
 /** @fileoverview Точечное удаление переменных одного пользователя без изменения переписки. */
 import type { Request, Response } from 'express';
-import { deleteVariableCommand } from '../delete-variable-command';
+import { deleteVariableCommand } from '../../../../shared/delete-variable-command';
 import { pool } from '../../../database/db';
-import { getRedisPublisher } from '../../../redis/redisClient';
+import { invalidateUserData } from '../invalidate-user-data';
+import { deleteVariableSql } from '../delete-variable-sql';
 
 /**
  * Удаляет ключ или все переменные, сохраняя состояние диалога, затем уведомляет бота.
@@ -13,37 +14,27 @@ export async function deleteVariables(req: Request, res: Response): Promise<void
   const projectId = Number(req.params.projectId);
   const userId = req.params.userId;
   const parsed = deleteVariableCommand.safeParse(req.body);
-  if (!parsed.success || !Number.isSafeInteger(projectId) || projectId < 1 ||
+  if (!parsed.success || !/^[1-9]\d*$/.test(req.params.projectId) || !Number.isSafeInteger(projectId) || projectId < 1 ||
       !/^[1-9]\d*$/.test(userId) || !Number.isSafeInteger(Number(userId))) {
     res.status(400).json({ message: 'Некорректная область удаления переменных' });
     return;
   }
   const { tokenId } = parsed.data;
   const key = 'key' in parsed.data ? parsed.data.key : null;
+  let deletedKeys: string[];
   try {
     /** Одна операция над актуальным JSON сохраняет параллельные изменения других ключей. */
-    const result = await pool.query(`
-      UPDATE bot_users AS u SET user_data = CASE WHEN $4::text IS NULL THEN
-        (SELECT COALESCE(jsonb_object_agg(k,v),'{}'::jsonb) FROM jsonb_each(u.user_data) AS vars(k,v)
-          WHERE k IN ('__fsm_state__','__fsm_data__'))
-        ELSE u.user_data - $4::text END
-      WHERE project_id=$1 AND token_id=$2 AND user_id=$3 AND jsonb_typeof(user_data)='object'
-        AND EXISTS (SELECT 1 FROM bot_tokens t WHERE t.id=u.token_id AND t.project_id=u.project_id)
-      `, [projectId, tokenId, userId, key]);
+    const result = await pool.query(deleteVariableSql, [projectId, tokenId, userId, key]);
     if (!result.rowCount) {
       res.status(404).json({ message: 'Запись пользователя у выбранного бота не найдена' });
       return;
     }
+    deletedKeys = result.rows[0].keys;
   } catch {
     res.status(500).json({ message: 'Не удалось удалить переменные' });
     return;
   }
-  /** Сбой уведомления после записи не должен приводить к повторному удалению. */
-  let notified = false;
-  try {
-    const count = await getRedisPublisher()?.publish(`variables:delete:${projectId}:${tokenId}`,
-      JSON.stringify({ userId, key }));
-    notified = (count ?? 0) > 0;
-  } catch { notified = false; }
-  res.json({ deleted: true, notified });
+  /** Отдельно показываем состояние записи и очистки памяти после фиксации в базе. */
+  const status = await invalidateUserData(projectId, tokenId, userId, key, deletedKeys);
+  res.json({ deleted: true, ...status });
 }

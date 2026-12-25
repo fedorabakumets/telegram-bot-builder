@@ -52,7 +52,8 @@ class DirectBarrierTest(unittest.IsolatedAsyncioTestCase):
             peek=AsyncMock(side_effect=peek), enqueue=AsyncMock(side_effect=enqueue),
             offset=AsyncMock(side_effect=lambda: offset),
             redis=types.SimpleNamespace(get=AsyncMock(return_value="lease")))
-        state = types.SimpleNamespace(save_and_ack=AsyncMock(side_effect=ack))
+        # В очереди отсутствуют параллельные команды удаления.
+        state = types.SimpleNamespace(apply_pending=AsyncMock(), save_and_ack=AsyncMock(side_effect=ack))
         dispatcher = types.SimpleNamespace(feed_update=AsyncMock(side_effect=feed))
         bot = types.SimpleNamespace(get_updates=AsyncMock(side_effect=[[Update(update_id=51)], []]))
         with patch("demand_direct_drain.DemandQueue", return_value=queue), \

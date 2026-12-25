@@ -718,13 +718,13 @@
     "unresolved": [
       {
         "file": "server/routes/users/delete-without-private-routes.ts",
-        "line": 45,
+        "line": 49,
         "method": "GET",
         "expression": "path"
       },
       {
         "file": "server/routes/users/delete-without-private-routes.ts",
-        "line": 46,
+        "line": 50,
         "method": "DELETE",
         "expression": "path"
       }
@@ -3381,13 +3381,13 @@
     },
     {
       "file": "server/routes/users/delete-without-private-routes.ts",
-      "line": 45,
+      "line": 49,
       "method": "GET",
       "expression": "path"
     },
     {
       "file": "server/routes/users/delete-without-private-routes.ts",
-      "line": 46,
+      "line": 50,
       "method": "DELETE",
       "expression": "path"
     },

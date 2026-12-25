@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { buildUsersApiUrl } from '@/components/editor/database/utils';
+import { incompleteReset, userDeletionUrl, type DeleteUserTarget } from './user-deletion-scope';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/queryClient';
 
@@ -29,38 +29,29 @@ interface UseDeleteUserParams {
  */
 export function useDeleteUser(params: UseDeleteUserParams) {
   const { projectId, selectedTokenId, refetchUsers, refetchStats } = params;
-  const usersQueryKey = buildUsersApiUrl(`/api/projects/${projectId}/users`, selectedTokenId);
-  const statsQueryKey = buildUsersApiUrl(`/api/projects/${projectId}/users/stats`, selectedTokenId);
   const { toast } = useToast();
   const qClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (userId: number) => {
-      const url = buildUsersApiUrl(
-        `/api/projects/${projectId}/users/${userId}`,
-        selectedTokenId,
-      );
-      return apiRequest('DELETE', url);
+    /** При смене фильтра запрещаем выход за пределы активного бота. */
+    mutationFn: async ({ userId, bot }: DeleteUserTarget) => {
+      if (selectedTokenId != null && selectedTokenId !== bot) throw new Error('Изменился выбранный бот');
+      return apiRequest('DELETE', userDeletionUrl(`/api/projects/${projectId}/users/${encodeURIComponent(userId)}`, bot));
     },
-    onSuccess: () => {
-      qClient.removeQueries({ queryKey: [usersQueryKey, selectedTokenId] });
-      qClient.removeQueries({ queryKey: [statsQueryKey, selectedTokenId] });
-
-      setTimeout(() => {
-        refetchUsers();
-        refetchStats();
-      }, 100);
-
+    onSuccess: (result, target) => {
+      void qClient.invalidateQueries({ queryKey: ['infinite-users', projectId], refetchType: 'none' });
+      refetchUsers();
+      refetchStats();
       toast({
-        title: 'Пользователь удалён',
-        description: 'Данные пользователя успешно удалены',
+        title: target.bot === 'all' ? 'Пользователь удалён у всех ботов проекта' : 'Пользователь удалён у выбранного бота',
+        ...(result?.invalidated === false ? { description: incompleteReset, variant: 'destructive' as const } : {}),
       });
     },
     onError: (error) => {
       console.error('User deletion failed:', error);
       toast({
         title: 'Ошибка удаления',
-        description: 'Не удалось удалить пользователя. Проверьте консоль для подробностей.',
+        description: 'Не удалось удалить пользователя. Обновите список и повторите попытку.',
         variant: 'destructive',
       });
     },

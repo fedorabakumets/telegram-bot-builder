@@ -48,7 +48,9 @@ export function VariableList({ user, questions }: {
     onSuccess: async result => {
       setTarget(undefined);
       toast({ title: target?.key === undefined ? 'Переменные удалены' : 'Переменная удалена',
-        description: result.notified ? undefined : 'Сохранённые данные удалены. Работающий бот мог сохранить значения в памяти.' });
+        description: result.invalidated === false
+          ? 'В базе данные удалены. Очистку памяти и снимка бота подтвердить не удалось.'
+          : result.notified ? undefined : 'Бот получит команду очистки при загрузке сохранённого состояния.' });
       await client.invalidateQueries({ predicate: q => q.queryKey[1] === user.projectId ||
         String(q.queryKey[0]).startsWith(`/api/projects/${user.projectId}/`) });
     },

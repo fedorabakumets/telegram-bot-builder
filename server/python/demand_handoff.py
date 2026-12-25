@@ -15,11 +15,17 @@ async def prepare_direct(ctx):
     try:
         await queue.open()
         pending = await queue.peek() is not None
-        state = DemandState(queue, ctx.project_id, ctx.token_id)
+        state = DemandState(queue, ctx.project_id, ctx.token_id,
+                            legacy_project_id=getattr(ctx, "legacy_project_id", None))
         # Активный владелец ещё может записать снимок; менять его состояние запрещено.
         if await queue.redis.exists(f"bot:lock:{ctx.token[-10:]}"):
             raise ValueError("Другой polling-процесс ещё владеет ботом; повторите запуск после остановки")
         saved = await queue.redis.exists(state.key)
+        # До захвата блокировки только проверяем наличие старого снимка.
+        for key in state.legacy_keys:
+            if saved:
+                break
+            saved = await queue.redis.exists(key)
         if pending or saved:
             from demand_settings import build_markers
             markers = build_markers(ctx.bot_file)
@@ -55,8 +61,10 @@ async def transfer_direct(ctx, module, lease_owned):
             raise RuntimeError("Потеряна блокировка: перенос состояния direct запрещён")
         if await queue.peek() is not None and not getattr(module, "_WORKER_DIRECT_DRAIN_PROTOCOL", False):
             raise RuntimeError("Пересоберите бота для обработки очереди ondemand")
-        state = DemandState(queue, ctx.project_id, ctx.token_id)
-        await state.load_into(module)
+        state = DemandState(queue, ctx.project_id, ctx.token_id,
+                            legacy_project_id=getattr(ctx, "legacy_project_id", None))
+        # Смена владельца между чтением и очисткой снимка отменяет перенос.
+        await state.load_into(module, f"bot:lock:{ctx.token[-10:]}", lease_owned)
     finally:
         await queue.close()
 
@@ -75,13 +83,22 @@ async def commit_direct(ctx):
         script = """
         if redis.call('GET', KEYS[1]) ~= ARGV[1] then return -1 end
         if redis.call('ZCARD', KEYS[2]) ~= 0 then return -2 end
+        if redis.call('HLEN', KEYS[4]) > 0 then return -3 end
         redis.call('DEL', KEYS[3])
         return 1
         """
         state = DemandState(queue, ctx.project_id, ctx.token_id)
-        result = await queue.redis.eval(script, 3, f"bot:lock:{ctx.token[-10:]}",
-            queue.keys[0], state.key, getattr(ctx, "_direct_lease_owner", ""))
-        if result != 1:
-            raise RuntimeError("Изменились очередь или владелец перед подтверждением direct")
+        lock, owner = f"bot:lock:{ctx.token[-10:]}", getattr(ctx, "_direct_lease_owner", "")
+        while True:
+            result = await queue.redis.eval(script, 4, lock, queue.keys[0], state.key, state.deletions, owner)
+            if result == -3:
+                # Удаление могло поступить после переноса, но до начала приёма сообщений.
+                await state.save_and_ack(ctx.module, "", lock, owner)
+                continue
+            if result != 1:
+                raise RuntimeError("Изменились очередь или владелец перед подтверждением direct")
+            if getattr(ctx, "module", None) is not None:
+                ctx.module._applied_variable_deletions = None
+            break
     finally:
         await queue.close()

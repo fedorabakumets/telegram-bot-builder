@@ -1921,13 +1921,31 @@
       "DeleteBotUserSuccess": {
         "type": "object",
         "properties": {
-          "message": {
-            "type": "string",
-            "example": "User data deleted successfully"
+          "deleted": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "deletedCount": {
+            "type": "integer"
+          },
+          "deletedUsers": {
+            "type": "integer"
+          },
+          "deletedMessages": {
+            "type": "integer"
+          },
+          "invalidated": {
+            "type": "boolean"
           }
         },
         "required": [
-          "message"
+          "deleted",
+          "deletedCount",
+          "deletedUsers",
+          "deletedMessages",
+          "invalidated"
         ]
       },
       "BotUserStats": {
@@ -2351,9 +2369,14 @@
       "WipeAllBotUsersSuccess": {
         "type": "object",
         "properties": {
-          "message": {
-            "type": "string",
-            "example": "All user data deleted successfully"
+          "invalidated": {
+            "type": "boolean"
+          },
+          "deletedUsers": {
+            "type": "integer"
+          },
+          "deletedMessages": {
+            "type": "integer"
           },
           "deleted": {
             "type": "boolean",
@@ -2368,7 +2391,9 @@
           }
         },
         "required": [
-          "message",
+          "invalidated",
+          "deletedUsers",
+          "deletedMessages",
           "deleted",
           "deletedCount"
         ]
@@ -33935,7 +33960,7 @@
           "project-users"
         ],
         "summary": "Удалить всех пользователей и сообщения проекта",
-        "description": "Wipe: DELETE из `bot_users` и `bot_messages` по project_id (и token_id, если задан). `deletedCount` — сумма rowCount обеих таблиц.\n\n**UI:** очистка базы (`use-delete-all-users`). Не путать с DELETE …/users/{userId}.\n\n```bash\ncurl -s -X DELETE 'http://localhost:5000/api/projects/42/users?tokenId=7' -b cookies.txt\n```",
+        "description": "Wipe: DELETE из `bot_users` и `bot_messages` по project_id с обязательным выбором tokenId или allBots=true. `deletedCount` — сумма rowCount обеих таблиц.\n\n**UI:** очистка базы (`use-delete-all-users`). Не путать с DELETE …/users/{userId}.\n\n```bash\ncurl -s -X DELETE 'http://localhost:5000/api/projects/42/users?tokenId=7' -b cookies.txt\n```",
         "security": [
           {
             "cookieAuth": []
@@ -33960,13 +33985,26 @@
           {
             "schema": {
               "type": "string",
-              "example": "7",
-              "description": "Скоуп bot_users/bot_messages по token_id. Без параметра — данные всех токенов проекта."
+              "pattern": "^[1-9]\\d*$",
+              "description": "Один бот. Не совмещать с allBots.",
+              "example": "7"
             },
             "required": false,
-            "description": "Опциональный ID токена бота. Без него — все токены проекта.",
-            "example": "7",
+            "description": "Один бот. Не совмещать с allBots.",
             "name": "tokenId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Все боты проекта. Передать вместо tokenId."
+            },
+            "required": false,
+            "description": "Все боты проекта. Передать вместо tokenId.",
+            "name": "allBots",
             "in": "query"
           },
           {
@@ -34000,12 +34038,24 @@
             "content": {
               "application/json": {
                 "example": {
-                  "message": "All user data deleted successfully",
+                  "deletedUsers": 20,
+                  "deletedMessages": 230,
+                  "invalidated": true,
                   "deleted": true,
                   "deletedCount": 250
                 },
                 "schema": {
                   "$ref": "#/components/schemas/WipeAllBotUsersSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Нужна ровно одна область удаления",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
                 }
               }
             }
@@ -34030,6 +34080,16 @@
                 "example": {
                   "message": "Нет прав доступа к проекту"
                 },
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Бот не найден в проекте",
+            "content": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MessageError"
                 }
@@ -45394,7 +45454,7 @@
           "project-users"
         ],
         "summary": "Удалить одного пользователя и его сообщения",
-        "description": "**UI:** удаление пользователя в редакторе.\n\nУдаляет `bot_messages` и строку `bot_users` для (user_id, project_id, token_id).\n\nНе путать с `DELETE /api/projects/{id}/users` — wipe всех пользователей.\n\n```bash\ncurl -s -X DELETE 'http://localhost:5000/api/projects/42/users/123456789?tokenId=7' \\\n  -b cookies.txt\n```",
+        "description": "**UI:** удаление пользователя в редакторе.\n\nУдаляет сообщения и карточку контакта. Обязательно укажите tokenId одного бота либо allBots=true для всего проекта.\n\nНе путать с `DELETE /api/projects/{id}/users` — wipe всех пользователей.\n\n```bash\ncurl -s -X DELETE 'http://localhost:5000/api/projects/42/users/123456789?tokenId=7' \\\n  -b cookies.txt\n```",
         "security": [
           {
             "cookieAuth": []
@@ -45431,13 +45491,26 @@
           {
             "schema": {
               "type": "string",
-              "example": "7",
-              "description": "Скоуп bot_users/bot_messages по token_id. Без параметра — данные всех токенов проекта."
+              "pattern": "^[1-9]\\d*$",
+              "description": "Один бот. Не совмещать с allBots.",
+              "example": "7"
             },
             "required": false,
-            "description": "Опциональный ID токена бота. Без него — все токены проекта.",
-            "example": "7",
+            "description": "Один бот. Не совмещать с allBots.",
             "name": "tokenId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Все боты проекта. Передать вместо tokenId."
+            },
+            "required": false,
+            "description": "Все боты проекта. Передать вместо tokenId.",
+            "name": "allBots",
             "in": "query"
           },
           {
@@ -45471,10 +45544,24 @@
             "content": {
               "application/json": {
                 "example": {
-                  "message": "User data deleted successfully"
+                  "deleted": true,
+                  "deletedCount": 3,
+                  "deletedUsers": 1,
+                  "deletedMessages": 2,
+                  "invalidated": true
                 },
                 "schema": {
                   "$ref": "#/components/schemas/DeleteBotUserSuccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Нужна ровно одна область удаления",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageError"
                 }
               }
             }
@@ -55245,7 +55332,7 @@
           "project-users"
         ],
         "summary": "Удалить одну или все переменные пользователя",
-        "description": "Укажите tokenId и либо key, либо all=true. Служебные ключи состояния диалога защищены. Поле notified показывает наличие подписчика Redis в момент публикации.",
+        "description": "Укажите tokenId и либо key, либо all=true. Служебные ключи состояния диалога защищены. Поле notified показывает наличие подписчика Redis. При invalidated=false сброс Redis не подтверждён.",
         "security": [
           {
             "cookieAuth": []
@@ -55376,11 +55463,15 @@
                     },
                     "notified": {
                       "type": "boolean"
+                    },
+                    "invalidated": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "deleted",
-                    "notified"
+                    "notified",
+                    "invalidated"
                   ]
                 }
               }
