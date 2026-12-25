@@ -167,6 +167,29 @@ _WORKER_DIRECT_STATE_PROTOCOL = 1
 _WORKER_DIRECT_DRAIN_PROTOCOL = 1
 _WORKER_EXTERNAL_UPDATES_SAFE = {{ 'False' if hasScheduleTrigger or hasApiTrigger or hasUserbotNodes or hasBackgroundTimers else 'True' }}
 
+async def _listen_variable_deletions():
+    """Удаляет переменные из памяти только своего бота после записи в PostgreSQL."""
+    import json as _json
+    while True:
+        try:
+            async with _redis_client.pubsub() as subscription:
+                await subscription.subscribe(f"variables:delete:{PROJECT_ID}:{TOKEN_ID}")
+                async for event in subscription.listen():
+                    if event["type"] != "message":
+                        continue
+                    payload = _json.loads(event["data"])
+                    uid = int(payload["userId"])
+                    key = payload["key"]
+                    if uid <= 0 or uid not in user_data:
+                        continue
+                    values = user_data[uid]
+                    for name in list(values) if key is None else [key]:
+                        if name not in ("__fsm_state__", "__fsm_data__"):
+                            values.pop(name, None)
+        except Exception:
+            logging.warning("Не удалось получить уведомление об удалении переменных")
+        await asyncio.sleep(5)
+
 async def main():
     """Главная функция запуска бота"""
     global db_pool, dp, _redis_client, _redis_connected, _bot_stop_event
@@ -208,6 +231,7 @@ async def main():
         # Если Redis успешно подключился — переключаем storage у уже созданного Dispatcher
         if _redis_connected and _redis_client is not None:
             dp.fsm.storage = RedisStorage(_redis_client, TOKEN_ID)
+            _background_tasks.append(asyncio.create_task(_listen_variable_deletions()))
             logging.info("🔴 FSM хранилище: Redis")
         else:
             logging.info("🐘 FSM хранилище: PostgreSQL")

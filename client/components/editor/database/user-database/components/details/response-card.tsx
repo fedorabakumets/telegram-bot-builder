@@ -8,6 +8,8 @@ import { ResponseMedia } from './response-media';
 
 /** Свойства карточки ответа. */
 interface ResponseCardProps {
+  /** Действие для конкретного ключа в панели переменных. */
+  action?: React.ReactNode;
   /** Ключ переменной. */
   keyName: string;
   /** Сохранённое значение. */
@@ -28,7 +30,7 @@ function parseResponse(value: unknown): ResponseData {
 }
 
 /** Отображает вопрос, ответ и метаданные без декоративных цветовых сигналов. */
-export function ResponseCard({ keyName, value, variableToQuestionMap, getPhotoUrlFromMessages }: ResponseCardProps): React.JSX.Element {
+export function ResponseCard({ keyName, value, variableToQuestionMap, getPhotoUrlFromMessages, action }: ResponseCardProps): React.JSX.Element {
   const data = parseResponse(value);
   const answer = data.value !== undefined ? String(data.value) : typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value ?? '');
   const question = variableToQuestionMap[keyName] || data.prompt?.trim() || keyName;
@@ -41,6 +43,7 @@ export function ResponseCard({ keyName, value, variableToQuestionMap, getPhotoUr
         <div className="flex flex-wrap items-center gap-3">
           {data.type && <span>{types[data.type] || data.type}</span>}
           {data.timestamp && <span className="tabular-nums">{String(formatDate(data.timestamp))}</span>}
+          {action}
         </div>
       </div>
       {question !== keyName && <p className="mb-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{String(question)}</p>}

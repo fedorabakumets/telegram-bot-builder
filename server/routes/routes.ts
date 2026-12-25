@@ -84,6 +84,7 @@ import { requireMediaOwnership } from "../middleware/mediaOwnership";
 import { setupTemplatesRoutes } from "./templates/setupTemplatesRoutes";
 import { clearBotUsersHandler } from "./botUsers/handlers/clearBotUsersHandler";
 import { deleteBotUserHandler } from "./botUsers/handlers/deleteBotUserHandler";
+import { deleteVariables } from "./botUsers/handlers/delete-variables";
 import { updateBotUserHandler } from "./botUsers/handlers/updateBotUserHandler";
 import { botTokenWriteReceipt } from "./botTokens/token-write-receipt";
 import { guardLegacyUserbotMutation } from './botTokens/guard-legacy-userbot-mutation';
@@ -3357,6 +3358,8 @@ export async function registerRoutes(app: Express, httpServer?: Server): Promise
   );
   /** Очистка без личных обращений имеет отдельную проверенную область и предварительный подсчёт. */
   registerDeleteWithoutPrivateRoutes(app);
+  /** Изменяем только переменные одного контакта в явно выбранном боте. */
+  app.delete("/api/projects/:projectId/users/:userId/variables", projectUserWriteLimit, requireProjectAccess, deleteVariables);
   app.delete(
     "/api/projects/:projectId/users/:userId",
     requireProjectAccess,

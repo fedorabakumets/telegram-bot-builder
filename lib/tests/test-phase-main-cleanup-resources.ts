@@ -19,6 +19,8 @@ try {
   /** Защита входящих данных подключается до получения обновлений Telegram. */
   assert.ok(source.includes('dp.update.outer_middleware(_private_input_guard)'));
   writeFileSync(generated, source, 'utf8');
+  /** Проверяем область уведомлений и сохранность состояния диалога в живом словаре. */
+  execFileSync('python', [resolve('lib/tests/main-variable-deletion.py'), generated], { stdio: 'inherit' });
   execFileSync('python', [resolve('lib/tests/main-cleanup-resources-runtime.py'), generated], { stdio: 'inherit' });
   /** Настоящий polling не должен регистрировать loop signal handles отдельных ботов. */
   const polling = join(directory, 'polling.py');
