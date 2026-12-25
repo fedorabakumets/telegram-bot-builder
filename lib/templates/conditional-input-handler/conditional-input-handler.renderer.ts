@@ -28,11 +28,13 @@ function hasSkipDataCollectionButtons(nodes: ConditionalNavNode[] = []): boolean
  */
 export function generateConditionalInputHandler(params: ConditionalInputHandlerTemplateParams): string {
   const validated = conditionalInputHandlerParamsSchema.parse(params);
-  return renderPartialTemplate('conditional-input-handler/conditional-input-handler.py.jinja2', {
+  /** Строки управляющих блоков Jinja не должны оставлять лишние отступы между ветками Python. */
+  const source = renderPartialTemplate('conditional-input-handler/conditional-input-handler.py.jinja2', {
     ...validated,
     hasSkipDataCollectionButtons:
       validated.hasSkipDataCollectionButtons ?? hasSkipDataCollectionButtons(validated.nodes),
   });
+  return source.replace(/\r\n/g, '\n').replace(/^[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n');
 }
 
 /**
