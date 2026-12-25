@@ -56,6 +56,8 @@ async def drain_direct(ctx, module, dispatcher, bot, stop_event):
             await guard()
             pending = await queue.peek()
             if pending is not None:
+                # Перенос очереди не должен подставлять уже удалённые ответы.
+                await state.apply_pending(module)
                 parsed = Update.model_validate(pending, context={"bot": bot})
                 async with update_tasks():
                     await feed(parsed)

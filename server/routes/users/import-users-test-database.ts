@@ -15,7 +15,13 @@ export function createImportTestDatabase() {
   /** Копирует только структуру профилей; реальные строки остаются нетронутыми. */
   async function setup() {
     await admin.query(`CREATE SCHEMA ${schema}`);
-    await pool.query(`CREATE TABLE bot_users (LIKE public.bot_users INCLUDING ALL);
+    /** На пустом PostgreSQL в CI создаём минимальную структуру внутри временной схемы. */
+    const { rows } = await admin.query("SELECT to_regclass('public.bot_users') AS original");
+    const columns = rows[0].original ? 'LIKE public.bot_users INCLUDING ALL' : `
+      user_id bigint, project_id integer, token_id integer, user_data jsonb DEFAULT '{}',
+      last_interaction timestamptz, is_bot integer DEFAULT 0, is_deleted integer DEFAULT 0,
+      is_blocked integer DEFAULT 0, PRIMARY KEY(user_id, project_id, token_id)`;
+    await pool.query(`CREATE TABLE bot_users (${columns});
       ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS imported_at timestamptz;
       CREATE TABLE bot_messages(project_id integer,token_id integer,user_id text,chat_type text);`);
   }

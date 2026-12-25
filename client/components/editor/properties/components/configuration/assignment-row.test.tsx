@@ -47,3 +47,13 @@ it('читает настройки проекта, передаёт конеч�
   fireEvent.change(sort, { target: { value: '' } });
   expect(change).toHaveBeenCalledWith('list', 'lookupField', '');
 });
+
+/** Согласуем видимый флаг с умолчанием схемы генератора. */
+it('показывает сохранение в базу по умолчанию и поясняет пустую строку', () => {
+  const change = renderRow({ id: 'key', mode: 'text', variable: 'city', value: '' });
+  const box = screen.getByRole('checkbox', { name: 'В базу' });
+  expect(box).toHaveProperty('checked', true);
+  expect(screen.getByText(/Пустое значение сохранит ключ/)).toBeTruthy();
+  fireEvent.click(box);
+  expect(change).toHaveBeenCalledWith('key', 'persistToDb', false);
+});

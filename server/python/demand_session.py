@@ -22,7 +22,9 @@ class DemandSession:
         self.ctx, self.settings = ctx, settings
         self.semaphore, self.load, self.ready, self.log = semaphore, load, ready, log
         self.queue = DemandQueue(settings["redis_url"], int(ctx.token.split(":", 1)[0]))
-        self.state = DemandState(self.queue, getattr(ctx, "project_id", 0), ctx.token_id)
+        # Группа используется только для переноса снимков предыдущей версии.
+        self.state = DemandState(self.queue, getattr(ctx, "project_id", 0), ctx.token_id,
+                                 legacy_project_id=getattr(ctx, "legacy_project_id", None))
         self.wakeup, self.stopping = asyncio.Event(), asyncio.Event()
         self.receiver = None
         self.poller = None
@@ -108,6 +110,8 @@ class DemandSession:
             if self.stopping.is_set() or stop_event.is_set():
                 return
             if update is not None:
+                # Подхватываем удаления, пропущенные при разрыве соединения уведомлений.
+                await self.state.apply_pending(self.ctx.module)
                 parsed = Update.model_validate(update, context={"bot": bot})
                 try:
                     async with update_tasks():

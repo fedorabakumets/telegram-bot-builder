@@ -34,6 +34,7 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
         _table_name = replace_variables_in_text({{ tableName | tojson }}, _vars)
 {% if operation == 'read' %}
         # === Операция READ ===
+        _results = []
         if db_pool:
             async with db_pool.acquire() as conn:
                 _tbl = await conn.fetchrow("SELECT id FROM bot_tables WHERE project_id = $1 AND name = $2", PROJECT_ID, _table_name)
@@ -45,7 +46,6 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                     _where_col_{{ loop.index }} = _resolve_column({{ cond.column | tojson }})
 {% endfor %}
                     _rows = await conn.fetch("SELECT id, data, row_index FROM bot_table_rows WHERE table_id = $1 ORDER BY row_index", _tbl["id"])
-                    _results = []
                     for _row in _rows:
                         _data = _row["data"] if isinstance(_row["data"], dict) else json.loads(_row["data"])
                         _named = {_col_map.get(k, k): str(v) if v is not None else "" for k, v in _data.items()}
@@ -104,39 +104,43 @@ async def handle_callback_{{ safe_node_id }}(callback_query: types.CallbackQuery
                         _return_cols.setdefault(_resolve_column(_requested), _requested)
                     _results = [{_requested: _record.get(_internal, "") for _internal, _requested in _return_cols.items()} for _record in _results]
 {% endif %}
-                    # Сохранение результата
-{% if resultFormat == 'first_row' %}
-                    if _results:
-                        for _k, _v in _results[0].items():
-                            user_data[user_id]["{{ saveResultTo }}." + _k] = _v
-{% if not returnColumns or returnColumns|length == 0 %}
-                        for _alias, _internal in _resolve_column.aliases.items():
-                            if _internal in _results[0] and _alias not in _results[0]:
-                                user_data[user_id]["{{ saveResultTo }}." + _alias] = _results[0][_internal]
-{% endif %}
-{% elif resultFormat == 'all_rows' %}
-                    user_data[user_id]["{{ saveResultTo }}"] = _results
-{% elif resultFormat == 'count' %}
-                    user_data[user_id]["{{ saveResultTo }}"] = str(len(_results))
-{% elif resultFormat == 'scalar' %}
-                    if _results:
-                        _first_val = list(_results[0].values())[0] if _results[0] else ""
-                        user_data[user_id]["{{ saveResultTo }}"] = _first_val
-{% elif resultFormat == 'random_row' %}
-                    if _results:
-                        import random as _rnd_bt
-                        _random_row = _rnd_bt.choice(_results)
-                        for _k, _v in _random_row.items():
-                            user_data[user_id]["{{ saveResultTo }}." + _k] = _v
-{% if not returnColumns or returnColumns|length == 0 %}
-                        for _alias, _internal in _resolve_column.aliases.items():
-                            if _internal in _random_row and _alias not in _random_row:
-                                user_data[user_id]["{{ saveResultTo }}." + _alias] = _random_row[_internal]
-{% endif %}
-{% endif %}
                     logging.info(f"🗄️ bot_table [{{ nodeId }}]: read завершён, найдено {len(_results)} строк")
                 else:
                     logging.warning(f"🗄️ bot_table [{{ nodeId }}]: таблица '{_table_name}' не найдена")
+{% if saveResultTo %}
+        # Заменяем весь результат после чтения, чтобы условия могли использовать прежние значения.
+        _result_key = {{ saveResultTo | tojson }}
+        _prefix = _result_key + "."
+        _target = user_data.setdefault(user_id, {})
+        # Пустые значения перекрывают старые поля и подписи из памяти, БД и глобальных переменных.
+        for _source in (_target, _vars):
+            for _old_key in _source:
+                if isinstance(_old_key, str) and _old_key.startswith(_prefix):
+                    _target[_old_key] = ""
+{% if resultFormat == 'first_row' or resultFormat == 'random_row' %}
+{% if resultFormat == 'random_row' %}
+        import random as _rnd_bt
+        _record = _rnd_bt.choice(_results) if _results else None
+{% else %}
+        _record = _results[0] if _results else None
+{% endif %}
+        _target[_result_key] = _record if _record is not None else ""
+        if _record is not None:
+            for _k, _v in _record.items():
+                _target[_prefix + _k] = _v
+{% if not returnColumns or returnColumns|length == 0 %}
+            for _alias, _internal in _resolve_column.aliases.items():
+                if _internal in _record and _alias not in _record:
+                    _target[_prefix + _alias] = _record[_internal]
+{% endif %}
+{% elif resultFormat == 'all_rows' %}
+        _target[_result_key] = _results
+{% elif resultFormat == 'count' %}
+        _target[_result_key] = str(len(_results))
+{% elif resultFormat == 'scalar' %}
+        _target[_result_key] = next(iter(_results[0].values()), "") if _results else ""
+{% endif %}
+{% endif %}
 {% elif operation == 'count' %}
         # === Операция COUNT ===
         if db_pool:

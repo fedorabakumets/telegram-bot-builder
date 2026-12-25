@@ -35,6 +35,7 @@ export async function enrichUserMetrics(projectId: number, tokenId: number | nul
     ORDER BY a.user_id,a.first_interaction_at,a.first_known,a.first_event_id,a.token_id`, [projectId, tokenId, users.map(user => user.userId)]);
   const origins = new Map(sources.rows.map(row => [row.user_id, row.label]));
   const memberships = await userBotMemberships(projectId, tokenId, users.map(user => user.userId));
-  return users.map(user => ({ ...user, botMemberships: memberships.get(user.userId) ?? [], incomingMessageCount: counts.get(user.userId)?.messages ?? 0,
+  /** Передаём область записи для управления переменными конкретного бота. */
+  return users.map(user => ({ ...user, projectId, botMemberships: memberships.get(user.userId) ?? [], incomingMessageCount: counts.get(user.userId)?.messages ?? 0,
     buttonClickCount: counts.get(user.userId)?.clicks ?? 0, acquisitionSource: origins.get(user.userId) ?? user.acquisitionSource ?? userSourceFallback(user.deepLinkParam, user.referrerId) }));
 }

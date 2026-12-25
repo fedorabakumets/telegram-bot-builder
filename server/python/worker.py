@@ -257,9 +257,11 @@ class BotWorker:
         ctx.webhook_url = webhook_url
         ctx.webhook_port = webhook_port
         ctx.env = bot_env
-        ctx.project_id = PROJECT_ID
+        # PROJECT_ID процесса описывает группу воркеров, конкретный проект задаёт команда.
+        from demand_project import bind_project
         from demand_settings import resolve_settings, validate_build
         try:
+            bind_project(ctx, data, PROJECT_ID)
             settings = resolve_settings(token_id, bot_env, webhook_url)
             if settings:
                 validate_build(bot_file)
@@ -287,7 +289,7 @@ class BotWorker:
             return
         self.bots[token_id] = ctx
         ctx.task = asyncio.create_task(self._run_demand(ctx) if ctx.demand else self._run_bot(ctx))
-        emit_log(token_id, f"Бот добавлен в воркер (project={PROJECT_ID})", "stdout")
+        emit_log(token_id, f"Бот добавлен в воркер (project={ctx.project_id})", "stdout")
 
     async def _run_demand(self, ctx: BotContext) -> None:
         """Сохраняет логическую регистрацию бота до остановки приёмника."""

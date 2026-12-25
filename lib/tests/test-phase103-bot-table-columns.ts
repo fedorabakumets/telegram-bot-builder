@@ -20,6 +20,12 @@ it('разрешает подписи без создания дубликато
   const where = [{ column: 'Клиент', value: '42' }];
   const code = generateBotTableHandlers([
     table('read', 'read', { where, saveResultTo: 'result' }),
+    /** Один и тот же результат переиспользуется разными форматами чтения. */
+    ...['first_row', 'random_row', 'scalar', 'count', 'all_rows'].map(resultFormat =>
+      table('reuse_' + resultFormat, 'read', { where, resultFormat, saveResultTo: 'result' })),
+    table('short', 'read', { where, returnColumns: ['uid'], saveResultTo: 'result' }),
+    table('missing', 'read', { tableName: 'missing', saveResultTo: 'result' }),
+    table('no_target', 'read', { where }),
     table('ordered', 'read', { orderBy: 'Город', orderDirection: 'desc', returnColumns: ['Город', 'city'], resultFormat: 'all_rows', saveResultTo: 'ordered' }),
     table('total', 'sum', { aggregateColumn: 'Клиент', saveResultTo: 'sum' }),
     table('cities', 'distinct', { aggregateColumn: 'Город', saveResultTo: 'cities' }),
@@ -53,7 +59,8 @@ cols = [
 rows = [dict(id=10, row_index=0, data={'1':'41', '2':'Москва'}),
         dict(id=11, row_index=1, data=json.dumps({'1':'42', '2':'Пермь'}))]
 
-async def init_all_user_vars(user_id): return {}
+async def init_all_user_vars(user_id):
+    return {'result.old_from_db': 'старое', **user_data[user_id]}
 def replace_variables_in_text(value, *args): return value
 
 class Pool:
@@ -66,7 +73,7 @@ class Pool:
         assert 'FROM bot_table_rows' in sql, sql
         return rows
     async def fetchrow(self, sql, *args):
-        if 'FROM bot_tables' in sql: return dict(id=1)
+        if 'FROM bot_tables' in sql: return None if args[1] == 'missing' else dict(id=1)
         assert sql.startswith('UPDATE bot_table_rows'), sql
         writes.append(('patch', json.loads(args[0]), args[1]))
         return dict(data=args[0])
@@ -121,6 +128,40 @@ async def run():
     assert len(errors) == 2 and len(writes) == 4, (errors, writes)
     await handle_callback_remove(event)
     assert writes[4:] == [('delete', 11)], (errors, writes)
+
+    # Последовательное чтение с другим набором колонок не оставляет прежние имена и подписи.
+    profile = user_data[1]
+    profile['result_extra.city'] = 'другая переменная'
+    user_data[2] = {'result.city': 'другой пользователь'}
+    await handle_callback_short(event)
+    assert profile['result'] == {'uid': '42'} and profile['result.uid'] == '42', profile
+    assert profile['result.city'] == profile['result.Город'] == profile['result.old_from_db'] == ''
+    await handle_callback_missing(event)
+    assert profile['result'] == profile['result.uid'] == '', profile
+    before = profile.copy()
+    await handle_callback_no_target(event)
+    assert profile == before, profile
+
+    # Моделируем удаление записи после успешной выборки в той же сессии.
+    for handler, expected, empty in (
+        (handle_callback_reuse_first_row, {'uid': '42', 'city': 'Пермь'}, ''),
+        (handle_callback_reuse_random_row, {'uid': '42', 'city': 'Пермь'}, ''),
+        (handle_callback_reuse_scalar, '42', ''),
+        (handle_callback_reuse_all_rows, [{'uid': '42', 'city': 'Пермь'}], []),
+        (handle_callback_reuse_count, '1', '0'),
+    ):
+        await handler(event)
+        assert profile['result'] == expected, (errors, profile)
+        if isinstance(expected, dict):
+            assert profile['result.city'] == profile['result.Город'] == 'Пермь'
+        removed = rows.pop()
+        await handler(event)
+        assert profile['result'] == empty, (errors, profile)
+        assert profile['result.city'] == profile['result.Город'] == profile['result.uid'] == ''
+        assert profile['result_extra.city'] == 'другая переменная'
+        assert user_data[2] == {'result.city': 'другой пользователь'}
+        rows.append(removed)
+    assert len(errors) == 2, errors
 
 asyncio.run(run())
 `;

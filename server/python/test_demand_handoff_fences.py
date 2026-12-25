@@ -89,6 +89,31 @@ class HandoffFencesTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.queue.peek(), {"update_id": 50})
         await self.assert_original_snapshot()
 
+    async def test_direct_transfer_combines_markers_without_overwriting_current_snapshot(self):
+        """Перенос проверяет владельца, предпочитает новый снимок и сохраняет оба удаления."""
+        self.ctx.legacy_project_id = 93
+        old = DemandState(self.queue, 93, 20)
+        self.addAsyncCleanup(self.remove_test_markers, old.key, old.deletions, self.state.deletions)
+        await old.save(types.SimpleNamespace(user_data={1: {"name": "устарело"}}))
+        await self.state.save(types.SimpleNamespace(user_data={1: {"name": "новое", "city": "А", "age": 31}}))
+        await self.queue.redis.hset(old.deletions, '["1","city"]', "first")
+        await self.queue.redis.hset(self.state.deletions, '["1","age"]', "second")
+        target = types.SimpleNamespace(user_data={})
+        with self.assertRaises(RuntimeError):
+            await transfer_direct(self.ctx, target, "old-owner")
+        self.assertTrue(await self.queue.redis.exists(old.key))
+        await transfer_direct(self.ctx, target, "new-owner")
+        self.assertEqual(target.user_data, {1: {"name": "новое"}})
+        self.assertFalse(await self.queue.redis.exists(old.key, old.deletions, self.state.deletions))
+
+    async def remove_test_markers(self, *keys):
+        """Удаляет тестовые маркеры после закрытия основного соединения."""
+        await self.queue.open()
+        try:
+            await self.queue.redis.delete(*keys)
+        finally:
+            await self.queue.close()
+
 
 if __name__ == "__main__":
     unittest.main()

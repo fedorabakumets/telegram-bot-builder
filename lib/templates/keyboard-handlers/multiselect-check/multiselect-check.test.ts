@@ -105,7 +105,8 @@ describe('generateMultiSelectCheck()', () => {
 
     it('вызывает handle_callback для целевого узла', () => {
       const r = generateMultiSelectCheck(validParamsWithGoto);
-      assert.ok(r.includes('await handle_callback_node_target(fake_callback)'));
+      /** При переходе без текущего контекста состояние передаётся явно. */
+      assert.ok(r.includes('await handle_callback_node_target(fake_callback, state=None)'));
     });
   });
 

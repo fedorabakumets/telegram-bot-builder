@@ -140,3 +140,15 @@ export const BotUsersListQuerySchema = z.object({
     },
   }),
 });
+
+/** Для удаления обязательно передаётся ровно одна из двух областей. */
+export const BotUsersDeleteQuerySchema = z.object({
+  /** Идентификатор записи токена выбранного проекта. */
+  tokenId: z.string().regex(/^[1-9]\d*$/).optional().openapi({
+    description: "Один бот. Не совмещать с allBots.", example: "7",
+  }),
+  /** Отдельное подтверждение удаления для всех ботов. */
+  allBots: z.literal("true").optional().openapi({
+    description: "Все боты проекта. Передать вместо tokenId.",
+  }),
+});

@@ -97,7 +97,8 @@ export function generateMultiSelectCheck(params: MultiSelectCheckTemplateParams)
     }
   }
 
-  return renderPartialTemplate('multiselect-check/multiselect-check.py.jinja2', {
+  /** Шаблон сохранения мультивыбора находится в каталоге обработчиков клавиатуры. */
+  return renderPartialTemplate('keyboard-handlers/multiselect-check/multiselect-check.py.jinja2', {
     nodes: preparedNodes,
     allNodeIds: validated.allNodeIds,
     indentLevel: validated.indentLevel,

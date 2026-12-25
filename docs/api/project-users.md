@@ -1,6 +1,6 @@
 # project-users
 
-Эндпоинтов: **13**
+Эндпоинтов: **14**
 
 ### `DELETE` /api/projects/{id}/users
 
@@ -8,7 +8,7 @@
 
 **Авторизация:** Cookie (`connect.sid`) или Bearer PAT
 
-Wipe: DELETE из `bot_users` и `bot_messages` по project_id (и token_id, если задан). `deletedCount` — сумма rowCount обеих таблиц.
+Wipe: DELETE из `bot_users` и `bot_messages` по project_id с обязательным выбором tokenId или allBots=true. `deletedCount` — сумма rowCount обеих таблиц.
 
 **UI:** очистка базы (`use-delete-all-users`). Не путать с DELETE …/users/{userId}.
 
@@ -23,7 +23,8 @@ curl -s -X DELETE 'http://localhost:5000/api/projects/42/users?tokenId=7' -b coo
 | Имя | In | Обязательный | Описание | Пример |
 |-----|-----|--------------|----------|--------|
 | `id` | path | да | Числовой ID проекта | `"42"` |
-| `tokenId` | query | нет | Опциональный ID токена бота. Без него — все токены проекта. | `"7"` |
+| `tokenId` | query | нет | Один бот. Не совмещать с allBots. | `"7"` |
+| `allBots` | query | нет | Все боты проекта. Передать вместо tokenId. | — |
 | `Authorization` | header | нет | Authorization: Bearer mcp_… — PAT агента (альтернатива cookie) | `"Bearer mcp_xxxxxxxx"` |
 | `connect.sid` | cookie | нет | Session cookie после login. Не нужна при Authorization: Bearer mcp_… | `"s%3Axxxx.yyyy"` |
 
@@ -32,15 +33,19 @@ curl -s -X DELETE 'http://localhost:5000/api/projects/42/users?tokenId=7' -b coo
 | Код | Описание |
 |-----|----------|
 | 200 | Данные очищены |
+| 400 | Нужна ровно одна область удаления |
 | 401 | Нет session cookie и Bearer PAT |
 | 403 | Нет доступа к проекту |
+| 404 | Бот не найден в проекте |
 | 500 | Ошибка удаления |
 
 #### Пример ответа `200`
 
 ```json
 {
-  "message": "All user data deleted successfully",
+  "deletedUsers": 20,
+  "deletedMessages": 230,
+  "invalidated": true,
   "deleted": true,
   "deletedCount": 250
 }
@@ -529,7 +534,7 @@ curl -s 'http://localhost:5000/api/projects/42/users/variables?limit=200&tokenId
 
 **UI:** удаление пользователя в редакторе.
 
-Удаляет `bot_messages` и строку `bot_users` для (user_id, project_id, token_id).
+Удаляет сообщения и карточку контакта. Обязательно укажите tokenId одного бота либо allBots=true для всего проекта.
 
 Не путать с `DELETE /api/projects/{id}/users` — wipe всех пользователей.
 
@@ -546,7 +551,8 @@ curl -s -X DELETE 'http://localhost:5000/api/projects/42/users/123456789?tokenId
 |-----|-----|--------------|----------|--------|
 | `projectId` | path | да | ID проекта | `"42"` |
 | `userId` | path | да | Telegram user_id | `"123456789"` |
-| `tokenId` | query | нет | Опциональный ID токена бота. Без него — все токены проекта. | `"7"` |
+| `tokenId` | query | нет | Один бот. Не совмещать с allBots. | `"7"` |
+| `allBots` | query | нет | Все боты проекта. Передать вместо tokenId. | — |
 | `Authorization` | header | нет | Authorization: Bearer mcp_… — PAT агента (альтернатива cookie) | `"Bearer mcp_xxxxxxxx"` |
 | `connect.sid` | cookie | нет | Session cookie после login. Не нужна при Authorization: Bearer mcp_… | `"s%3Axxxx.yyyy"` |
 
@@ -555,6 +561,7 @@ curl -s -X DELETE 'http://localhost:5000/api/projects/42/users/123456789?tokenId
 | Код | Описание |
 |-----|----------|
 | 200 | Успешное удаление |
+| 400 | Нужна ровно одна область удаления |
 | 401 | Нет session cookie и Bearer PAT |
 | 403 | Нет доступа к проекту |
 | 404 | Пользователь не найден |
@@ -564,7 +571,11 @@ curl -s -X DELETE 'http://localhost:5000/api/projects/42/users/123456789?tokenId
 
 ```json
 {
-  "message": "User data deleted successfully"
+  "deleted": true,
+  "deletedCount": 3,
+  "deletedUsers": 1,
+  "deletedMessages": 2,
+  "invalidated": true
 }
 ```
 
@@ -655,6 +666,47 @@ curl -s -X PUT 'http://localhost:5000/api/projects/42/users/123456789?tokenId=7'
   "is_active": 1
 }
 ```
+
+### `DELETE` /api/projects/{projectId}/users/{userId}/variables
+
+Удалить одну или все переменные пользователя
+
+**Авторизация:** Cookie (`connect.sid`) или Bearer PAT
+
+Укажите tokenId и либо key, либо all=true. Служебные ключи состояния диалога защищены. Поле notified показывает наличие подписчика Redis. При invalidated=false сброс Redis не подтверждён.
+
+**Operation ID:** `delete_api_projects_projectId_users_userId_variables_21aef9f1ba91743e`
+
+#### Параметры
+
+| Имя | In | Обязательный | Описание | Пример |
+|-----|-----|--------------|----------|--------|
+| `projectId` | path | да | ID проекта | `"42"` |
+| `userId` | path | да | Telegram user_id | `"123456789"` |
+| `Authorization` | header | нет | Authorization: Bearer mcp_… — PAT агента (альтернатива cookie) | `"Bearer mcp_xxxxxxxx"` |
+| `connect.sid` | cookie | нет | Session cookie после login. Не нужна при Authorization: Bearer mcp_… | `"s%3Axxxx.yyyy"` |
+
+#### Пример тела запроса
+
+```json
+{
+  "tokenId": 7,
+  "key": "city"
+}
+```
+
+#### Ответы
+
+| Код | Описание |
+|-----|----------|
+| 200 | Переменные удалены |
+| 400 | Некорректный запрос |
+| 401 | Требуется вход |
+| 403 | Нет доступа |
+| 404 | Контакт не найден |
+| 429 | Слишком много запросов |
+| 500 | Ошибка записи |
+| 503 | Сервис не настроен |
 
 ### `GET` /api/projects/{projectId}/users/unavailable
 

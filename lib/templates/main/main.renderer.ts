@@ -7,6 +7,9 @@ import type { MainTemplateParams } from './main.params';
 import { mainParamsSchema } from './main.schema';
 import { renderPartialTemplate } from '../template-renderer';
 
+/** Одна реализация для снимков воркера и экспортируемого автономного Python-бота. */
+let deletionSource: string | undefined;
+
 /**
  * Генерация Python функции main() с валидацией параметров
  * @param params - Параметры запуска
@@ -24,5 +27,10 @@ export function generateMain(params: MainTemplateParams): string {
     ...params,
     userDatabaseEnabled: params.userDatabaseEnabled ?? false,
   });
-  return renderPartialTemplate('main/main.py.jinja2', validated);
+  /** Читаем при первом рендеринге, чтобы импорт модуля в редакторе не обращался к файлам. */
+  /** Загружаем код только при генерации на сервере, чтобы Vite не включал файловую систему в редактор. */
+  deletionSource ??= process.getBuiltinModule('fs').readFileSync(
+    process.cwd() + '/server/python/demand_variable_deletion.py', 'utf8',
+  );
+  return renderPartialTemplate('main/main.py.jinja2', { ...validated, deletionSource });
 }

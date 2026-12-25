@@ -156,6 +156,23 @@ test('A03', 'utils содержит _input_timeout_tasks', () => {
     makeMessageNode('msg1'),
   ]);
   const code = gen(p, 'a03');
+  /** Сброс пользователя должен снимать его таймер и сохранять таймеры соседей. */
+  const start = code.indexOf('def _cancel_deleted_user_timers(');
+  const end = code.indexOf('async def _cancel_input_timeout_task(', start);
+  ok(start >= 0 && end > start, 'обработчик сброса таймеров');
+  execSync('python -', { input: code.slice(start, end) + `
+from unittest.mock import Mock
+a, b = Mock(), Mock()
+a.done.return_value = b.done.return_value = False
+_input_timeout_tasks = {1: a, 2: b}
+_cancel_deleted_user_timers("1")
+a.cancel.assert_called_once()
+b.cancel.assert_not_called()
+assert _input_timeout_tasks == {2: b}
+_cancel_deleted_user_timers("*")
+b.cancel.assert_called_once()
+assert not _input_timeout_tasks
+`, stdio: 'pipe' });
   ok(code.includes('_input_timeout_tasks'), '_input_timeout_tasks');
 });
 

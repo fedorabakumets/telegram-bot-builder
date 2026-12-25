@@ -36,7 +36,9 @@ async def run_child(init):
     worker_module.emit_system = child_system
     ctx = BotContext(int(init["token_id"]), init["token"], init["bot_file"])
     ctx.env = dict(init.get("env") or {})
-    ctx.project_id = int(init.get("project_id", 0))
+    # Снимок привязан к проекту запуска независимо от группы родителя.
+    from demand_project import bind_child_project
+    bind_child_project(ctx, init)
     idle = float(init["idle"])
     if not 0.1 <= idle <= 86400:
         raise ValueError("Недопустимый таймер простоя")

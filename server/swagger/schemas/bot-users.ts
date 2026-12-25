@@ -68,8 +68,16 @@ export const UpdateBotUserRequestSchema = z
 /** Успешное удаление одного пользователя */
 export const DeleteBotUserSuccessSchema = z
   .object({
-    /** Текстовое сообщение об успехе */
-    message: z.string().openapi({ example: "User data deleted successfully" }),
+    /** Операция удаления завершена. */
+    deleted: z.literal(true),
+    /** Число удалённых записей и сообщений. */
+    deletedCount: z.number().int(),
+    /** Число удалённых карточек. */
+    deletedUsers: z.number().int(),
+    /** Число удалённых сообщений. */
+    deletedMessages: z.number().int(),
+    /** Подтверждение очистки Redis. */
+    invalidated: z.boolean(),
   })
   .openapi("DeleteBotUserSuccess");
 

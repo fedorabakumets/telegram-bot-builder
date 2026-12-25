@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { TableCell } from '@/components/ui/table';
 import { Trash2 } from 'lucide-react';
 import { UserBotData } from '@shared/schema';
+import { useState } from 'react';
+import type { DeleteUserTarget } from '../../hooks/mutations/user-deletion-scope';
 
 /** Свойства действий пользователя. */
 interface DesktopActionsCellProps {
@@ -18,7 +20,14 @@ interface DesktopActionsCellProps {
   /** Форматирование имени пользователя. */
   formatUserName: (user: UserBotData) => string;
   /** Мутация удаления пользователя. */
-  deleteUserMutation: any;
+  deleteUserMutation: {
+    /** Блокирует повторное подтверждение до получения ответа. */
+    isPending: boolean;
+    /** Выполняет удаление в подтверждённой области. */
+    mutate: (target: DeleteUserTarget) => void;
+  };
+  /** Фильтр бота, установленный в заголовке таблицы. */
+  tokenId?: number | null;
   /** Открытие диалоговой панели. */
   onOpenDialogPanel?: (user: UserBotData) => void;
   /** Открытие панели деталей пользователя. */
@@ -38,6 +47,13 @@ export function DesktopActionsCell(props: DesktopActionsCellProps): React.JSX.El
   const { user, index, formatUserName, deleteUserMutation } = props;
   /** Имя в доступных подписях кнопок. */
   const userName = formatUserName(user);
+  /** В сводной карточке не выбираем область автоматически по последней активности. */
+  const [selection, setSelection] = useState('');
+  const bots = user.botMemberships ?? [];
+  const tokenId = props.tokenId ?? (selection === 'all' ? 'all' : bots.find(b => String(b.tokenId) === selection)?.tokenId);
+  const bot = bots.find(b => b.tokenId === tokenId);
+  const botName = bot?.username ? '@' + bot.username : bot?.name || `№${tokenId}`;
+  const scope = tokenId === 'all' ? 'у всех ботов проекта' : `только у бота «${botName}»`;
   /** Общая блокировка удаления во время запроса. */
   const isDeleting = Boolean(deleteUserMutation.isPending);
   /** Спокойное оформление кнопок с заметным клавиатурным фокусом. */
@@ -46,7 +62,7 @@ export function DesktopActionsCell(props: DesktopActionsCellProps): React.JSX.El
   return (
     <Container className="users-actions-cell py-2 text-center">
       <div className="flex items-center justify-center gap-1">
-        <AlertDialog>
+        <AlertDialog key={`${user.projectId}:${user.userId}:${props.tokenId}`} onOpenChange={() => setSelection('')}>
           <AlertDialogTrigger asChild>
             <Button variant="ghost" size="sm" disabled={isDeleting}
               className={`${actionClass} hover:text-destructive`}
@@ -58,17 +74,27 @@ export function DesktopActionsCell(props: DesktopActionsCellProps): React.JSX.El
           </AlertDialogTrigger>
           <AlertDialogContent className="users-portal border-border bg-background">
             <AlertDialogHeader>
-              <AlertDialogTitle>Удалить пользователя?</AlertDialogTitle>
+              <AlertDialogTitle>Удалить пользователя «{userName}»?</AlertDialogTitle>
               <AlertDialogDescription>
-                Все данные пользователя «{userName}» будут удалены. Это действие нельзя отменить.
+                {tokenId == null ? 'Выберите, у каких ботов удалить данные пользователя.' :
+                  `Карточка, переменные и переписка пользователя ${user.userId} будут удалены ${scope}. Это действие нельзя отменить.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
+            {props.tokenId == null && <label className="grid gap-1 text-sm">
+              Область удаления
+              <select className="w-full min-w-0 rounded-md border bg-background p-2" value={selection}
+                onChange={event => setSelection(event.target.value)} disabled={isDeleting}>
+                <option value="" disabled>Выберите бота</option>
+                {bots.map(b => <option key={b.tokenId} value={b.tokenId}>{b.username ? '@' + b.username : b.name} · №{b.tokenId}</option>)}
+                <option value="all">Все боты проекта</option>
+              </select>
+            </label>}
             <AlertDialogFooter className="gap-2">
               <AlertDialogCancel disabled={isDeleting}>Отмена</AlertDialogCancel>
-              <AlertDialogAction disabled={isDeleting} aria-busy={isDeleting}
+              <AlertDialogAction disabled={isDeleting || tokenId == null} aria-busy={isDeleting}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => { if (!isDeleting) deleteUserMutation.mutate(Number(user.userId)); }}>
-                {isDeleting ? 'Удаление…' : 'Удалить пользователя'}
+                onClick={() => { if (!isDeleting && tokenId != null) deleteUserMutation.mutate({ userId: user.userId, bot: tokenId }); }}>
+                {isDeleting ? 'Удаление…' : tokenId === 'all' ? 'Удалить у всех ботов' : 'Удалить пользователя'}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

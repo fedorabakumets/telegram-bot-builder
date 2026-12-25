@@ -40,7 +40,7 @@ export const BOT_USER_ROW_EXAMPLE = {
 
 /** DELETE one 200 */
 export const BOT_USER_DELETE_OK_EXAMPLE = {
-  message: "User data deleted successfully",
+  deleted: true, deletedCount: 3, deletedUsers: 1, deletedMessages: 2, invalidated: true,
 };
 
 /** GET /users/stats */
@@ -121,7 +121,7 @@ export const BOT_USERS_VARIABLES_EXAMPLE = {
 
 /** DELETE /users wipe 200 */
 export const BOT_USERS_WIPE_OK_EXAMPLE = {
-  message: "All user data deleted successfully",
+  deletedUsers: 20, deletedMessages: 230, invalidated: true,
   deleted: true,
   deletedCount: 250,
 };

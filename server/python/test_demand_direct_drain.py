@@ -26,7 +26,8 @@ class DirectDrainTests(unittest.IsolatedAsyncioTestCase):
         self.queue = types.SimpleNamespace(open=AsyncMock(), close=AsyncMock(),
             peek=AsyncMock(side_effect=self.peek), offset=AsyncMock(return_value=None),
             enqueue=AsyncMock(), redis=types.SimpleNamespace(get=AsyncMock(return_value="lease")))
-        self.state = types.SimpleNamespace(save_and_ack=AsyncMock(side_effect=self.ack))
+        # При необходимости тест подменяет получение команд удаления.
+        self.state = types.SimpleNamespace(apply_pending=AsyncMock(), save_and_ack=AsyncMock(side_effect=self.ack))
         self.dispatcher = types.SimpleNamespace(feed_update=AsyncMock(side_effect=self.feed))
         self.bot = types.SimpleNamespace(get_updates=AsyncMock(return_value=[]))
         self.stop = asyncio.Event()

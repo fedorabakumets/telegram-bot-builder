@@ -92,7 +92,9 @@ async def run_process_handler(ctx, settings, log):
             raise asyncio.CancelledError
         payload = {"token_id": ctx.token_id, "token": ctx.token,
                    "bot_file": ctx.bot_file, "env": values,
-                   "project_id": settings.get("project_id", getattr(ctx, "project_id", 0)),
+                   # Перенос старого снимка выполняет дочерний процесс под блокировкой родителя.
+                   "project_id": getattr(ctx, "project_id", settings.get("project_id", 0)),
+                   "legacy_project_id": getattr(ctx, "legacy_project_id", 0),
                    "idle": settings["idle"]}
         process.stdin.write((json.dumps(payload) + "\n").encode())
         await asyncio.wait_for(process.stdin.drain(), 5)

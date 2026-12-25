@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import type { UserBotData } from '@shared/schema';
 import type { VariableToQuestionMap } from '../../types';
-import { ResponseCard } from './response-card';
+import { VariableList, variableEntries } from './variable-list';
 /** Поля профиля уже видны в первой колонке и уступают место переменным сценария. */
 const profileFields = new Set(['username', 'user_name', 'first_name', 'last_name', 'user_id', 'chat_id', 'language_code', 'is_premium']);
 
@@ -35,8 +35,8 @@ export function UserVariables({ user, variableToQuestionMap = {} }: {
   /** Сохранённые данные пользователя. */ user: UserBotData;
   /** Подписи вопросов для переменных ответов. */ variableToQuestionMap?: VariableToQuestionMap;
 }) {
-  const entries = user.userData && typeof user.userData === 'object' && !Array.isArray(user.userData)
-    ? Object.entries(user.userData) : [];
+  /** Счётчик и список исключают служебные поля состояния диалога. */
+  const entries = variableEntries(user.userData);
   if (!entries.length) return <span className="text-xs text-muted-foreground">Нет переменных</span>;
   /** Сначала показывает переменные сценария, сохраняя все исходные поля в раскрытии. */
   const preview = [...entries].sort(([left], [right]) => Number(profileFields.has(left)) - Number(profileFields.has(right))).slice(0, 2);
@@ -58,10 +58,7 @@ export function UserVariables({ user, variableToQuestionMap = {} }: {
             {user.userName ? ` · @${user.userName}` : ''}
             {user.botMemberships?.length === 1 ? ` · ${user.botMemberships[0].username ? '@' + user.botMemberships[0].username : user.botMemberships[0].name}` : ''}</SheetDescription>
         </SheetHeader>
-        <div className="users-variables-values min-h-0 flex-1 overflow-y-auto p-6">
-          {entries.map(([key, value]) => <ResponseCard key={key} keyName={key} value={value}
-            variableToQuestionMap={variableToQuestionMap} getPhotoUrlFromMessages={() => null} />)}
-        </div>
+        <VariableList key={user.userId} user={user} questions={variableToQuestionMap} />
       </SheetContent>
     </Sheet>
   </div>;

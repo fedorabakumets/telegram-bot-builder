@@ -37,10 +37,12 @@ export const BotUsersVariablesResponseSchema = z
 /** Успех DELETE /api/projects/{id}/users (wipe) */
 export const WipeAllBotUsersSuccessSchema = z
   .object({
-    /** Текст об успехе */
-    message: z.string().openapi({
-      example: "All user data deleted successfully",
-    }),
+    /** Подтверждение очистки Redis. */
+    invalidated: z.boolean(),
+    /** Число удалённых карточек. */
+    deletedUsers: z.number().int(),
+    /** Число удалённых сообщений. */
+    deletedMessages: z.number().int(),
     /** Флаг удаления */
     deleted: z.literal(true).openapi({ example: true }),
     /** Сумма удалённых строк bot_users + bot_messages */

@@ -167,6 +167,100 @@ _WORKER_DIRECT_STATE_PROTOCOL = 1
 _WORKER_DIRECT_DRAIN_PROTOCOL = 1
 _WORKER_EXTERNAL_UPDATES_SAFE = {{ 'False' if hasScheduleTrigger or hasApiTrigger or hasUserbotNodes or hasBackgroundTimers else 'True' }}
 
+{{ deletionSource }}
+
+
+def _delete_live_variables(payload):
+    """Применяет уведомление однократно, даже если его уже обработал воркер при пробуждении."""
+    user_id = payload["userId"]
+    key = payload["key"]
+    event_id = payload.get("id")
+    deleted_keys = payload.get("deletedKeys", [])
+    if not isinstance(deleted_keys, list) or not all(isinstance(item, str) for item in deleted_keys):
+        return
+    if key in ("__fsm_state__", "__fsm_data__") or event_id is not None and not isinstance(event_id, str):
+        return
+    if user_id == "*":
+        if key is not False:
+            return
+    elif not isinstance(user_id, str) or not user_id.isdecimal() or int(user_id) <= 0:
+        return
+    if key is not None and key is not False and not isinstance(key, str):
+        return
+    # Снимок сохраняется после обработки обновления. Повторный сброс удалил бы уже новый ответ.
+    recent = globals().setdefault("_recent_variable_deletions", {})
+    applied = globals().get("_applied_variable_deletions")
+    if event_id and (event_id in recent or (applied is not None and event_id in applied)):
+        return
+    _apply_variable_deletion(user_data, user_id, key, deleted_keys)
+    if key is False or key is None:
+        # У ботов без таймаутов ввода обработчик отсутствует.
+        cancel_timers = globals().get("_cancel_deleted_user_timers")
+        if cancel_timers:
+            cancel_timers(user_id)
+        if key is False:
+            seen = globals().get("_user_last_seen", {})
+            for uid in list(seen) if user_id == "*" else [int(user_id)]:
+                if isinstance(uid, int) and uid > 0:
+                    seen.pop(uid, None)
+    if event_id:
+        if applied is not None:
+            applied.add(event_id)
+        recent[event_id] = None
+        if len(recent) > 256:
+            recent.pop(next(iter(recent)))
+
+
+async def _listen_variable_deletions(direct_owner=lambda: None):
+    """Удаляет переменные из памяти только своего бота после записи в PostgreSQL."""
+    import json as _json
+
+    async def apply(payload, field=None):
+        """Подтверждает точную версию лишь после завершения передачи снимка в прямой режим."""
+        _delete_live_variables(payload)
+        owner = direct_owner()
+        if owner is None or not payload.get("id"):
+            return
+        if field is None:
+            parts = [payload["userId"], payload["key"]]
+            if payload.get("deletedKeys"):
+                parts.append(payload["deletedKeys"])
+            field = _json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
+        args = [state, state + ":deletions"]
+        if owner:
+            args.append(owner[0])
+        await _redis_client.eval("""
+            if KEYS[3] and redis.call('GET', KEYS[3]) ~= ARGV[3] then return 0 end
+            if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+            if redis.call('HGET', KEYS[2], ARGV[1]) ~= ARGV[2] then return 0 end
+            return redis.call('HDEL', KEYS[2], ARGV[1])
+        """, len(args), *args, field, payload["id"], owner[1] if owner else "")
+
+    bot_id = (globals().get("BOT_TOKEN") or "").split(":", 1)[0]
+    state = "tbb:demand:{" + bot_id + "}:state:" + str(PROJECT_ID) + ":" + str(TOKEN_ID)
+    while True:
+        try:
+            async with _redis_client.pubsub() as subscription:
+                await subscription.subscribe(f"variables:delete:{PROJECT_ID}:{TOKEN_ID}")
+                async for event in subscription.listen():
+                    try:
+                        if event["type"] == "message":
+                            await apply(_json.loads(event["data"]))
+                        elif event["type"] == "subscribe" and direct_owner() is not None:
+                            # Подписка могла впервые установиться уже после запуска приёмника.
+                            markers = await _redis_client.hgetall(state + ":deletions")
+                            for field, event_id in markers.items():
+                                parts = _json.loads(field)
+                                await apply({"userId": parts[0], "key": parts[1],
+                                             "deletedKeys": parts[2] if len(parts) == 3 else [],
+                                             "id": event_id.decode() if isinstance(event_id, bytes) else event_id}, field)
+                    except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError):
+                        # Повреждённое сообщение не должно прерывать подписку или попадать в журнал.
+                        logging.warning("Пропущено некорректное уведомление об удалении переменных")
+        except Exception:
+            logging.warning("Не удалось получить уведомление об удалении переменных")
+        await asyncio.sleep(5)
+
 async def main():
     """Главная функция запуска бота"""
     global db_pool, dp, _redis_client, _redis_connected, _bot_stop_event
@@ -208,6 +302,12 @@ async def main():
         # Если Redis успешно подключился — переключаем storage у уже созданного Dispatcher
         if _redis_connected and _redis_client is not None:
             dp.fsm.storage = RedisStorage(_redis_client, TOKEN_ID)
+            def _direct_owner():
+                """Слушатель не подтверждает команды вместо спящего бота или до запуска."""
+                if not _direct_state_committed:
+                    return None
+                return (_lock_key, _lock_owner) if _lock_acquired else ()
+            _background_tasks.append(asyncio.create_task(_listen_variable_deletions(_direct_owner)))
             logging.info("🔴 FSM хранилище: Redis")
         else:
             logging.info("🐘 FSM хранилище: PostgreSQL")
@@ -387,6 +487,7 @@ async def main():
                     raise RuntimeError("Запуск прерван во время переноса очереди")
                 if callable(globals().get('_worker_direct_commit')):
                     await _worker_direct_commit()
+            if not _external_mode:
                 _direct_state_committed = True
             if callable(globals().get('_worker_bot_ready')):
                 _worker_bot_ready()

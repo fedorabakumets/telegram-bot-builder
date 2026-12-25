@@ -24,7 +24,9 @@ export function generateDatabaseCode(
   }
 
   const hasMessageLogging = nodes.some(n => n.type === NODE_TYPES.MESSAGE);
+  /** Обработчику мультивыбора нужны функции записи даже без свободного ввода. */
   const hasUserDataAccess = nodes.some(n =>
+    n.data?.allowMultipleSelection ||
     n.data?.collectUserInput ||
     n.data?.enableConditionalMessages ||
     n.data?.saveToDatabase

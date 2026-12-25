@@ -6,7 +6,7 @@
 
 > Сгенерировано из OpenAPI spec (`npm run docs:api`). Интерактивная документация: `/admin/docs`.
 
-В снимке 296 HTTP-операций. Число маршрутов HTTP не равно числу действий основного MCP.
+В снимке 297 HTTP-операций. Число маршрутов HTTP не равно числу действий основного MCP.
 
 ## Сборка и границы покрытия
 
@@ -47,7 +47,7 @@
 | [project-messages](./project-messages.md) | 4 |
 | [project-tables](./project-tables.md) | 29 |
 | [project-tokens](./project-tokens.md) | 31 |
-| [project-users](./project-users.md) | 13 |
+| [project-users](./project-users.md) | 14 |
 | [project-versions](./project-versions.md) | 6 |
 | [projects](./projects.md) | 19 |
 | [server](./server.md) | 1 |

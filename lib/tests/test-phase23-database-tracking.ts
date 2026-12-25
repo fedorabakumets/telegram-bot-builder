@@ -17,6 +17,11 @@
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { execFileSync, execSync } from 'child_process';
+import { generateHandleUserInput } from '../templates/handle-user-input/handle-user-input.renderer.ts';
+import { generateSaveToDatabaseTable } from '../templates/database/save-to-database-table.renderer.ts';
+import { generateMultiSelectCheck } from '../templates/keyboard-handlers/multiselect-check/multiselect-check.renderer.ts';
+import { validParamsWithMultiSelect } from '../templates/keyboard-handlers/multiselect-check/multiselect-check.fixture.ts';
+import { generateDatabaseCode } from '../templates/database/database-code.renderer.ts';
 import { generateDatabase } from '../templates/database/database.renderer.ts';
 import { generatePythonCode } from '../bot-generator.ts';
 import { generateDatabaseVariablesCode } from '../templates/database/database-variables.renderer.ts';
@@ -186,7 +191,7 @@ test('B05', 'broadcast-client: без роли user_telegram_settings, с рол
   ok(on.includes('USERBOT_SESSION_STRING'), 'с ролью сессия из USERBOT_*');
   ok(!on.includes('user_telegram_settings'), 'с ролью таблица не читается');
   ok(on.includes('app = userbot_client'), 'текстовая рассылка использует общий клиент');
-  ok(on.includes('if not _shared_account:\n            await app.disconnect()'), 'рассылка не закрывает общий клиент');
+  ok(on.replace(/\r\n/g, '\n').includes('if not _shared_account:\n            await app.disconnect()'), 'рассылка не закрывает общий клиент');
 });
 
 test('B06', 'group_activity пишется только без роли', () => {
@@ -232,6 +237,26 @@ test('C01', 'атомарная запись, повторы временных 
     encoding: 'utf8',
   });
   ok(output.includes('пройдены'), 'исполняемые проверки должны завершиться успешно');
+});
+
+/** Проверяет путь сохранения мультивыбора без соседнего узла сбора ввода. */
+test('C02', 'мультивыбор сохраняет только один ключ без перезаписи остальных переменных', () => {
+  const code = generateDatabaseCode(true, [{ type: 'message', data: { allowMultipleSelection: true } }]);
+  ok(code.includes('return await update_user_variable_in_db(user_id, variable_name, variable_value)'), 'нет вызова из save_user_data_to_db');
+  ok(code.includes('return await update_user_data_in_db(user_id, variable_name, variable_value)'), 'не используется атомарная функция');
+  ok(code.includes('json.dumps({data_key: data_value}, ensure_ascii=False)'), 'передан полный объект');
+  ok(!code.includes('UPDATE bot_users SET user_data = $1 WHERE'), 'осталась запись устаревшего снимка');
+});
+
+/** Проверяет тот же контракт для пользовательского ввода, замены и дополнения списка. */
+test('C03', 'обработчики ответов не записывают снимок всей карточки', () => {
+  ok(generateMultiSelectCheck(validParamsWithMultiSelect).includes('await save_user_data_to_db(user_id'), 'кнопка завершения не сохраняет ответ');
+  ok(generateHandleUserInput().includes('await update_user_data_in_db(user_id, variable_name, response_data)'), 'ввод обходит атомарную запись');
+  for (const appendMode of [true, false]) {
+    const code = generateSaveToDatabaseTable({ variableName: 'interests', valueExpression: 'answer', appendMode });
+    ok(code.includes('jsonb_build_object($1::text') && !code.includes('SELECT user_data'), 'ожидалось обновление одного ключа');
+    ok(code.includes('user_data -> $1::text') === appendMode, 'предыдущее значение нужно только при дополнении');
+  }
 });
 
 // ─── Итоги ───────────────────────────────────────────────────────────────────

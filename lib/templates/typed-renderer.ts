@@ -19,8 +19,8 @@ import {
   headerParamsSchema,
   databaseParamsSchema,
   utilsParamsSchema,
-  mainParamsSchema,
 } from './schemas';
+import { generateMain as renderMain } from './main/main.renderer';
 import { renderPartialTemplate } from './template-renderer';
 
 function hasSkipDataCollectionButtons(nodes: any[] = []): boolean {
@@ -176,6 +176,6 @@ export function generateUtils(params: UtilsTemplateParams): string {
  * @returns Сгенерированный Python код функции main
  */
 export function generateMain(params: MainTemplateParams): string {
-  const validated = mainParamsSchema.parse(params);
-  return renderPartialTemplate('main/main.py.jinja2', validated);
+  /** Обычная и автономная сборка должны применять один протокол удаления переменных. */
+  return renderMain(params);
 }
