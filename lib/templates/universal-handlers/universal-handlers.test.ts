@@ -3,6 +3,7 @@
  * @module templates/universal-handlers/universal-handlers.test
  */
 
+import { measureGeneration } from '../../tests/benchmark-generation';
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { generateUniversalHandlers } from './universal-handlers.renderer';
@@ -115,19 +116,15 @@ describe('universal-handlers.py.jinja2 шаблон', () => {
 
     describe('Производительность', () => {
       it('должен генерировать код быстрее 10ms', () => {
-        const start = Date.now();
-        generateUniversalHandlers(validParamsEnabled);
-        const duration = Date.now() - start;
+        /** Сохраняем исходную границу для одного вызова. */
+        const duration = measureGeneration(() => generateUniversalHandlers(validParamsEnabled), 1);
 
         assert.ok(duration < 10, `Генерация заняла ${duration}ms`);
       });
 
       it('должен генерировать код 1000 раз быстрее 100ms', () => {
-        const start = Date.now();
-        for (let i = 0; i < 1000; i++) {
-          generateUniversalHandlers(validParamsEnabled);
-        }
-        const duration = Date.now() - start;
+        /** Сравниваем с прежним бюджетом каждую типичную серию из тысячи вызовов. */
+        const duration = measureGeneration(() => generateUniversalHandlers(validParamsEnabled), 1000);
 
         assert.ok(duration < 100, `1000 генераций заняли ${duration}ms`);
       });
