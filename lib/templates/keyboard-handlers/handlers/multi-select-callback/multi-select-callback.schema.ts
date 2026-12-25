@@ -47,8 +47,8 @@ const regularButtonSchema = z.object({
 const completeButtonSchema = z.object({
   /** Текст кнопки */
   text: z.string(),
-  /** Target для перехода */
-  target: z.string(),
+  /** Переход может задаваться в continueButtonTarget самого узла. */
+  target: z.string().optional(),
   /** Визуальный стиль кнопки; легаси `default` → без стиля */
   style: z.preprocess(
     (value) => (value === 'default' || value === '' || value === null ? undefined : value),

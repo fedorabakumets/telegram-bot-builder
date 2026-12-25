@@ -29,19 +29,24 @@ async def handle_multi_select_done(callback_query: types.CallbackQuery, state: F
         selected_options = user_data.get(user_id, {}).get("multi_select_{{ node.id }}", [])
         logging.info(f"📋 Выбранные опции для {{ node.id }}: {selected_options}")
 
+        # При повторном подтверждении общий ключ может содержать уже сохранённую строку.
+        if isinstance(selected_options, dict):
+            selected_options = selected_options.get("value")
+        if isinstance(selected_options, str):
+            selected_options = [selected_options] if selected_options else []
         if selected_options:
             selected_text = ", ".join(selected_options)
-            await update_user_data_in_db(user_id, "{{ node.variableName }}", selected_text)
+            await update_user_data_in_db(user_id, {{ node.variableName | format_python_text }}, selected_text)
             if user_id not in user_data:
                 user_data[user_id] = {}
-            user_data[user_id]["{{ node.variableName }}"] = selected_text
-            logging.info(f"💾 Сохранили в БД: {{ node.variableName }} = {selected_text}")
+            user_data[user_id][{{ node.variableName | format_python_text }}] = selected_text
+            logging.info("💾 Сохранили в БД: %s = %s", {{ node.variableName | format_python_text }}, selected_text)
         else:
             selected_text = ""
-            await update_user_data_in_db(user_id, "{{ node.variableName }}", selected_text)
+            await update_user_data_in_db(user_id, {{ node.variableName | format_python_text }}, selected_text)
             if user_id not in user_data:
                 user_data[user_id] = {}
-            user_data[user_id]["{{ node.variableName }}"] = selected_text
+            user_data[user_id][{{ node.variableName | format_python_text }}] = selected_text
             logging.info(f"⚠️ Нет выбранных опций для {{ node.id }} — сохранили пустую строку")
 
         # Не чистим multi_select_<id> — то же сообщение можно править дальше (галочки)

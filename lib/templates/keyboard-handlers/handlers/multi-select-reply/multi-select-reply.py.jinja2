@@ -35,7 +35,7 @@ async def handle_multi_select_reply(message: types.Message):
             selected_options = user_data.get(user_id, {}).get(f"multi_select_{node_id}", [])
             if selected_options:
                 selected_text = ", ".join(selected_options)
-                await save_user_data_to_db(user_id, "{{ node.variableName }}", selected_text)
+                await save_user_data_to_db(user_id, {{ node.variableName | format_python_text }}, selected_text)
 
             # Очищаем состояние
             user_data[user_id].pop(f"multi_select_{node_id}", None)
@@ -83,8 +83,14 @@ async def handle_multi_select_reply(message: types.Message):
             # Проверяем текст кнопки, убирая галочку при необходимости
             clean_user_input = user_input.replace("{{ node.checkmarkSymbol or '✅' }} ", "").strip()
             if clean_user_input == btn_text_{{ loop.index }}:
-                if f"multi_select_{node_id}" not in user_data[user_id]:
-                    user_data[user_id][f"multi_select_{node_id}"] = {}
+                # При восстановлении сессии список может быть ещё не инициализирован.
+                selected = user_data[user_id].get(f"multi_select_{node_id}")
+                if not isinstance(selected, list):
+                    if isinstance(selected, dict):
+                        selected = selected.get("value")
+                    if isinstance(selected, str):
+                        selected = [s.strip() for s in selected.split(",") if s.strip()]
+                    user_data[user_id][f"multi_select_{node_id}"] = selected if isinstance(selected, list) else []
 
                 selected_list = user_data[user_id][f"multi_select_{node_id}"]  # Variable used below to manage selections
                 if btn_text_{{ loop.index }} in selected_list:
@@ -108,6 +114,10 @@ async def handle_multi_select_reply(message: types.Message):
                 builder.add(KeyboardButton(text={{ regBtn.text|escape_python_string }}))  # используем builder
 {% endfor %}
 
+{% if node.completeButton %}
+                # Генератор не включает кнопку завершения в regularButtons.
+                builder.add(KeyboardButton(text={{ node.completeButton.text|escape_python_string }}))
+{% endif %}
                 # Применяем настройки клавиатуры
 {% if node.keyboardLayoutWidth and node.keyboardLayoutWidth > 10 %}
                 # Сохраняем широкий ряд при повторной отправке панели выбора.
@@ -139,7 +149,7 @@ async def handle_multi_select_reply(message: types.Message):
                 selected_options = user_data.get(user_id, {}).get(f"multi_select_{node_id}", [])
                 if selected_options:
                     selected_text = ", ".join(selected_options)
-                    await save_user_data_to_db(user_id, "{{ node.variableName or ('multi_select_' ~ node.id) }}", selected_text)
+                    await save_user_data_to_db(user_id, {{ (node.variableName or ('multi_select_' ~ node.id)) | format_python_text }}, selected_text)
                 # Очищаем состояние множественного выбора перед переходом
                 user_data[user_id].pop(f"multi_select_{node_id}", None)
                 user_data[user_id].pop("multi_select_node", None)

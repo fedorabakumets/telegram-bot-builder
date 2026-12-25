@@ -26,7 +26,8 @@ describe('generateFakeCallback()', () => {
 
   it('генерирует вызов handle_callback с safeFunctionName', () => {
     const result = generateFakeCallback(validParamsBasic);
-    assert.ok(result.includes('await handle_callback_node_target(fake_callback)'));
+    /** Переход должен передать доступное состояние или явно указать его отсутствие. */
+    assert.ok(result.includes("await handle_callback_node_target(fake_callback, state=state if 'state' in dir() else None)"));
   });
 
   it('генерирует logging.info с ID узлов', () => {

@@ -197,6 +197,20 @@ describe('multi-select-callback.py.jinja2 шаблон', () => {
         }
       });
 
+      /** Отсутствие перехода допустимо, неверный тип указанного перехода остаётся ошибкой. */
+      it('различает отсутствие target и недопустимое значение у кнопки завершения', () => {
+        for (const [target, expected] of [[undefined, true], ['next', true], [123, false], [null, false]] as const) {
+          const result = multiSelectCallbackParamsSchema.safeParse({
+            multiSelectNodes: [{
+              id: 'choices', shortNodeId: 'choices', selectionButtons: [], regularButtons: [],
+              completeButton: { text: 'Готово', target },
+            }],
+            allNodeIds: ['choices', 'next'],
+          });
+          assert.strictEqual(result.success, expected);
+        }
+      });
+
       it('должен принимать completeButton как опциональное поле', () => {
         const result = multiSelectCallbackParamsSchema.safeParse({
           multiSelectNodes: [
