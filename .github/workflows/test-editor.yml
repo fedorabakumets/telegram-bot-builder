@@ -1,0 +1,64 @@
+# @fileoverview Полные тесты редактора, библиотеки и маршрутов пользователей на одноразовых локальных сервисах.
+name: Editor and library tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [client, lib, users, node]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: botcraft_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d botcraft_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: &db postgres://postgres:postgres@127.0.0.1:5432/botcraft_test
+      LOCAL_DATABASE_TEST_URL: *db
+      ANALYTICS_TEST_DATABASE_URL: *db
+      USERS_TEST_DATABASE_URL: *db
+      TELEGRAM_ACCOUNTS_TEST_DATABASE_URL: *db
+      REDIS_URL: redis://127.0.0.1:6379
+      LOCAL_REDIS_TEST_URL: redis://127.0.0.1:6379
+      ANALYTICS_SQL_SMOKE: '1'
+      TABLE_QUERY_SQL: '1'
+      TABLE_CHART_SQL: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: npm ci
+      - run: python -m pip install -r requirements.txt
+      - name: Создать схему в локальной тестовой БД
+        run: node scripts/test-schema.mjs
+      - name: Запустить все файлы выбранной группы
+        run: node run-tests.js --suite ${{ matrix.suite }}
