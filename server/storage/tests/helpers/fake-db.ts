@@ -11,8 +11,8 @@
  *  - `db.delete(table).where(...)` → удаление.
  *
  * Состояние хранится в общем синглтоне {@link state}, который тест настраивает
- * в `beforeEach` через {@link resetFakeDb}. Условия WHERE намеренно
- * игнорируются: тесты кладут в стор только релевантные строки, поэтому
+ * в `beforeEach` через {@link resetFakeDb}. При удалении хранилища учитывается
+ * фильтр по его идентификатору. Для остальных запросов тесты создают только релевантные строки, поэтому
  * результат однозначен, а сами тестируемые функции (хендлеры, денормализация,
  * реестр) исполняются по-настоящему — это и есть интеграция уровня модулей.
  * @module server/storage/tests/helpers/fake-db
@@ -20,7 +20,9 @@
 
 import { getTableName } from "drizzle-orm";
 
-import { storageConfigs, mediaFiles, mediaFileTokens } from "@shared/schema";
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
+import { storageConfigs, mediaFiles, mediaFileTokens, projectVersions } from "@shared/schema";
 
 /** Строка реестра хранилищ в in-memory сторе */
 export interface FakeStorageConfigRow {
@@ -72,6 +74,10 @@ export interface FakeTokenRow {
 export interface FakeDbState {
   /** Записи реестра хранилищ */
   storageConfigs: FakeStorageConfigRow[];
+  /** Идентификаторы хранилищ снимков версий по одному на каждую версию. */
+  versions: string[];
+  /** Хранилища, ожидающие очистки объектов. */
+  queued: Set<string>;
   /** Записи media_files */
   mediaFiles: FakeMediaFileRow[];
   /** Записи media_file_tokens */
@@ -83,6 +89,8 @@ export interface FakeDbState {
 /** Синглтон состояния — общий между тестом и замоканным db */
 export const state: FakeDbState = {
   storageConfigs: [],
+  versions: [],
+  queued: new Set(),
   mediaFiles: [],
   mediaFileTokens: [],
   seq: 0,
@@ -93,6 +101,8 @@ export const state: FakeDbState = {
  */
 export function resetFakeDb(): void {
   state.storageConfigs = [];
+  state.versions = [];
+  state.queued.clear();
   state.mediaFiles = [];
   state.mediaFileTokens = [];
   state.seq = 0;
@@ -199,8 +209,16 @@ function applyDelete(table: unknown): void {
 function makeSelectBuilder(fields: Record<string, unknown> | undefined) {
   let table: unknown;
   let limit: number | undefined;
+  let filter: SQL | undefined;
   const exec = (): unknown[] => {
+    /** Для удаления учитываем фактический параметр равенства из Drizzle. */
+    const id = filter && new PgDialect().sqlToQuery(filter).params[0];
+    if (table === mediaFiles && fields && "value" in fields && id !== undefined) {
+      return [{ value: state.mediaFiles.filter(file => file.storageConfigId === id).length }];
+    }
+    if (table === projectVersions) return [{ value: state.versions.filter(key => key === id).length }];
     let rows = resolveSelect(table, fields);
+    if (table === storageConfigs && id !== undefined) rows = rows.filter(row => (row as FakeStorageConfigRow).id === id);
     if (typeof limit === "number") rows = rows.slice(0, limit);
     return rows;
   };
@@ -209,7 +227,8 @@ function makeSelectBuilder(fields: Record<string, unknown> | undefined) {
       table = t;
       return builder;
     },
-    where() {
+    where(condition: SQL) {
+      filter = condition;
       return builder;
     },
     limit(n: number) {
@@ -262,7 +281,12 @@ function makeDeleteBuilder(table: unknown) {
     applyDelete(table);
   };
   return {
-    where() {
+    where(condition: SQL) {
+      if (table === storageConfigs) {
+        const [id] = new PgDialect().sqlToQuery(condition).params;
+        state.storageConfigs = state.storageConfigs.filter(row => row.id !== id);
+        return Promise.resolve();
+      }
       return Promise.resolve().then(run);
     },
     then<T>(onF: (v: unknown) => T, onR?: (e: unknown) => T) {
@@ -302,6 +326,20 @@ export const fakeDb = {
 /** Модуль-замена для `server/database/db` (используется в vi.mock-фабрике) */
 export const fakeDbModule = {
   db: fakeDb,
-  pool: { end() {} },
+  pool: {
+    end() {},
+    /**
+     * Проверяет привязку запроса очереди к идентификатору хранилища.
+     * @param sql - Запрос очереди удаления версий.
+     * @param params - Параметры запроса.
+     * @returns Число найденных записей с учётом ограничения.
+     */
+    async query(sql: string, params: string[]) {
+      if (!/FROM project_version_object_deletions WHERE storage_id = \$1 LIMIT 1/i.test(sql) || params.length !== 1) {
+        throw new Error("Неизвестный запрос к очереди очистки хранилища");
+      }
+      return { rowCount: state.queued.has(params[0]) ? 1 : 0 };
+    },
+  },
   closeDbPool() {},
 };
