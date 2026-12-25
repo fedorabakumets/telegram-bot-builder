@@ -30,7 +30,7 @@ export function runner(source: string) {
 export function discover(project: Project) {
   const pattern = roots[project] + '/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}';
   return globSync(pattern, { exclude: ['**/node_modules/**'] })
-    .map(file => file.replaceAll('\\', '/')).sort().map(file => {
+    .map(file => file.replace(/\\/g, '/')).sort().map(file => {
       try {
         return { file, engine: runner(readFileSync(file, 'utf8')) };
       } catch (cause) {
@@ -48,7 +48,7 @@ export function discover(project: Project) {
 export function matches(file: string, args: string[]) {
   const index = args.indexOf('--pattern');
   const pattern = index < 0 ? args.find(arg => /\.(test|spec)\.[cm]?[jt]sx?$/.test(arg)) : args[index + 1];
-  if (pattern && !file.includes(pattern.replaceAll('\\', '/').replace(/^\.\//, ''))) return false;
+  if (pattern && !file.includes(pattern.replace(/\\/g, '/').replace(/^\.\//, ''))) return false;
   if (args.includes('--templates')) return file.startsWith('lib/templates/');
   const integration = /[/.-]integration[/.-]/.test(file);
   if (args.includes('--integration')) return integration;

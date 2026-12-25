@@ -12,8 +12,9 @@ it('мониторинг работает до остановки сервиса
     const timer = timers.mock.results[index].value as NodeJS.Timeout;
     expect(timer.hasRef()).toBe(false);
     dbManager.startHealthMonitoring(15000);
-    expect(timers.mock.calls.at(-1)?.[1]).toBe(15000);
-    const restarted = timers.mock.results.at(-1)?.value as NodeJS.Timeout;
+    const last = timers.mock.calls.length - 1;
+    expect(timers.mock.calls[last][1]).toBe(15000);
+    const restarted = timers.mock.results[last].value as NodeJS.Timeout;
     expect(restarted.hasRef()).toBe(false);
   } finally {
     dbManager.stopHealthMonitoring();
