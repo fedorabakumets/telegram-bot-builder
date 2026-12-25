@@ -1,6 +1,6 @@
 /** @fileoverview Настоящий Python-брокер под управлением Node в двух режимах с имитацией Telegram. */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
@@ -33,9 +33,12 @@ import { startTelegramBrokerProcess } from '../../server/runner/telegram-broker-
 
 /** Используется только заранее установленный Python с тестовыми зависимостями. */
 const python = process.env.TBB_TEST_PYTHON || (existsSync('.venv-botcraft/Scripts/python.exe')
-  ? resolve('.venv-botcraft/Scripts/python.exe') : 'python3');
+  ? resolve('.venv-botcraft/Scripts/python.exe') : process.platform === 'win32' ? 'python' : 'python3');
 const secret = 'synthetic_broker_secret_for_chain_test_only';
 const fixture = resolve('lib/tests/fixtures/telegram-embedded-broker.py');
+/** Бюджет профильного CI для запуска нескольких Python-процессов применим и в общем наборе Vitest. */
+const deploymentBudget = { timeout: 45_000 };
+const directories = new Set<string>();
 const processes = new Set<ChildProcess>();
 let supervisedStarts = 0;
 /** Запоминает только дочерние процессы настоящего supervisor для аварийной уборки текущего теста. */
@@ -75,6 +78,7 @@ function launch(script: string, env: NodeJS.ProcessEnv) {
 /** Подготавливает только синтетическое окружение и marker владения текущего стенда. */
 async function environment() {
   const directory = await mkdtemp(join(tmpdir(), 'telegram-deployment-modes-'));
+  directories.add(directory);
   const registry = join(directory, 'registry');
   await writeFile(registry, 'unowned');
   const port = await freePort();
@@ -116,10 +120,11 @@ afterAll(async () => {
   }
   await new Promise<void>(done => api.close(() => done()));
   vi.unstubAllEnvs();
+  for (const directory of directories) await rm(directory, { recursive: true, force: true, maxRetries: 3 });
 });
 
 for (const mode of ['external', 'embedded'] as const) {
-  it(`${mode}: два раннера используют одну сессию, а штатная остановка освобождает владельца`, async () => {
+  it(`${mode}: два раннера используют одну сессию, а штатная остановка освобождает владельца`, deploymentBudget, async () => {
     const { env, registry } = await environment();
     const unexpected = vi.fn();
     let external: ReturnType<typeof launch> | undefined;
@@ -128,7 +133,14 @@ for (const mode of ['external', 'embedded'] as const) {
     const supervisor = await startTelegramBrokerProcess({ env: { ...env, TELETHON_BROKER_MODE: mode },
       pythonPath: python, workerScript: '', onUnexpectedExit: unexpected, startupTimeoutMs: 10_000, spawnProcess: trackedSpawn,
     });
-    await readiness(env.TELETHON_BROKER_URL);
+    /** Сообщает ошибку старта внешнего процесса до истечения ожидания HTTP-готовности. */
+    const ready = readiness(env.TELETHON_BROKER_URL);
+    if (external) {
+      const broker = external;
+      await Promise.race([ready, broker.exited.then(code => {
+        throw new Error(`Внешний брокер завершился до готовности (${code}): ${broker.output.error}`);
+      })]);
+    } else await ready;
     expect(supervisedStarts - startsBefore).toBe(mode === 'embedded' ? 1 : 0);
     expect(existsSync(env.TELETHON_BROKER_TEST_STATS_FILE)).toBe(false);
     expect(await readFile(registry, 'utf8')).not.toBe('unowned');
@@ -152,7 +164,7 @@ for (const mode of ['external', 'embedded'] as const) {
   });
 }
 
-it('embedded: занятый реестр запрещает старт, авария не разрешает автоматический повтор', async () => {
+it('embedded: занятый реестр запрещает старт, авария не разрешает автоматический повтор', deploymentBudget, async () => {
   const { env, registry } = await environment();
   await writeFile(registry, 'another-live-owner');
   await expect(startTelegramBrokerProcess({ env, pythonPath: python, workerScript: '',

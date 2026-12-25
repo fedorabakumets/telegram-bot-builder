@@ -73,7 +73,7 @@ export const nodesWithNode: Node[] = [
   makeNode('msg_1', 'message', { messageText: 'Следующий шаг' }),
 ];
 
-/** answer_callback_query без autoTransitionTo — должен быть пропущен */
+/** Конечный answer_callback_query отправляет уведомление без перехода */
 export const nodesWithMissingTarget: Node[] = [
   makeNode('acq_bad', 'answer_callback_query', {
     autoTransitionTo: '',

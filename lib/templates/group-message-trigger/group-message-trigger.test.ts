@@ -57,10 +57,14 @@ describe('generateGroupMessageTriggers()', () => {
     expect(r).toContain('SELECT user_id FROM bot_users');
   });
 
-  it('не содержит project_id фильтра (bot_users не имеет этого столбца)', () => {
+  it('изолирует поиск пользователя по проекту и выбранному токену', () => {
     const r = generateGroupMessageTriggers(validParamsSingleManual);
-    expect(r).not.toContain('project_id = $1');
-    expect(r).not.toContain('_project_id = globals().get(\'PROJECT_ID\')');
+    expect(r).toContain("_project_id = globals().get('PROJECT_ID', 0)");
+    const scoped = generateGroupMessageTriggers({ ...validParamsSingleManual, botRuntimeRole: true });
+    expect(scoped).toContain('FROM bot_users WHERE project_id = $1 AND token_id = $2 AND');
+    expect(scoped).toContain('_project_id, _token_id, str(_thread_id)');
+    expect(r).toContain('FROM bot_users WHERE project_id = $1 AND user_data');
+    expect(r).toContain('_project_id, str(_thread_id)');
   });
 
   it('содержит вызов set_user_var с resolvedUserIdVariable', () => {

@@ -68,9 +68,9 @@ def get_content(key: str, fallback: str = "") -> str:
 {%- if contentCache %}
 
 async def _content_reload_loop(pool):
-    """Фоновая перезагрузка кэша контента каждые 60 сек"""
+    """Фоновая перезагрузка кэша контента каждые {{ reloadIntervalSeconds }} сек"""
     while True:
-        await asyncio.sleep(60)
+        await asyncio.sleep({{ reloadIntervalSeconds }})
         await reload_content(pool)
 
 

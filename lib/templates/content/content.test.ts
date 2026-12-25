@@ -39,7 +39,15 @@ describe('generateContentCode()', () => {
 
   it('содержит правильный интервал', () => {
     const result = generateContentCode(validParamsCustomInterval);
-    expect(result).toContain('30');
+    expect(result).toContain('await asyncio.sleep(30)');
+  });
+
+  it('без явного включения кэша сохраняет чтение с резервным текстом без фоновых задач', () => {
+    const code = generateContentCode({ projectId: 245, reloadIntervalSeconds: 30 });
+    expect(code).toContain('return _content_cache.get(key, fallback)');
+    expect(code).not.toContain('async def load_content(');
+    expect(code).not.toContain('_content_reload_loop');
+    expect(code).not.toContain('_content_subscribe_redis');
   });
 
   it('содержит _content_cache', () => {

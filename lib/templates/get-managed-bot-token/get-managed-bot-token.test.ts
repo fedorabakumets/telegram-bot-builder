@@ -3,6 +3,7 @@
  * @module templates/get-managed-bot-token/get-managed-bot-token.test
  */
 
+import { generateNodeHandlers } from '../node-handlers/node-handlers.dispatcher';
 import { describe, it, expect } from 'vitest';
 import {
   generateGetManagedBotToken,
@@ -46,7 +47,7 @@ describe('generateGetManagedBotToken()', () => {
 
   it('вызывает handle_callback с правильным targetNodeId', () => {
     const r = generateGetManagedBotToken(validParamsSingle);
-    expect(r).toContain('await handle_callback_msg_1(fake_cb)');
+    expect(r).toContain('await handle_callback_msg_1(fake_cb, state=state)');
   });
 
   it('содержит logging.info и logging.error', () => {
@@ -61,10 +62,11 @@ describe('generateGetManagedBotToken()', () => {
     expect(r).toContain('handle_callback_get_token_2');
   });
 
-  it('содержит маркеры NODE_START и NODE_END', () => {
-    const r = generateGetManagedBotToken(validParamsSingle);
-    expect(r).toContain('@@NODE_START:get_token_1@@');
-    expect(r).toContain('@@NODE_END:get_token_1@@');
+  it('диспетчер обрамляет обработчик ровно одной парой маркеров', () => {
+    const r = generateNodeHandlers(nodesWithTrigger, true);
+    expect(r.match(/@@NODE_START:get_token_1@@/g)).toHaveLength(1);
+    expect(r.match(/@@NODE_END:get_token_1@@/g)).toHaveLength(1);
+    expect(r).toMatch(/@@NODE_START:get_token_1@@[\s\S]*async def handle_callback_get_token_1\([\s\S]*@@NODE_END:get_token_1@@/);
   });
 });
 

@@ -8,6 +8,7 @@
  * Блок E: Полные сценарии
  */
 
+import { generateContentCode } from '../templates/content/content.renderer';
 import fs from 'fs';
 import { execSync } from 'child_process';
 import { generatePythonCode } from '../bot-generator.ts';
@@ -125,6 +126,13 @@ test('E2', 'command_trigger + message — description в таблице, message
 });
 
 test('E3', 'Синтаксис Python валиден (полный сценарий)', () => syntax(codeE1, 'E3'));
+
+test('F1', 'Обновление использует заданный интервал и стандартные 60 секунд в полном боте', () => {
+  const custom = generateContentCode({ projectId: 245, contentCache: true, reloadIntervalSeconds: 17 });
+  ok(custom.includes('await asyncio.sleep(17)'), 'Потерян заданный интервал');
+  ok(/async def _content_reload_loop\(pool\):[\s\S]*?await asyncio.sleep\(60\)/.test(codeA), 'Потерян стандартный интервал');
+  syntax(custom, 'F1');
+});
 
 // ─── Итоги ───────────────────────────────────────────────────────────────────
 const passed = results.filter(r => r.passed).length;

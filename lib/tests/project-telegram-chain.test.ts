@@ -35,7 +35,7 @@ import { registerProjectTelegramAccountConnectionRoutes } from '../../server/rou
 
 /** Выбор подготовленного Python без установки пакетов и изменения рабочего окружения. */
 const python = process.env.TBB_TEST_PYTHON || (existsSync('.venv-botcraft/Scripts/python.exe')
-  ? resolve('.venv-botcraft/Scripts/python.exe') : 'python3');
+  ? resolve('.venv-botcraft/Scripts/python.exe') : process.platform === 'win32' ? 'python' : 'python3');
 let api: Server;
 let base: string;
 const children = new Set<ChildProcess>();

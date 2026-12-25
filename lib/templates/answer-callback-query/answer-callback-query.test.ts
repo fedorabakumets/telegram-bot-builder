@@ -56,7 +56,7 @@ describe('generateAnswerCallbackQuery()', () => {
 
   it('вызывает handle_callback следующего узла', () => {
     const r = generateAnswerCallbackQuery(validParamsSingle);
-    expect(r).toContain('await handle_callback_next_node(callback_query)');
+    expect(r).toContain('await handle_callback_next_node(callback_query, state=None)');
   });
 
   it('без текста вызывает answer() без аргументов', () => {
@@ -111,8 +111,14 @@ describe('collectAnswerCallbackQueryEntries()', () => {
     expect(entries[0].notificationText).toBe('Готово!');
   });
 
-  it('пропускает узел без autoTransitionTo', () => {
-    expect(collectAnswerCallbackQueryEntries(nodesWithMissingTarget)).toHaveLength(0);
+  it('отвечает на callback и без дальнейшего перехода', () => {
+    const entries = collectAnswerCallbackQueryEntries(nodesWithMissingTarget);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ nodeId: 'acq_bad', targetNodeId: '' });
+    const code = generateAnswerCallbackQuery({ entries });
+    expect(code).toContain('async def handle_callback_acq_bad(');
+    expect(code).toContain('await callback_query.answer(');
+    expect(code).not.toContain('await handle_callback_');
   });
 
   it('пропускает null узлы', () => {

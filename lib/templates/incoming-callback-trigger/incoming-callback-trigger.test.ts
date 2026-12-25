@@ -50,7 +50,7 @@ describe('generateIncomingCallbackTriggers()', () => {
 
   it('вызывает handle_callback с правильным targetNodeId', () => {
     const r = generateIncomingCallbackTriggers(validParamsSingle);
-    expect(r).toContain('await handle_callback_msg_hello(mock_callback)');
+    expect(r).toContain('await handle_callback_msg_hello(mock_callback, state=_state_for_target)');
   });
 
   it('содержит logging.info с user_id', () => {
@@ -147,8 +147,13 @@ describe('generateIncomingCallbackTriggerHandlers()', () => {
     expect(r).toContain('incoming_callback_trigger_trigger_1_middleware');
   });
 
-  it('узлы без триггеров → пустая строка', () => {
-    expect(generateIncomingCallbackTriggerHandlers(nodesWithoutTriggers)).toBe('');
+  it('без триггеров сохраняет маршрутизацию ожидаемого ответа для обычных узлов', () => {
+    const code = generateIncomingCallbackTriggerHandlers(nodesWithoutTriggers);
+    expect(code).not.toContain('async def incoming_callback_trigger_');
+    expect(code).toContain('dp.callback_query.middleware(waiting_callback_input_middleware)');
+    expect(code).toContain('if _cb_next_node == "msg_1":');
+    expect(code).toContain('await handle_callback_msg_1(_cb_fake_callback, state=_cb_state)');
+    expect(generateIncomingCallbackTriggerHandlers([])).toBe('');
   });
 });
 

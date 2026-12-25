@@ -27,7 +27,9 @@ describe('generateUserbotClickButton()', () => {
 
   it('clickMode=data → поиск кнопки по callback_data', () => {
     const code = generateUserbotClickButton({ nodeId: 'ub-c4', clickMode: 'data', clickValue: 'menu_games' });
-    expect(code).toContain("_click_val.encode('utf-8') in _btn.data");
+    expect(code).toContain("payload = getattr(button, 'type', button)");
+    expect(code).toContain("return getattr(payload, 'data', None)");
+    expect(code).toContain("_click_val.encode('utf-8') in _button_callback_data(_btn)");
     expect(code).toContain('GetBotCallbackAnswerRequest');
   });
 

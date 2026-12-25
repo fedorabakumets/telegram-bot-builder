@@ -59,7 +59,7 @@ describe('generateManagedBotUpdatedTriggers()', () => {
 
   it('вызывает handle_callback с правильным targetNodeId', () => {
     const r = generateManagedBotUpdatedTriggers(validParamsSingle);
-    expect(r).toContain('await handle_callback_msg_1(fake_cb)');
+    expect(r).toContain('await handle_callback_msg_1(fake_cb, state=None)');
   });
 
   it('содержит logging.info с user_id', () => {
