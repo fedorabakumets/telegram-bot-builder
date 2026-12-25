@@ -39,5 +39,14 @@ export function generateMultiSelectCallback(params: MultiSelectCallbackTemplateP
       keyboardLayoutWidth: Math.min(node.keyboardLayoutWidth ?? 0, 8),
     })),
   });
-  return renderPartialTemplate('keyboard-handlers/handlers/multi-select-callback/multi-select-callback.py.jinja2', validated);
+  /** При совпадении префиксов проверяем сначала более длинный ключ и допустимые значения кнопок. */
+  const nodePrefixes = validated.multiSelectNodes.flatMap(node => {
+    const values = [...new Set(node.selectionButtons.flatMap(button => [button.value, button.valueTruncated]))];
+    return [...new Set([node.id, node.shortNodeId])].map(prefix => ({
+      id: node.id, prefix, values: JSON.stringify(values),
+    }));
+  }).sort((left, right) => right.prefix.length - left.prefix.length);
+  return renderPartialTemplate('keyboard-handlers/handlers/multi-select-callback/multi-select-callback.py.jinja2', {
+    ...validated, nodePrefixes,
+  });
 }

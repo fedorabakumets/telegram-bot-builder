@@ -24,15 +24,9 @@ async def handle_multi_select_option(callback_query: types.CallbackQuery, state:
 {{ indent }}    _ms_rest = callback_data[3:]
 {{ indent }}    short_node_id = None
 {{ indent }}    button_id = None
-{% for node in multiSelectNodes %}
-{{ indent }}    if short_node_id is None and _ms_rest.startswith("{{ node.id }}_"):
-{{ indent }}        short_node_id = "{{ node.id }}"
-{{ indent }}        button_id = _ms_rest[len(short_node_id) + 1:]
-{{ indent }}        node_id = "{{ node.id }}"
-{% endfor %}
-{% for node in multiSelectNodes %}
-{{ indent }}    if short_node_id is None and _ms_rest.startswith("{{ node.shortNodeId }}_"):
-{{ indent }}        short_node_id = "{{ node.shortNodeId }}"
+{% for node in nodePrefixes %}
+{{ indent }}    if short_node_id is None and _ms_rest.startswith("{{ node.prefix }}_") and _ms_rest[len("{{ node.prefix }}_"):] in {{ node.values }}:
+{{ indent }}        short_node_id = "{{ node.prefix }}"
 {{ indent }}        button_id = _ms_rest[len(short_node_id) + 1:]
 {{ indent }}        node_id = "{{ node.id }}"
 {% endfor %}
