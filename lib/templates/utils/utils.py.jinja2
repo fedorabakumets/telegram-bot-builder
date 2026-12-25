@@ -53,6 +53,16 @@ async def cleanup_user_data() -> None:
 _input_timeout_tasks: dict[int, asyncio.Task] = {}
 
 
+def _cancel_deleted_user_timers(user_id: str) -> None:
+    """Снимает таймеры удалённых пользователей до восстановления диалога."""
+    targets = list(_input_timeout_tasks) if user_id == "*" else [int(user_id)]
+    for uid in targets:
+        if isinstance(uid, int) and uid > 0:
+            task = _input_timeout_tasks.pop(uid, None)
+            if task and not task.done():
+                task.cancel()
+
+
 async def _cancel_input_timeout_task(user_id: int) -> None:
     """Отменяет запланированный таймаут ожидания ввода для пользователя."""
     task = _input_timeout_tasks.pop(user_id, None)

@@ -194,17 +194,15 @@ def _delete_live_variables(payload):
         return
     _apply_variable_deletion(user_data, user_id, key, deleted_keys)
     if key is False or key is None:
-        timers = globals().get("_input_timeout_tasks", {})
-        seen = globals().get("_user_last_seen", {})
-        targets = set(timers) | set(seen) if user_id == "*" else [int(user_id)]
-        for uid in targets:
-            if not isinstance(uid, int) or uid <= 0:
-                continue
-            timer = timers.pop(uid, None)
-            if timer and not timer.done():
-                timer.cancel()
-            if key is False:
-                seen.pop(uid, None)
+        # У ботов без таймаутов ввода обработчик отсутствует.
+        cancel_timers = globals().get("_cancel_deleted_user_timers")
+        if cancel_timers:
+            cancel_timers(user_id)
+        if key is False:
+            seen = globals().get("_user_last_seen", {})
+            for uid in list(seen) if user_id == "*" else [int(user_id)]:
+                if isinstance(uid, int) and uid > 0:
+                    seen.pop(uid, None)
     if event_id:
         if applied is not None:
             applied.add(event_id)

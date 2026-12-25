@@ -33,10 +33,10 @@ async def check():
     }
     channel = MagicMock()
     timer = MagicMock()
-    timer.done.return_value = False
+    # Проверяем вызов обработчика только при сбросе всех ключей пользователя.
     scope = dict(user_data=values, PROJECT_ID=12, TOKEN_ID=7, asyncio=asyncio, logging=logging,
                  _redis_client=SimpleNamespace(pubsub=lambda: channel), _applied_variable_deletions=set(),
-                 _user_last_seen={0: 0, 1: 1, 2: 2}, _input_timeout_tasks={1: timer})
+                 _user_last_seen={0: 0, 1: 1, 2: 2}, _cancel_deleted_user_timers=timer.cancel)
 
     async def events():
         """Проверяет состояние между событиями и останавливает задачу через отмену."""
@@ -56,7 +56,7 @@ async def check():
         assert values[1]["city"] == "Тула"
         yield event(1, None, "reset")
         assert values[1] == {"__fsm_state__": "step", "__fsm_data__": '{"callback_data": "ok"}'}
-        timer.cancel.assert_called_once()
+        timer.cancel.assert_called_once_with("1")
         assert 1 in scope["_user_last_seen"]
         yield event(2, "profile.city", "child")
         assert values[2]["profile"] == {"age": 32} and "profile.city" not in values[2]
