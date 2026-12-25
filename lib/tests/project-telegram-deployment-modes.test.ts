@@ -70,7 +70,8 @@ function launch(script: string, env: NodeJS.ProcessEnv) {
   process.stderr.on('data', data => { output.error += data; });
   const exited = new Promise<number | null>((done, reject) => {
     process.once('error', reject);
-    process.once('exit', code => { processes.delete(process); done(code); });
+    /** Код выхода проверяется вместе с окончательным содержимым обоих потоков. */
+    process.once('close', code => { processes.delete(process); done(code); });
   });
   return { process, output, exited };
 }
@@ -169,7 +170,7 @@ it('embedded: занятый реестр запрещает старт, ава�
   await writeFile(registry, 'another-live-owner');
   await expect(startTelegramBrokerProcess({ env, pythonPath: python, workerScript: '',
     onUnexpectedExit: vi.fn(), startupTimeoutMs: 5_000, spawnProcess: trackedSpawn,
-  })).rejects.toThrow();
+  })).rejects.toThrow('Встроенный брокер Telegram завершился: 1');
   expect(await readFile(registry, 'utf8')).toBe('another-live-owner');
   expect(existsSync(env.TELETHON_BROKER_TEST_STATS_FILE)).toBe(false);
   await writeFile(registry, 'unowned');
@@ -188,6 +189,6 @@ it('embedded: занятый реестр запрещает старт, ава�
   await supervisor.close();
   await expect(startTelegramBrokerProcess({ env, pythonPath: python, workerScript: '',
     onUnexpectedExit: vi.fn(), startupTimeoutMs: 5_000, spawnProcess: trackedSpawn,
-  })).rejects.toThrow();
+  })).rejects.toThrow('Встроенный брокер Telegram завершился: 1');
   expect(JSON.parse(await readFile(env.TELETHON_BROKER_TEST_STATS_FILE, 'utf8')).opens).toBe(1);
 });
