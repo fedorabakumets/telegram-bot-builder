@@ -1,16 +1,8 @@
 /** @fileoverview Точечное удаление переменных одного пользователя без изменения переписки. */
 import type { Request, Response } from 'express';
-import { z } from 'zod';
+import { deleteVariableCommand } from '../delete-variable-command';
 import { pool } from '../../../database/db';
 import { getRedisPublisher } from '../../../redis/redisClient';
-
-/** Удаление всех ключей требует явного флага, отсутствие ключа недостаточно. */
-const tokenId = z.number().int().positive().max(2147483647);
-const command = z.union([
-  z.object({ tokenId, all: z.literal(true) }).strict(),
-  z.object({ tokenId, key: z.string().refine(key =>
-    !key.includes('\0') && !['__fsm_state__', '__fsm_data__'].includes(key)) }).strict(),
-]);
 
 /**
  * Удаляет ключ или все переменные, сохраняя состояние диалога, затем уведомляет бота.
@@ -20,7 +12,7 @@ const command = z.union([
 export async function deleteVariables(req: Request, res: Response): Promise<void> {
   const projectId = Number(req.params.projectId);
   const userId = req.params.userId;
-  const parsed = command.safeParse(req.body);
+  const parsed = deleteVariableCommand.safeParse(req.body);
   if (!parsed.success || !Number.isSafeInteger(projectId) || projectId < 1 ||
       !/^[1-9]\d*$/.test(userId) || !Number.isSafeInteger(Number(userId))) {
     res.status(400).json({ message: 'Некорректная область удаления переменных' });

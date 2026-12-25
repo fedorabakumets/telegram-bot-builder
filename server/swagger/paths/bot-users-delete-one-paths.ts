@@ -3,6 +3,8 @@
  * @module server/swagger/paths/bot-users-delete-one-paths
  */
 
+import { z } from "zod";
+import { deleteVariableCommand } from "../../routes/botUsers/delete-variable-command";
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import {
   MessageErrorSchema,
@@ -30,6 +32,36 @@ export function registerBotUsersDeleteOnePaths(
   registry: OpenAPIRegistry,
   cookieSecurity: Array<Record<string, string[]>>,
 ): void {
+  /** Удаление ключей не меняет переписку и требует явного выбора бота. */
+  registry.registerPath({
+    method: "delete",
+    path: "/api/projects/{projectId}/users/{userId}/variables",
+    tags: ["project-users"],
+    summary: "Удалить одну или все переменные пользователя",
+    description: "Укажите tokenId и либо key, либо all=true. Служебные ключи состояния диалога защищены. " +
+      "Поле notified показывает наличие подписчика Redis в момент публикации.",
+    security: cookieSecurity,
+    request: {
+      cookies: ProjectsCookiesSchema,
+      headers: ProjectsAuthHeadersSchema,
+      params: BotUsersItemParamsSchema,
+      body: { required: true, content: { "application/json": {
+        schema: deleteVariableCommand, example: { tokenId: 7, key: "city" },
+      } } },
+    },
+    responses: {
+      200: { description: "Переменные удалены", content: { "application/json": {
+        schema: z.object({ deleted: z.literal(true), notified: z.boolean() }),
+      } } },
+      400: { description: "Некорректный запрос", content: { "application/json": { schema: MessageErrorSchema } } },
+      401: { description: "Требуется вход", content: { "application/json": { schema: UnauthorizedSchema } } },
+      403: { description: "Нет доступа", content: { "application/json": { schema: MessageErrorSchema } } },
+      404: { description: "Контакт не найден", content: { "application/json": { schema: MessageErrorSchema } } },
+      429: { description: "Слишком много запросов", content: { "application/json": { schema: MessageErrorSchema } } },
+      500: { description: "Ошибка записи", content: { "application/json": { schema: MessageErrorSchema } } },
+      503: { description: "Сервис не настроен", content: { "application/json": { schema: SetupRequiredSchema } } },
+    },
+  });
   registry.registerPath({
     method: "delete",
     path: "/api/projects/{projectId}/users/{userId}",

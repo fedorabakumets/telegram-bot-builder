@@ -1,6 +1,6 @@
 # project-users
 
-Эндпоинтов: **13**
+Эндпоинтов: **14**
 
 ### `DELETE` /api/projects/{id}/users
 
@@ -655,6 +655,47 @@ curl -s -X PUT 'http://localhost:5000/api/projects/42/users/123456789?tokenId=7'
   "is_active": 1
 }
 ```
+
+### `DELETE` /api/projects/{projectId}/users/{userId}/variables
+
+Удалить одну или все переменные пользователя
+
+**Авторизация:** Cookie (`connect.sid`) или Bearer PAT
+
+Укажите tokenId и либо key, либо all=true. Служебные ключи состояния диалога защищены. Поле notified показывает наличие подписчика Redis в момент публикации.
+
+**Operation ID:** `delete_api_projects_projectId_users_userId_variables_21aef9f1ba91743e`
+
+#### Параметры
+
+| Имя | In | Обязательный | Описание | Пример |
+|-----|-----|--------------|----------|--------|
+| `projectId` | path | да | ID проекта | `"42"` |
+| `userId` | path | да | Telegram user_id | `"123456789"` |
+| `Authorization` | header | нет | Authorization: Bearer mcp_… — PAT агента (альтернатива cookie) | `"Bearer mcp_xxxxxxxx"` |
+| `connect.sid` | cookie | нет | Session cookie после login. Не нужна при Authorization: Bearer mcp_… | `"s%3Axxxx.yyyy"` |
+
+#### Пример тела запроса
+
+```json
+{
+  "tokenId": 7,
+  "key": "city"
+}
+```
+
+#### Ответы
+
+| Код | Описание |
+|-----|----------|
+| 200 | Переменные удалены |
+| 400 | Некорректный запрос |
+| 401 | Требуется вход |
+| 403 | Нет доступа |
+| 404 | Контакт не найден |
+| 429 | Слишком много запросов |
+| 500 | Ошибка записи |
+| 503 | Сервис не настроен |
 
 ### `GET` /api/projects/{projectId}/users/unavailable
 

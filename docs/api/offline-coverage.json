@@ -375,13 +375,6 @@
       "resolvedPath": "/api/projects/{projectId}/tokens/{tokenId}/reveal"
     },
     {
-      "file": "server/routes/routes.ts",
-      "line": 3362,
-      "method": "DELETE",
-      "expression": "\"/api/projects/:projectId/users/:userId/variables\"",
-      "resolvedPath": "/api/projects/{projectId}/users/{userId}/variables"
-    },
-    {
       "file": "server/routes/setupAuthRoutes.ts",
       "line": 49,
       "method": "GET",
