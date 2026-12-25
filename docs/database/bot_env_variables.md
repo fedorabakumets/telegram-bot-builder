@@ -23,6 +23,13 @@
 |------|------|------------|
 | fk_token_id_bot_tokens | FOREIGN KEY | (token_id) → bot_tokens(id) |
 
+### Indexes
+
+| Name | Columns | Unique | Type |
+|------|---------|--------|------|
+| idx_bot_env_variables_token_id | token_id | NO | - |
+| idx_bot_env_variables_token_key | token_id, key | YES | - |
+
 ### Relations
 
 | Parent | Child | Type |
