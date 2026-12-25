@@ -689,17 +689,12 @@ function expandComponentLayers(
   nodes: Node[],
   componentByNodeId: Map<string, number>,
   componentLayers: Map<number, number>,
-  keyboardHostByKeyboardId: Map<string, string>,
 ): Map<string, number> {
   const layerMap = new Map<string, number>();
 
   for (const node of nodes) {
     const componentId = componentByNodeId.get(node.id);
     layerMap.set(node.id, componentId === undefined ? 0 : (componentLayers.get(componentId) ?? 0));
-  }
-
-  for (const [keyboardId, hostId] of keyboardHostByKeyboardId) {
-    layerMap.set(keyboardId, (layerMap.get(hostId) ?? 0) + 1);
   }
 
   // Триггеры которые ведут на узел не в слое 1 — переставляем вплотную к цели
@@ -773,12 +768,6 @@ function getDesiredCenter(
   graph: LayoutGraph,
   layerMap: Map<string, number>,
 ): number {
-  if (graph.keyboardHostByKeyboardId.has(node.id)) {
-    const hostId = graph.keyboardHostByKeyboardId.get(node.id)!;
-    const hostCenter = centersByNodeId.get(hostId);
-    if (hostCenter !== undefined) return hostCenter;
-  }
-
   if (node.type === 'message') {
     const buttonTargets = graph.buttonTargetsBySourceId.get(node.id);
     if (buttonTargets && buttonTargets.size > 0) {
@@ -857,6 +846,30 @@ function sortLayerNodes(
 }
 
 /**
+ * Вычисляет отступ между сообщением и вынесенной клавиатурой.
+ * @param opts - Настройки раскладки.
+ * @returns Расстояние между границами узлов в пикселях.
+ */
+function keyboardGap(opts: HierarchicalLayoutOptions): number {
+  return Math.max(56, Math.round(opts.horizontalSpacing * 0.75));
+}
+
+/**
+ * Выделяет общую ячейку для сообщения и клавиатуры, сохраняя центр текста как ориентир веток.
+ * @param node - Узел основного потока.
+ * @param graph - Связи клавиатур с сообщениями.
+ * @param opts - Параметры и измеренные размеры.
+ * @returns Ширина и высота ячейки с учётом компаньона.
+ */
+function getCellSize(node: Node, graph: LayoutGraph, opts: HierarchicalLayoutOptions) {
+  const size = getNodeSize(node.id, opts, node);
+  const keyboardId = graph.keyboardByHostId.get(node.id);
+  if (!keyboardId || graph.keyboardHostByKeyboardId.get(keyboardId) !== node.id) return size;
+  const keyboard = getNodeSize(keyboardId, opts, graph.nodesById.get(keyboardId));
+  return { width: size.width + keyboardGap(opts) + keyboard.width, height: Math.max(size.height, keyboard.height) };
+}
+
+/**
  * Расставляет узлы слоя по желаемому центру с учетом минимального вертикального зазора.
  */
 function placeLayerNodes(
@@ -872,14 +885,14 @@ function placeLayerNodes(
   let cursorY = opts.startY;
 
   for (const node of orderedNodes) {
-    const size = getNodeSize(node.id, opts);
+    const size = getNodeSize(node.id, opts, node);
     const desiredCenter = getDesiredCenter(node, layerIndex, centersByNodeId, graph, layerMap);
     const targetY = Number.isFinite(desiredCenter)
       ? desiredCenter - size.height / 2
       : cursorY;
     const y = Math.max(cursorY, Math.round(targetY));
     centers.set(node.id, y + size.height / 2);
-    cursorY = y + size.height + opts.verticalSpacing;
+    cursorY = y + getCellSize(node, graph, opts).height + opts.verticalSpacing;
   }
 
   return { orderedNodes, centers };
@@ -964,8 +977,7 @@ function anchorKeyboardNodes(
 
     const hostNode = graph.nodesById.get(hostId);
     const hostSize = getNodeSize(hostId, opts, hostNode);
-    const xOffset = Math.max(56, Math.round(opts.horizontalSpacing * 0.75));
-    const keyboardX = hostPosition.x + hostSize.width + xOffset;
+    const keyboardX = hostPosition.x + hostSize.width + keyboardGap(opts);
 
     positions.set(keyboardId, { x: keyboardX, y: hostPosition.y });
   }
@@ -1168,8 +1180,10 @@ export function createHierarchicalLayout(
     scc.componentAdjacency,
     scc.componentReverseAdjacency,
   );
-  const layerMap = expandComponentLayers(nodes, scc.componentByNodeId, componentLayers, graph.keyboardHostByKeyboardId);
-  const layoutResult = reduceLayerCrossings(buildLayers(nodes, layerMap), graph, layerMap, opts);
+  /** Клавиатура получает координаты от сообщения и не конкурирует с целями кнопок за место в слое. */
+  const flow = nodes.filter(node => !graph.keyboardHostByKeyboardId.has(node.id));
+  const layerMap = expandComponentLayers(flow, scc.componentByNodeId, componentLayers);
+  const layoutResult = reduceLayerCrossings(buildLayers(flow, layerMap), graph, layerMap, opts);
   const layers = layoutResult.layers;
   const centersByNodeId = layoutResult.centersByNodeId;
   const positions = new Map<string, { x: number; y: number }>();
@@ -1181,7 +1195,7 @@ export function createHierarchicalLayout(
     const layer = layers[li];
     layerX.push(currentX);
     const maxWidth = layer.length > 0
-      ? Math.max(...layer.map(node => getNodeSize(node.id, opts).width))
+      ? Math.max(...layer.map(node => getCellSize(node, graph, opts).width))
       : opts.nodeWidth;
     const isTriggerLayer = layer.every(node => ROOT_TYPES.has(node.type));
     const spacing = isTriggerLayer ? Math.round(opts.horizontalSpacing * 0.4) : opts.horizontalSpacing;
@@ -1190,7 +1204,7 @@ export function createHierarchicalLayout(
 
   for (let layerIndex = 0; layerIndex < layers.length; layerIndex += 1) {
     for (const node of layers[layerIndex]) {
-      const size = getNodeSize(node.id, opts);
+      const size = getNodeSize(node.id, opts, node);
       const center = centersByNodeId.get(node.id);
       const topY = Number.isFinite(center)
         ? Math.round((center ?? opts.startY) - size.height / 2)

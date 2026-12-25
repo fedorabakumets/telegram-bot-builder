@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DialogPanel } from '../../dialog-panel';
 import type { UserBotData } from '@shared/schema';
 import React from 'react';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 // ============================================
 // Глобальные моки хуков
@@ -33,7 +34,7 @@ function setMockSendMessage(data: { mutate: any; isPending: boolean }) {
 function setMockSendNodeData(data: any) { mockSendNodeData = data; }
 function setMockProjectData(data: any) { mockProjectData = data; }
 
-vi.mock('../../../hooks/use-bot-data', () => ({
+vi.mock('../../hooks/use-bot-data', () => ({
   useBotData: vi.fn(() => mockBotData),
 }));
 
@@ -41,22 +42,22 @@ vi.mock('@/components/editor/database/user-details/hooks/useUserList', () => ({
   useUserList: vi.fn(() => mockUserListData),
 }));
 
-vi.mock('../../../hooks/use-send-message', () => ({
+vi.mock('../../hooks/use-send-message', () => ({
   useSendMessage: vi.fn(() => ({
     mutate: mockSendMessageMutate,
     isPending: mockSendMessageIsPending,
   })),
 }));
 
-vi.mock('../../../hooks/use-send-node', () => ({
+vi.mock('../../hooks/use-send-node', () => ({
   useSendNode: vi.fn(() => mockSendNodeData),
 }));
 
-vi.mock('../../../hooks/use-project-data', () => ({
+vi.mock('../../hooks/use-project-data', () => ({
   useProjectData: vi.fn(() => mockProjectData),
 }));
 
-vi.mock('../../../utils/node-utils', () => ({
+vi.mock('../../utils/node-utils', () => ({
   collectNodesFromProjectData: vi.fn(() => []),
 }));
 
@@ -77,54 +78,11 @@ vi.mock('@/components/ui/separator', () => ({
   Separator: () => <div data-testid="separator" className="separator" />,
 }));
 
-vi.mock('@/components/ui/button', () => ({
-  Button: ({ children, onClick, variant, size, className, 'data-testid': dataTestId, disabled }: any) => (
-    <button
-      data-testid={dataTestId || 'button'}
-      onClick={onClick}
-      data-variant={variant}
-      data-size={size}
-      className={className}
-      disabled={disabled}
-    >
-      {children}
-    </button>
-  ),
-}));
-
-vi.mock('@/components/ui/select', () => ({
-  Select: ({ children, value, onValueChange }: any) => (
-    <div data-testid="select" data-value={value} data-on-value-change={onValueChange ? 'yes' : 'no'}>
-      {children}
-    </div>
-  ),
-  SelectTrigger: ({ children, className }: any) => (
-    <div data-testid="select-trigger" className={className}>{children}</div>
-  ),
-  SelectValue: () => <span data-testid="select-value">SelectValue</span>,
-  SelectContent: ({ children }: any) => (
-    <div data-testid="select-content">{children}</div>
-  ),
-  SelectItem: ({ children, value }: any) => (
-    <div data-testid="select-item" data-value={value}>{children}</div>
-  ),
-}));
-
-// Моки для компонентов диалога
 vi.mock('../../components/dialog-header', () => ({
   DialogHeader: ({ user, onClose }: any) => (
     <div data-testid="dialog-header">
       <span data-testid="user-name">{user?.firstName || 'User'}</span>
       <button data-testid="button-close-dialog-panel" onClick={onClose}>Close</button>
-    </div>
-  ),
-}));
-
-vi.mock('../../components/dialog-warning', () => ({
-  DialogWarning: ({ onClose }: any) => (
-    <div data-testid="dialog-warning">
-      <span>Warning</span>
-      <button data-testid="button-close-warning" onClick={onClose}>Close Warning</button>
     </div>
   ),
 }));
@@ -137,38 +95,13 @@ vi.mock('../../components/loading-messages', () => ({
   LoadingMessages: () => <div data-testid="loading-messages">Loading...</div>,
 }));
 
-vi.mock('../../components/dialog-input', () => ({
-  DialogInput: ({ onSend, isPending }: any) => {
-    const [value, setValue] = React.useState('');
-    return (
-      <div data-testid="dialog-input">
-        <input
-          data-testid="dialog-input-field"
-          placeholder="Введите сообщение..."
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && value && !isPending) {
-              onSend(value);
-              setValue('');
-            }
-          }}
-        />
-        <button
-          data-testid="dialog-panel-button-send"
-          onClick={() => {
-            if (value && !isPending) {
-              onSend(value);
-              setValue('');
-            }
-          }}
-          disabled={!value || isPending}
-        >
-          {isPending ? 'Sending...' : 'Send'}
-        </button>
-      </div>
-    );
-  },
+/** Подменяем только редактор, проверяя очистку и отправку в настоящем DialogInput. */
+vi.mock('@/components/editor/inline-rich/compact-inline-editor', () => ({
+  CompactInlineEditor: ({ value, onChange }: React.ComponentProps<typeof import('@/components/editor/inline-rich/compact-inline-editor').CompactInlineEditor>) => (
+    <div data-testid="dialog-input">
+      <textarea data-testid="dialog-input-field" value={value} onChange={event => onChange(event.target.value)} />
+    </div>
+  ),
 }));
 
 vi.mock('../../components/node-sender', () => ({
@@ -190,37 +123,8 @@ vi.mock('../../components/no-user-selected', () => ({
   NoUserSelected: () => <div data-testid="no-user-selected">No user selected</div>,
 }));
 
-vi.mock('../../utils', () => ({
-  formatUserName: (user: UserBotData) => `${user.firstName} ${user.lastName || ''}`.trim(),
-}));
-
-// Моки для localStorage
-interface LocalStorageMock {
-  data: Record<string, string>;
-  getItem: any;
-  setItem: any;
-  removeItem: any;
-  clear: any;
-}
-
-const localStorageMock: LocalStorageMock = {
-  data: {} as Record<string, string>,
-  getItem: vi.fn((key: string) => localStorageMock.data[key] || null),
-  setItem: vi.fn((key: string, value: string) => {
-    localStorageMock.data[key] = value;
-  }),
-  removeItem: vi.fn((key: string) => {
-    delete localStorageMock.data[key];
-  }),
-  clear: vi.fn(() => {
-    localStorageMock.data = {};
-  }),
-};
-
-Object.defineProperty(global, 'localStorage', {
-  value: localStorageMock,
-  writable: true,
-});
+/** Подменяем транспорт подписки, оставляя объединение сообщений в реальном хуке. */
+vi.mock('@/lib/shared-terminal-ws', () => ({ subscribeSharedTerminalWs: () => () => {} }));
 
 // Моки для matchMedia
 Object.defineProperty(window, 'matchMedia', {
@@ -255,6 +159,7 @@ function createTestQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        queryFn: async () => [],
         retry: false,
         staleTime: 60 * 1000,
       },
@@ -265,7 +170,7 @@ function createTestQueryClient() {
 function createWrapper() {
   const queryClient = createTestQueryClient();
   return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}><TooltipProvider>{children}</TooltipProvider></QueryClientProvider>
   );
 }
 
@@ -273,10 +178,12 @@ function createWrapper() {
 // Setup и teardown
 // ============================================
 
+/** История загружается по сети независимо от данных выбранного пользователя. */
+afterEach(() => { vi.unstubAllGlobals(); });
 beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('[]')));
   vi.clearAllMocks();
-  localStorageMock.clear();
-  localStorageMock.data = {};
+  localStorage.clear();
 
   setMockBotData({ bot: null, isLoading: false });
   setMockUserListData({ users: [], isLoading: false });
@@ -308,7 +215,7 @@ describe('MessageSendFlow Integration', () => {
       fireEvent.change(input, { target: { value: 'Тестовое сообщение' } });
       fireEvent.click(screen.getByTestId('dialog-panel-button-send'));
 
-      expect(mockMutate).toHaveBeenCalledWith('Тестовое сообщение');
+      expect(mockMutate).toHaveBeenCalledWith({ messageText: 'Тестовое сообщение', mediaUrls: [], buttons: [], buttonsPerRow: 0 });
     });
 
     it('должен очищать поле после отправки', () => {
@@ -368,21 +275,39 @@ describe('MessageSendFlow Integration', () => {
     });
   });
 
-  describe('3. Отправка с клавиши Enter', () => {
-    it('должен отправлять сообщение при нажатии Enter', () => {
+  describe('3. Клавиатурная отправка с кнопки', () => {
+    /**
+     * jsdom не создаёт click по Enter. Передаём событие активации кнопки с detail=0,
+     * как при клавиатурном вводе, и проверяем отсутствие блокировки действия.
+     */
+    function activateSend() {
+      const button = screen.getByRole('button', { name: 'Отправить' });
+      expect(button).toBeInstanceOf(HTMLButtonElement);
+      expect(button).toBeEnabled();
+      button.focus();
+      expect(button).toHaveFocus();
+      expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+      fireEvent.click(button, { detail: 0 });
+    }
+
+    it('должен отправлять сообщение по Enter с кнопки, сохраняя переносы строк в редакторе', () => {
       const mockMutate = vi.fn();
       setMockSendMessage({ mutate: mockMutate, isPending: false });
 
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
 
       const input = screen.getByTestId('dialog-input-field');
-      fireEvent.change(input, { target: { value: 'Test message' } });
+      fireEvent.change(input, { target: { value: 'Test\nmessage' } });
       fireEvent.keyDown(input, { key: 'Enter' });
+      expect(mockMutate).not.toHaveBeenCalled();
+      expect(input).toHaveValue('Test\nmessage');
+      activateSend();
+      expect(mockMutate).toHaveBeenCalledTimes(1);
 
-      expect(mockMutate).toHaveBeenCalledWith('Test message');
+      expect(mockMutate).toHaveBeenCalledWith({ messageText: 'Test\nmessage', mediaUrls: [], buttons: [], buttonsPerRow: 0 });
     });
 
-    it('должен очищать поле после отправки Enter', () => {
+    it('должен очищать поле после клавиатурной активации кнопки', () => {
       const mockMutate = vi.fn();
       setMockSendMessage({ mutate: mockMutate, isPending: false });
 
@@ -391,6 +316,8 @@ describe('MessageSendFlow Integration', () => {
       const input = screen.getByTestId('dialog-input-field');
       fireEvent.change(input, { target: { value: 'Test message' } });
       fireEvent.keyDown(input, { key: 'Enter' });
+      expect(mockMutate).not.toHaveBeenCalled();
+      activateSend();
 
       expect(input).toHaveValue('');
     });
@@ -402,6 +329,7 @@ describe('MessageSendFlow Integration', () => {
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
 
       const input = screen.getByTestId('dialog-input-field');
+      expect(screen.getByTestId('dialog-panel-button-send')).toBeDisabled();
       fireEvent.keyDown(input, { key: 'Enter' });
 
       expect(mockMutate).not.toHaveBeenCalled();
@@ -428,7 +356,7 @@ describe('MessageSendFlow Integration', () => {
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
 
       const sendButton = screen.getByTestId('dialog-panel-button-send');
-      expect(sendButton).toHaveTextContent('Sending...');
+      expect(sendButton).toHaveTextContent('Отправка…');
     });
 
     it('должен блокировать кнопку во время отправки', () => {
@@ -465,7 +393,7 @@ describe('MessageSendFlow Integration', () => {
       fireEvent.change(input, { target: { value: specialText } });
       fireEvent.click(screen.getByTestId('dialog-panel-button-send'));
 
-      expect(mockMutate).toHaveBeenCalledWith(specialText);
+      expect(mockMutate).toHaveBeenCalledWith({ messageText: specialText, mediaUrls: [], buttons: [], buttonsPerRow: 0 });
     });
 
     it('должен отправлять сообщения с emoji', () => {
@@ -479,7 +407,7 @@ describe('MessageSendFlow Integration', () => {
       fireEvent.change(input, { target: { value: emojiText } });
       fireEvent.click(screen.getByTestId('dialog-panel-button-send'));
 
-      expect(mockMutate).toHaveBeenCalledWith(emojiText);
+      expect(mockMutate).toHaveBeenCalledWith({ messageText: emojiText, mediaUrls: [], buttons: [], buttonsPerRow: 0 });
     });
 
     it('должен отправлять длинные сообщения', () => {
@@ -493,7 +421,7 @@ describe('MessageSendFlow Integration', () => {
       fireEvent.change(input, { target: { value: longText } });
       fireEvent.click(screen.getByTestId('dialog-panel-button-send'));
 
-      expect(mockMutate).toHaveBeenCalledWith(longText);
+      expect(mockMutate).toHaveBeenCalledWith({ messageText: longText, mediaUrls: [], buttons: [], buttonsPerRow: 0 });
     });
   });
 
@@ -511,13 +439,13 @@ describe('MessageSendFlow Integration', () => {
       fireEvent.change(input, { target: { value: 'Message 1' } });
       fireEvent.click(sendButton);
 
-      expect(mockMutate).toHaveBeenCalledWith('Message 1');
+      expect(mockMutate).toHaveBeenCalledWith({ messageText: 'Message 1', mediaUrls: [], buttons: [], buttonsPerRow: 0 });
 
       // Второе сообщение
       fireEvent.change(input, { target: { value: 'Message 2' } });
       fireEvent.click(sendButton);
 
-      expect(mockMutate).toHaveBeenCalledWith('Message 2');
+      expect(mockMutate).toHaveBeenCalledWith({ messageText: 'Message 2', mediaUrls: [], buttons: [], buttonsPerRow: 0 });
     });
   });
 });

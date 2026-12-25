@@ -14,12 +14,13 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import { DialogWarning } from '../../components/dialog-warning';
 
+/** Предупреждение использует SVG Lucide и роль живой области, доступную экранным дикторам. */
 describe('DialogWarning', () => {
   describe('Рендеринг предупреждения', () => {
     it('должен рендерить иконку предупреждения', () => {
       render(<DialogWarning />);
 
-      const icon = document.querySelector('.fa-exclamation-triangle');
+      const icon = screen.getByRole('status').querySelector('svg[aria-hidden="true"]');
       expect(icon).toBeInTheDocument();
     });
 
@@ -32,7 +33,7 @@ describe('DialogWarning', () => {
     it('должен рендерить дополнительный текст', () => {
       render(<DialogWarning />);
 
-      expect(screen.getByText('Проверьте с помощью консоли логов для полной истории')).toBeInTheDocument();
+      expect(screen.getByText('Для полной истории проверьте консоль логов.')).toBeInTheDocument();
     });
 
     it('должен применять правильные стили контейнера', () => {
@@ -41,7 +42,7 @@ describe('DialogWarning', () => {
       const outerDiv = container.firstChild as HTMLElement;
       expect(outerDiv).toHaveClass('flex');
       expect(outerDiv).toHaveClass('items-start');
-      expect(outerDiv).toHaveClass('gap-2');
+      expect(outerDiv).toHaveClass('gap-3');
       expect(outerDiv).toHaveClass('p-3');
       expect(outerDiv).toHaveClass('bg-amber-50/50');
       expect(outerDiv).toHaveClass('dark:bg-amber-950/30');
@@ -53,12 +54,12 @@ describe('DialogWarning', () => {
     it('должен применять стили к иконке', () => {
       const { container } = render(<DialogWarning />);
 
-      const icon = container.querySelector('.fa-exclamation-triangle');
+      const icon = container.querySelector('svg[aria-hidden="true"]');
       expect(icon).toHaveClass('text-amber-600');
       expect(icon).toHaveClass('dark:text-amber-400');
-      expect(icon).toHaveClass('text-sm');
+      expect(icon).toHaveClass('h-4', 'w-4');
       expect(icon).toHaveClass('mt-0.5');
-      expect(icon).toHaveClass('flex-shrink-0');
+      expect(icon).toHaveClass('shrink-0');
     });
 
     it('должен применять стили к основному тексту', () => {
@@ -75,7 +76,7 @@ describe('DialogWarning', () => {
     it('должен применять стили к дополнительному тексту', () => {
       render(<DialogWarning />);
 
-      const hintText = screen.getByText('Проверьте с помощью консоли логов для полной истории');
+      const hintText = screen.getByText('Для полной истории проверьте консоль логов.');
       expect(hintText).toHaveClass('text-xs');
       expect(hintText).toHaveClass('text-amber-600');
       expect(hintText).toHaveClass('dark:text-amber-400');

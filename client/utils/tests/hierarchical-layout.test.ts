@@ -59,6 +59,23 @@ function makeConnection(
 }
 
 describe('createHierarchicalLayout', () => {
+  /** Связи здесь выводятся из данных самих узлов без списка линий канваса. */
+  it('учитывает измеренную ширину клавиатуры при повторной раскладке и оставляет свободную клавиатуру', () => {
+    const nodes = [
+      makeNode('menu', 'message', { keyboardNodeId: 'actions' }),
+      makeNode('actions', 'keyboard', { buttons: [{ id: 'buy', action: 'goto', target: 'next' }] }),
+      makeNode('next', 'message'),
+      makeNode('other', 'keyboard'),
+    ];
+    const options = { nodeSizes: new Map([['actions', { width: 580, height: 320 }]]), horizontalSpacing: 75 };
+    const first = createHierarchicalLayout(nodes, [], options);
+    const [menu, actions, next, other] = first.map(node => node.position);
+    expect(actions.y).toBe(menu.y);
+    expect(next.x).toBeGreaterThanOrEqual(actions.x + 580 + 75);
+    expect(other.y).toBeGreaterThanOrEqual(actions.y + 320);
+    expect(createHierarchicalLayout(first, [], options)).toEqual(first);
+  });
+
   it('ставит condition между source и ветками', () => {
     const nodes = [
       makeNode('trigger_1', 'command_trigger', {

@@ -7,6 +7,7 @@
 /// <reference types="vitest/globals" />
 
 import '@testing-library/jest-dom';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DialogPanel } from '../../dialog-panel';
@@ -30,7 +31,7 @@ function setMockSendMessageData(data: any) { mockSendMessageData = data; }
 function setMockSendNodeData(data: any) { mockSendNodeData = data; }
 function setMockProjectData(data: any) { mockProjectData = data; }
 
-vi.mock('../../../hooks/use-bot-data', () => ({
+vi.mock('../../hooks/use-bot-data', () => ({
   useBotData: vi.fn(() => mockBotData),
 }));
 
@@ -38,23 +39,23 @@ vi.mock('@/components/editor/database/user-details/hooks/useUserList', () => ({
   useUserList: vi.fn(() => mockUserListData),
 }));
 
-vi.mock('../../../hooks/use-dialog-messages', () => ({
+vi.mock('../../hooks/use-dialog-messages', () => ({
   useDialogMessages: vi.fn(() => mockDialogMessagesData),
 }));
 
-vi.mock('../../../hooks/use-send-message', () => ({
+vi.mock('../../hooks/use-send-message', () => ({
   useSendMessage: vi.fn(() => mockSendMessageData),
 }));
 
-vi.mock('../../../hooks/use-send-node', () => ({
+vi.mock('../../hooks/use-send-node', () => ({
   useSendNode: vi.fn(() => mockSendNodeData),
 }));
 
-vi.mock('../../../hooks/use-project-data', () => ({
+vi.mock('../../hooks/use-project-data', () => ({
   useProjectData: vi.fn(() => mockProjectData),
 }));
 
-vi.mock('../../../utils/node-utils', () => ({
+vi.mock('../../utils/node-utils', () => ({
   collectNodesFromProjectData: vi.fn(() => []),
 }));
 
@@ -75,57 +76,15 @@ vi.mock('@/components/ui/separator', () => ({
   Separator: () => <div data-testid="separator" className="separator" />,
 }));
 
-vi.mock('@/components/ui/button', () => ({
-  Button: ({ children, onClick, variant, size, className, 'data-testid': dataTestId, disabled }: any) => (
-    <button
-      data-testid={dataTestId || 'button'}
-      onClick={onClick}
-      data-variant={variant}
-      data-size={size}
-      className={className}
-      disabled={disabled}
-    >
-      {children}
-    </button>
-  ),
-}));
-
+/** Нативный выбор передаёт идентификатор реальному заголовку панели. */
 vi.mock('@/components/ui/select', () => ({
   Select: ({ children, value, onValueChange }: any) => (
-    <div data-testid="select" data-value={value} data-on-value-change={onValueChange ? 'yes' : 'no'}>
-      {children}
-    </div>
+    <select data-testid="user-name" value={value} onChange={event => onValueChange(event.target.value)}>{children}</select>
   ),
-  SelectTrigger: ({ children, className }: any) => (
-    <div data-testid="select-trigger" className={className}>{children}</div>
-  ),
-  SelectValue: () => <span data-testid="select-value">SelectValue</span>,
-  SelectContent: ({ children }: any) => (
-    <div data-testid="select-content">{children}</div>
-  ),
-  SelectItem: ({ children, value }: any) => (
-    <div data-testid="select-item" data-value={value}>{children}</div>
-  ),
-}));
-
-// Моки для компонентов диалога
-vi.mock('../../components/dialog-header', () => ({
-  DialogHeader: ({ user, onClose, onSelectUser }: any) => (
-    <div data-testid="dialog-header">
-      <span data-testid="user-name">{user?.firstName || 'User'}</span>
-      <button data-testid="button-close-dialog-panel" onClick={onClose}>Close</button>
-      <button data-testid="button-select-user" onClick={() => onSelectUser(user)}>Select User</button>
-    </div>
-  ),
-}));
-
-vi.mock('../../components/dialog-warning', () => ({
-  DialogWarning: ({ onClose }: any) => (
-    <div data-testid="dialog-warning">
-      <span>Warning</span>
-      <button data-testid="button-close-warning" onClick={onClose}>Close Warning</button>
-    </div>
-  ),
+  SelectTrigger: () => null,
+  SelectValue: () => null,
+  SelectContent: ({ children }: any) => <>{children}</>,
+  SelectItem: ({ children, value }: any) => <option value={value}>{children}</option>,
 }));
 
 vi.mock('../../components/empty-dialog', () => ({
@@ -136,26 +95,11 @@ vi.mock('../../components/loading-messages', () => ({
   LoadingMessages: () => <div data-testid="loading-messages">Loading...</div>,
 }));
 
-vi.mock('../../components/dialog-input', () => ({
-  DialogInput: ({ onSend, isPending }: any) => (
+/** Подменяем только редактор, проверяя очистку и отправку в настоящем DialogInput. */
+vi.mock('@/components/editor/inline-rich/compact-inline-editor', () => ({
+  CompactInlineEditor: ({ value, onChange }: React.ComponentProps<typeof import('@/components/editor/inline-rich/compact-inline-editor').CompactInlineEditor>) => (
     <div data-testid="dialog-input">
-      <input
-        data-testid="dialog-input-field"
-        placeholder="Введите сообщение..."
-      />
-      <button
-        data-testid="dialog-panel-button-send"
-        onClick={() => {
-          const input = document.querySelector('[data-testid="dialog-input-field"]') as HTMLInputElement;
-          if (input && input.value && !isPending) {
-            onSend(input.value);
-            input.value = '';
-          }
-        }}
-        disabled={isPending}
-      >
-        {isPending ? 'Sending...' : 'Send'}
-      </button>
+      <input data-testid="dialog-input-field" value={value} onChange={event => onChange(event.target.value)} />
     </div>
   ),
 }));
@@ -176,37 +120,8 @@ vi.mock('../../components/no-user-selected', () => ({
   NoUserSelected: () => <div data-testid="no-user-selected">No user selected</div>,
 }));
 
-vi.mock('../../utils', () => ({
-  formatUserName: (user: UserBotData) => `${user.firstName} ${user.lastName || ''}`.trim(),
-}));
-
-// Моки для localStorage
-interface LocalStorageMock {
-  data: Record<string, string>;
-  getItem: any;
-  setItem: any;
-  removeItem: any;
-  clear: any;
-}
-
-const localStorageMock: LocalStorageMock = {
-  data: {} as Record<string, string>,
-  getItem: vi.fn((key: string) => localStorageMock.data[key] || null),
-  setItem: vi.fn((key: string, value: string) => {
-    localStorageMock.data[key] = value;
-  }),
-  removeItem: vi.fn((key: string) => {
-    delete localStorageMock.data[key];
-  }),
-  clear: vi.fn(() => {
-    localStorageMock.data = {};
-  }),
-};
-
-Object.defineProperty(global, 'localStorage', {
-  value: localStorageMock,
-  writable: true,
-});
+/** Подменяем транспорт подписки, оставляя объединение сообщений в реальном хуке. */
+vi.mock('@/lib/shared-terminal-ws', () => ({ subscribeSharedTerminalWs: () => () => {} }));
 
 // Моки для matchMedia
 Object.defineProperty(window, 'matchMedia', {
@@ -223,7 +138,6 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
-vi.useFakeTimers();
 
 // ============================================
 // Вспомогательные функции
@@ -244,6 +158,7 @@ function createTestQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        queryFn: async () => [],
         retry: false,
         staleTime: 60 * 1000,
       },
@@ -254,7 +169,7 @@ function createTestQueryClient() {
 function createWrapper() {
   const queryClient = createTestQueryClient();
   return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}><TooltipProvider>{children}</TooltipProvider></QueryClientProvider>
   );
 }
 
@@ -262,23 +177,22 @@ function createWrapper() {
 // Setup и teardown
 // ============================================
 
+/** История загружается по сети независимо от данных выбранного пользователя. */
+afterEach(() => { vi.unstubAllGlobals(); localStorage.removeItem('dialog-warning-dismissed'); });
 beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('[]')));
   vi.clearAllMocks();
-  localStorageMock.clear();
-  localStorageMock.data = {};
+  localStorage.clear();
   
   // Сброс моков к значениям по умолчанию
   setMockBotData({ bot: null, isLoading: false });
-  setMockUserListData({ users: [], isLoading: false });
+  setMockUserListData({ users: [createTestUser()], isLoading: false });
   setMockDialogMessagesData({ messages: [], isLoading: false, messagesScrollRef: { current: null } });
   setMockSendMessageData({ mutate: vi.fn(), isPending: false, isSuccess: false, isError: false });
   setMockSendNodeData({ mutate: vi.fn(), isPending: false });
   setMockProjectData({ project: null, isLoading: false, isError: false, refetch: vi.fn() });
 });
 
-afterEach(() => {
-  vi.clearAllTimers();
-});
 
 // ============================================
 // Тесты
@@ -295,12 +209,12 @@ describe('DialogPanel', () => {
   describe('Рендеринг компонента', () => {
     it('должен рендериться с projectId и user', () => {
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-      expect(screen.getByTestId('dialog-header')).toBeInTheDocument();
+      expect(screen.getByText('Диалог')).toBeInTheDocument();
     });
 
     it('должен отображать заголовок с именем пользователя', () => {
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-      expect(screen.getByTestId('user-name')).toHaveTextContent('Иван');
+      expect(screen.getByTestId('user-name')).toHaveDisplayValue(/Иван/);
     });
 
     it('должен отображать поле ввода сообщений', () => {
@@ -337,7 +251,7 @@ describe('DialogPanel', () => {
 
     it('не должен отображать другие компоненты когда нет пользователя', () => {
       render(<DialogPanel {...defaultProps} user={null} />, { wrapper: createWrapper() });
-      expect(screen.queryByTestId('dialog-header')).not.toBeInTheDocument();
+      expect(screen.queryByText('Диалог')).not.toBeInTheDocument();
       expect(screen.queryByTestId('dialog-input')).not.toBeInTheDocument();
     });
   });
@@ -359,8 +273,8 @@ describe('DialogPanel', () => {
   describe('Выбор пользователя', () => {
     it('должен вызывать onSelectUser при выборе пользователя', () => {
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-      const selectButton = screen.getByTestId('button-select-user');
-      fireEvent.click(selectButton);
+      const selectButton = screen.getByTestId('user-name');
+      fireEvent.change(selectButton, { target: { value: '123' } });
       expect(defaultProps.onSelectUser).toHaveBeenCalledWith(defaultProps.user);
     });
 
@@ -383,7 +297,6 @@ describe('DialogPanel', () => {
 
   describe('Отправка сообщений', () => {
     it('должен вызывать mutate при клике на кнопку отправки', () => {
-      // DialogInput mock вызывает onSend с messageText при клике
       const mockOnSend = vi.fn();
       setMockSendMessageData({
         mutate: mockOnSend,
@@ -394,8 +307,9 @@ describe('DialogPanel', () => {
 
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
       
-      // Проверяем что mutate функция доступна
-      expect(mockOnSend).toBeDefined();
+      fireEvent.change(screen.getByTestId('dialog-input-field'), { target: { value: ' Проверка ' } });
+      fireEvent.click(screen.getByTestId('dialog-panel-button-send'));
+      expect(mockOnSend).toHaveBeenCalledWith({ messageText: 'Проверка', mediaUrls: [], buttons: [], buttonsPerRow: 0 });
     });
 
     it('не должен отправлять пустое сообщение', () => {
@@ -412,45 +326,53 @@ describe('DialogPanel', () => {
       const sendButton = screen.getByTestId('dialog-panel-button-send');
       fireEvent.click(sendButton);
 
-      // DialogInput mock не вызывает onSend если поле пустое
       expect(mockOnSend).not.toHaveBeenCalled();
     });
   });
 
-  describe('Предупреждение (localStorage)', () => {
-    it('должен показывать предупреждение при первом открытии', () => {
-      localStorageMock.getItem.mockReturnValue(null);
+  describe('Предупреждение в заголовке', () => {
+    /** Открывает панель и возвращает доступную с клавиатуры кнопку предупреждения. */
+    function renderWarning() {
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-      expect(screen.getByTestId('dialog-warning')).toBeInTheDocument();
+      return screen.getByRole('button', { name: 'Панель в разработке' });
+    }
+
+    it('показывает предупреждение при первом открытии', () => {
+      expect(renderWarning()).toBeVisible();
+      expect(screen.queryByRole('tooltip')).toBeNull();
     });
 
-    it('не должен показывать предупреждение если уже закрыто', () => {
-      localStorageMock.getItem.mockReturnValue('true');
-      render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-      expect(screen.queryByTestId('dialog-warning')).not.toBeInTheDocument();
+    it('старый флаг закрытия баннера не скрывает подсказку', async () => {
+      localStorage.setItem('dialog-warning-dismissed', 'true');
+      fireEvent.focus(renderWarning());
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Отправка, отображение и сохранение сообщений могут работать некорректно');
     });
 
-    it('должен сохранять в localStorage при закрытии предупреждения', () => {
-      localStorageMock.getItem.mockReturnValue(null);
-      render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-      const closeButton = screen.getByTestId('button-close-warning');
-      fireEvent.click(closeButton);
-      expect(localStorageMock.setItem).toHaveBeenCalledWith('dialog-warning-dismissed', 'true');
+    it('закрывает подсказку при потере фокуса без записи в хранилище', async () => {
+      const trigger = renderWarning();
+      fireEvent.focus(trigger);
+      expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+      fireEvent.blur(trigger);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      expect(localStorage.getItem('dialog-warning-dismissed')).toBeNull();
     });
 
-    it('должен скрывать предупреждение после закрытия', async () => {
-      localStorageMock.getItem.mockReturnValue(null);
-      render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-      expect(screen.getByTestId('dialog-warning')).toBeInTheDocument();
-      const closeButton = screen.getByTestId('button-close-warning');
-      await act(async () => {
-        fireEvent.click(closeButton);
-      });
-      expect(screen.queryByTestId('dialog-warning')).not.toBeInTheDocument();
+    it('позволяет вновь открыть предупреждение после закрытия по Escape', async () => {
+      const trigger = renderWarning();
+      fireEvent.focus(trigger);
+      await screen.findByRole('tooltip');
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      fireEvent.blur(trigger);
+      fireEvent.focus(trigger);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Панель в разработке');
     });
   });
 
   describe('Автопрокрутка', () => {
+    /** Только прокрутка требует управления временем. */
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
     it('должен использовать messagesScrollRef для прокрутки', () => {
       // Компонент использует useEffect с setTimeout для автопрокрутки
       // Проверяем что messagesScrollRef используется
@@ -487,7 +409,7 @@ describe('DialogPanel', () => {
       expect(screen.getByTestId('dialog-messages-scroll-area')).toBeInTheDocument();
     });
 
-    it('не должен прокручивать если нет сообщений', () => {
+    it('не должен прокручивать если нет сообщений', async () => {
       const mockScrollRef = {
         current: {
           querySelector: vi.fn(),
@@ -531,17 +453,12 @@ describe('DialogPanel', () => {
   });
 
   describe('Работа с сообщениями', () => {
-    it('должен рендерить сообщения через MessageBubble компонент', () => {
-      // MessageBubble mock рендерится с data-testid
-      setMockDialogMessagesData({
-        messages: [],
-        isLoading: false,
-        messagesScrollRef: { current: null },
-      });
-
+    it('должен рендерить сообщения через MessageBubble компонент', async () => {
+      vi.mocked(fetch).mockImplementation(async url => Response.json(String(url).includes('/users/123/messages?') ? [
+        { id: 3, messageType: 'bot', messageText: 'Ответ', userId: '123', createdAt: '2026-01-01T10:00:00Z' },
+      ] : []));
       render(<DialogPanel {...defaultProps} />, { wrapper: createWrapper() });
-
-      // Проверяем что ScrollArea рендерится
+      expect(await screen.findByTestId('dialog-message-bot-0')).toHaveTextContent('Ответ');
       expect(screen.getByTestId('dialog-messages-scroll-area')).toBeInTheDocument();
     });
   });
@@ -557,19 +474,21 @@ describe('DialogPanel', () => {
   describe('Работа с разными пользователями', () => {
     it('должен отображать разные имена пользователей', () => {
       const user1 = createTestUser({ firstName: 'Алексей' });
-      const user2 = createTestUser({ firstName: 'Мария' });
+      const user2 = createTestUser({ firstName: 'Мария', userId: '456' });
+      setMockUserListData({ users: [user1, user2], isLoading: false });
 
       const { rerender } = render(<DialogPanel {...defaultProps} user={user1} />, { wrapper: createWrapper() });
-      expect(screen.getByTestId('user-name')).toHaveTextContent('Алексей');
+      expect(screen.getByTestId('user-name')).toHaveDisplayValue(/Алексей/);
 
       rerender(<DialogPanel {...defaultProps} user={user2} />);
-      expect(screen.getByTestId('user-name')).toHaveTextContent('Мария');
+      expect(screen.getByTestId('user-name')).toHaveDisplayValue(/Мария/);
     });
 
     it('должен работать с пользователем без lastName', () => {
       const user = createTestUser({ lastName: null, firstName: 'Test' });
+      setMockUserListData({ users: [user], isLoading: false });
       render(<DialogPanel {...defaultProps} user={user} />, { wrapper: createWrapper() });
-      expect(screen.getByTestId('user-name')).toHaveTextContent('Test');
+      expect(screen.getByTestId('user-name')).toHaveDisplayValue(/Test/);
     });
 
     it('должен работать с пользователем с userName', () => {
