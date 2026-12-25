@@ -77,6 +77,9 @@ jobs:
         if: matrix.suite == 'python'
         run: |
           python -m unittest discover -s server/python -p 'test_*.py' -v
+          python -m unittest discover -s lib/tests -p 'test_*.py' -v
+          python -m unittest discover -s scripts/memory-regression -p 'test_*.py' -v
+          python scripts/local-webhook/polling-receiver-test.py
           python -m unittest discover -s scripts/local-polling -p 'test_*.py' -v
           python -m unittest discover -s scripts/local-process -p 'test_*.py' -v
           python -m unittest discover -s tools -p 'test_*.py' -v
