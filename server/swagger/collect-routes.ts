@@ -4,6 +4,7 @@
  */
 
 import type { Express } from "express";
+import { toOpenApiPath } from "../../lib/api-docs/open-api-path";
 import listEndpoints from "express-list-endpoints";
 import { inferProjectTag, PROJECT_TAG_DESCRIPTIONS } from "./project-tag-rules";
 
@@ -88,15 +89,6 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   broadcasts: "Рассылки",
   groups: "Telegram-группы и модерация",
 };
-
-/**
- * Преобразует Express-путь (:id) в OpenAPI-формат ({id}).
- * @param path - Путь из express-list-endpoints
- * @returns Путь в формате OpenAPI
- */
-function toOpenApiPath(path: string): string {
-  return path.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
-}
 
 /**
  * Определяет тег OpenAPI по URL.

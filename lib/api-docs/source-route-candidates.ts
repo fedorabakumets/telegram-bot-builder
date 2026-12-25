@@ -2,16 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-
-/**
- * Предоставляет общее имя параметра для PUT и DELETE одного URL токена.
- * @param literal - Литерал Express с именами параметров обработчика.
- * @returns Путь OpenAPI без изменения сегментов или метода.
- */
-function openApiPath(literal: string) {
-  const path = literal === '/api/projects/:id/tokens/:tokenId' ? '/api/projects/:projectId/tokens/:tokenId' : literal;
-  return path.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
-}
+import { toOpenApiPath } from './open-api-path';
 
 /** Статический кандидат регистрации, без гарантии выполнения во время запуска. */
 export interface SourceRouteCandidate {
@@ -77,7 +68,7 @@ export function sourceRouteCandidates(directory: string) {
             candidates.push({ file: path.relative(process.cwd(), file).replace(/\\/g, '/'),
               line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
               method: method.toUpperCase(), expression: expression.length > 300 ? `${expression.slice(0, 300)}…` : expression,
-              ...(literal ? { resolvedPath: openApiPath(literal) } : {}) });
+              ...(literal ? { resolvedPath: toOpenApiPath(literal) } : {}) });
           }
         }
         ts.forEachChild(node, child => visit(child, scope));
