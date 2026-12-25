@@ -6,7 +6,7 @@
 
 > Сгенерировано из OpenAPI spec (`npm run docs:api`). Интерактивная документация: `/admin/docs`.
 
-В снимке 296 HTTP-операций. Число маршрутов HTTP не равно числу действий основного MCP.
+В снимке 369 HTTP-операций. Число маршрутов HTTP не равно числу действий основного MCP.
 
 ## Сборка и границы покрытия
 
@@ -30,16 +30,18 @@
 | [agent-tokens](./agent-tokens.md) | 3 |
 | [analytics-v2](./analytics-v2.md) | 23 |
 | [api-collections](./api-collections.md) | 6 |
-| [auth](./auth.md) | 11 |
+| [auth](./auth.md) | 13 |
 | [bot](./bot.md) | 25 |
 | [bot-logs](./bot-logs.md) | 1 |
 | [bots](./bots.md) | 1 |
+| [checks](./checks.md) | 10 |
 | [config](./config.md) | 2 |
+| [dialogs](./dialogs.md) | 4 |
 | [health](./health.md) | 2 |
 | [hooks](./hooks.md) | 5 |
 | [launch](./launch.md) | 1 |
-| [media](./media.md) | 14 |
-| [project-bot](./project-bot.md) | 9 |
+| [media](./media.md) | 17 |
+| [project-bot](./project-bot.md) | 21 |
 | [project-broadcasts](./project-broadcasts.md) | 12 |
 | [project-dialogs](./project-dialogs.md) | 9 |
 | [project-files](./project-files.md) | 5 |
@@ -54,8 +56,10 @@
 | [setup](./setup.md) | 2 |
 | [storage-configs](./storage-configs.md) | 5 |
 | [support](./support.md) | 4 |
+| [telegram-accounts](./telegram-accounts.md) | 36 |
 | [templates](./templates.md) | 9 |
 | [tokens](./tokens.md) | 2 |
+| [users](./users.md) | 6 |
 | [webhook](./webhook.md) | 1 |
 | [workers](./workers.md) | 1 |
 | [Диалоги](./Диалоги.md) | 3 |

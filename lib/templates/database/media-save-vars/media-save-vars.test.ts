@@ -5,7 +5,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { generateMediaSaveVars } from './media-save-vars.renderer';
+import { buildMediaSaveVarsParams, generateMediaSaveVars } from './media-save-vars.renderer';
 import {
   validParamsWithImage,
   validParamsWithVideo,
@@ -22,8 +22,17 @@ describe('generateMediaSaveVars()', () => {
   });
 
   it('генерирует update_user_data_in_db', () => {
-    const result = generateMediaSaveVars(validParamsWithImage);
-    assert.ok(result.includes('await update_user_data_in_db'));
+    /** Шаблон сообщения также пишет в базу только при включённой настройке проекта. */
+    const params = buildMediaSaveVarsParams({ id: 'node_img', data: validParamsWithImage }, '    ', true);
+    const result = generateMediaSaveVars(params);
+    assert.ok(result.includes('await update_user_data_in_db(user_id, "image_url_node_img", "https://example.com/photo.jpg")'));
+  });
+
+  it('без включённой БД сохраняет только в память, пропуская отсутствующие вложения', () => {
+    const result = generateMediaSaveVars({ ...validParamsWithImage, videoUrl: 'undefined', documentUrl: 'undefined', audioUrl: 'undefined' });
+    assert.ok(result.includes('user_data[user_id]["image_url_node_img"]'));
+    assert.ok(!result.includes('update_user_data_in_db'));
+    assert.ok(!result.includes('undefined'));
   });
 
   it('генерирует сохранение videoUrl', () => {

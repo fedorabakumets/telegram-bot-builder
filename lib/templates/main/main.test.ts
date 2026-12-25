@@ -290,9 +290,11 @@ describe('main.py.jinja2 шаблон', () => {
         assert.ok(result.includes('stale_update_filter_middleware'));
       });
 
-      it('должен регистрировать dp.message.middleware(stale_update_filter_middleware)', () => {
+      /** При переносе очереди обёртка пропускает старые события, затем вновь включает фильтрацию. */
+      it('регистрирует фильтр устаревших сообщений через обёртку прямого приёма', () => {
         const result = generateMain({ userDatabaseEnabled: false });
-        assert.ok(result.includes('dp.message.middleware(stale_update_filter_middleware)'));
+        assert.ok(result.includes('dp.message.middleware(_direct_stale_filter)'));
+        assert.ok(result.includes('return await stale_update_filter_middleware(handler, event, data)'));
       });
 
       it('не должен содержать drop_pending_updates', () => {

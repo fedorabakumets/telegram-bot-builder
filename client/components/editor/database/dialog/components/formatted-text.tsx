@@ -46,9 +46,10 @@ export function FormattedText({ text, messageType, highlightTerm = '' }: Formatt
           : 'border border-zinc-200 bg-white text-foreground dark:border-zinc-800 dark:bg-[#181818]'
       }`}
     >
-      <p className="text-sm whitespace-pre-wrap break-words">
+      {/** Блоки кода и цитаты могут содержать блочные элементы, недопустимые в абзаце. */}
+      <div className="text-sm whitespace-pre-wrap break-words">
         {formattedContent}
-      </p>
+      </div>
     </div>
   );
 }

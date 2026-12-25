@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { toOpenApiPath } from './open-api-path';
 
 /** Статический кандидат регистрации, без гарантии выполнения во время запуска. */
 export interface SourceRouteCandidate {
@@ -67,7 +68,7 @@ export function sourceRouteCandidates(directory: string) {
             candidates.push({ file: path.relative(process.cwd(), file).replace(/\\/g, '/'),
               line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
               method: method.toUpperCase(), expression: expression.length > 300 ? `${expression.slice(0, 300)}…` : expression,
-              ...(literal ? { resolvedPath: literal.replace(/:([A-Za-z0-9_]+)/g, '{$1}') } : {}) });
+              ...(literal ? { resolvedPath: toOpenApiPath(literal) } : {}) });
           }
         }
         ts.forEachChild(node, child => visit(child, scope));

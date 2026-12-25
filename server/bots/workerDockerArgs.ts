@@ -5,10 +5,9 @@
  * @module server/bots/workerDockerArgs
  */
 
-import { join, relative, isAbsolute } from "node:path";
 import type { DockerWorkerConfig } from "./workerRuntime";
 import { canShareServerEnv } from "./botEnvPolicy";
-import { uploadVolumeArgs } from "./workerDockerMounts";
+import { dockerRootPath, uploadVolumeArgs } from "./workerDockerMounts";
 import { POLLING_RUNTIME_ENV } from "./pollingRuntimeEnv";
 import { DATABASE_RUNTIME_ENV } from "./databaseRuntimeEnv";
 
@@ -59,9 +58,10 @@ export function dockerWorkerName(workerKey: number): string {
  */
 export function toHostPath(localPath: string, appRoot: string, hostRoot: string): string {
   if (!hostRoot) return localPath;
+  const { relative, isAbsolute, sep } = dockerRootPath(appRoot);
   const rel = relative(appRoot, localPath);
   if (rel.startsWith("..") || isAbsolute(rel)) return localPath;
-  return join(hostRoot, rel);
+  return dockerRootPath(hostRoot).join(hostRoot, ...rel.split(sep));
 }
 
 /**

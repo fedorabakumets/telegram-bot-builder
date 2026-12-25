@@ -62,7 +62,7 @@ describe('generateTextTriggers()', () => {
     const r = generateTextTriggers(validParamsExact);
     expect(r).toContain('class MockCallback:');
     expect(r).toContain('mock_callback = MockCallback');
-    expect(r).toContain('await handle_callback_msg_hello(mock_callback)');
+    expect(r).toContain('await handle_callback_msg_hello(mock_callback, state=state)');
   });
 
   it('adminOnly добавляет проверку прав администратора', () => {

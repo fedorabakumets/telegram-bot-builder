@@ -16,6 +16,16 @@
  * Блок Q: Исполнение широких раскладок через aiogram
  */
 
+import { generateMultiSelectCheck } from '../templates/keyboard-handlers/multiselect-check/multiselect-check.renderer';
+import { validParamsWithGoto } from '../templates/keyboard-handlers/multiselect-check/multiselect-check.fixture';
+import { generateTransition } from '../templates/keyboard-handlers/handlers/multi-select-done/transition.fixture';
+import { validParamsReplyKeyboard, validParamsWithMultiSelectTarget } from '../templates/keyboard-handlers/handlers/multi-select-done/multi-select-done.fixture';
+import { generateFakeCallback } from '../templates/fake-callback/fake-callback.renderer';
+import { validParamsBasic as fakeParams } from '../templates/fake-callback/fake-callback.fixture';
+import { generateConditionalMessages } from '../templates/keyboard-handlers/conditional-messages/conditional-messages.renderer';
+import { validParamsSingle } from '../templates/keyboard-handlers/conditional-messages/conditional-messages.fixture';
+import { generateSkipDataCollectionCheck } from '../templates/keyboard-handlers/skip-data-collection/skip-data-collection.renderer';
+import { validParamsBasic as skipParams } from '../templates/keyboard-handlers/skip-data-collection/skip-data-collection.fixture';
 import fs from 'fs';
 import { execFileSync, execSync } from 'child_process';
 import { fileURLToPath } from 'node:url';
@@ -2309,6 +2319,29 @@ for (const keyboardType of ['inline', 'reply'] as const) {
     syntax(code, 'multi_wide_' + keyboardType);
   });
 }
+
+/** Проверяем исполняемые переходы и восстановление выбора на обеих клавиатурах. */
+test('R1', 'контекст перехода, условия, пропуск записи и повторное открытие выбора', () => {
+  const script = fileURLToPath(new URL('./keyboard-transition-runtime.py', import.meta.url));
+  const input = JSON.stringify({
+    standalone: (['inline', 'reply'] as const).flatMap(keyboardType =>
+      [undefined, 'список "тем"'].map(multiSelectVariable => ({
+        key: multiSelectVariable ?? 'multi_select_full_node_id',
+        code: generateKeyboard({
+          keyboardType, nodeId: 'full_node_id', shortNodeId: 'short',
+          allowMultipleSelection: true, multiSelectVariable,
+          buttons: [makeButton('Тема', 'selection', 'topic')],
+        }),
+      }))),
+    inline: generateTransition(validParamsWithMultiSelectTarget).code,
+    reply: generateTransition(validParamsReplyKeyboard).code,
+    fake: generateFakeCallback(fakeParams),
+    goto: generateMultiSelectCheck(validParamsWithGoto),
+    skip: generateSkipDataCollectionCheck(skipParams),
+    conditional: generateConditionalMessages({ ...validParamsSingle, indentLevel: '    ' }),
+  });
+  execFileSync(process.env.PYTHON || 'python', ['-X', 'utf8', script], { input, encoding: 'utf8' });
+});
 
 const passed = results.filter(r => r.passed).length;
 const failed = results.filter(r => !r.passed).length;

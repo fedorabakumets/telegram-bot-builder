@@ -73,6 +73,16 @@ describe("workerDockerArgs", () => {
     assert.ok(shared.includes("/srv/app/uploads:/app/uploads"));
   });
 
+  /** Путь хоста и каталог контейнера могут использовать разные разделители. */
+  it("поддерживает пути с буквой диска и Linux-контейнер", () => {
+    const appRoot = "C:\\srv\\app";
+    const local = { appRoot, pythonDir: appRoot + "\\python", stagedBotsDir: appRoot + "\\bots" };
+    const mounts = flagValues(buildDockerWorkerCommand(7, [1], config, local, {}).args, "-v");
+    assert.ok(mounts.includes("C:\\srv\\app\\uploads\\1:/app/uploads/1"));
+    assert.strictEqual(toHostPath(appRoot + "\\uploads\\1", appRoot, "/srv/app"), "/srv/app/uploads/1");
+    assert.strictEqual(toHostPath("D:\\x", appRoot, "/srv/app"), "D:\\x");
+  });
+
   it("лимиты, сеть и ограничения прав", () => {
     const { args, name } = buildDockerWorkerCommand(-5, [5], config, paths, {});
     assert.strictEqual(name, "tbb-worker-p5");

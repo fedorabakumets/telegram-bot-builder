@@ -24,3 +24,8 @@ jobs:
         run: npm ci
       - name: Сборка проекта
         run: npm run build
+      # Эти сценарии проверяют соединения каталогов Windows и обработку разделителей путей.
+      - name: Проверить файловую систему Windows и пути монтирования
+        run: |
+          npx vitest run --config vitest.backend.config.ts windows-media-read.test.ts
+          node --import tsx --test server/bots/workerDockerArgs.test.ts server/bots/workerDockerIsolate.test.ts tools/bot-compare/line-endings.test.mjs

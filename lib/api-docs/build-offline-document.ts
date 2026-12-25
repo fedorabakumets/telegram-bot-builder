@@ -22,6 +22,12 @@ export function buildOfflineDocument(previous?: Record<string, any>) {
     paths[path] = Object.fromEntries(Object.entries(methods as Record<string, any>).map(([method, operation]) =>
       [method, { ...operation, 'x-offline-unverified': true }]));
   }
+  /** В предыдущем снимке один и тот же URL имел разные имена параметра проекта для PUT и DELETE. */
+  const legacyToken = '/api/projects/{id}/tokens/{tokenId}';
+  if (paths[legacyToken]?.put && document.paths['/api/projects/{projectId}/tokens/{tokenId}']?.put) {
+    delete paths[legacyToken].put;
+    if (!Object.keys(paths[legacyToken]).length) delete paths[legacyToken];
+  }
   for (const [path, methods] of Object.entries(document.paths)) paths[path] = { ...(paths[path] ?? {}), ...methods };
   return withStableOperationIds({ ...document, paths, components: {
     ...previous?.components, ...document.components,

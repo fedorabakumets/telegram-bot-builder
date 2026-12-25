@@ -3,7 +3,7 @@
  * @module shared/schema/tables/bot-env-variables
  */
 
-import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { botTokens } from "./bot-tokens";
@@ -27,7 +27,11 @@ export const botEnvVariables = pgTable("bot_env_variables", {
   createdAt: timestamp("created_at").defaultNow(),
   /** Дата последнего обновления */
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  /** Индексы миграции 0000 обеспечивают поиск по боту и единственное значение каждого ключа. */
+  index('idx_bot_env_variables_token_id').on(table.tokenId),
+  uniqueIndex('idx_bot_env_variables_token_key').on(table.tokenId, table.key),
+]);
 
 /** Схема валидации для создания переменной окружения */
 export const insertBotEnvVariableSchema = z.object({

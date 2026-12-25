@@ -2,32 +2,12 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import type { AnalyticsV2Snapshot } from '@shared/analytics/v2';
+import { snapshot } from './analytics-arrival-snapshot.fixture';
 import { AnalyticsArrivalCard } from './analytics-arrival-card';
 import { AnalyticsReportLeaders } from './analytics-report-leaders';
 import { AnalyticsReportOverview } from './analytics-report-overview';
 /** Список значений сохраняет реальные данные графика без зависимости от размера SVG в jsdom. */
 vi.mock('recharts', () => ({ ResponsiveContainer: () => null, ComposedChart: () => null, Line: () => null, Area: () => null, Bar: () => null, XAxis: () => null, YAxis: () => null, CartesianGrid: () => null, Tooltip: () => null, ReferenceLine: () => null, ReferenceDot: () => null }));
-/** Создаёт реалистичный снимок восстановленной истории с независимыми сообщениями. */
-function snapshot(options: {
-  /** Подтверждённые новые люди. */ confirmed?: number;
-  /** Люди с первой сохранённой, но не доказанной исходной датой. */ restored?: number;
-  /** Полнота первых дат в выбранном окне. */ status?: 'complete' | 'partial' | 'unavailable';
-  /** Есть ли восстановимые события в этом окне. */ events?: boolean;
-  /** Аудитория за всё время независимо от выбранного периода. */ total?: number;
-} = {}): AnalyticsV2Snapshot {
-  const { confirmed = 0, restored = 260, status = 'partial', events = true, total = 260 + confirmed } = options;
-  const empty = { incoming: 0, incoming_to_bot: 0, outgoing: 0, callbacks: 0, historical_callbacks: 0 };
-  const chat_scopes = { private: { ...empty }, group: { ...empty } };
-  return { schema_version: 2, project_id: 12, token_id: 9, revision: '5', as_of: '2026-11-02T00:00:00Z',
-    range: { from: '2026-10-01T00:00:00Z', to: '2026-11-01T00:00:00Z', timezone: 'Europe/Moscow', step_ms: 86400000, period: '30d' },
-    coverage: { status, from: null, legacy_unknown_users: status === 'complete' ? 0 : 260, bots: [], description: 'Ранняя история восстановлена по сохранённым действиям.' },
-    current: { audience: { new_users: confirmed, restored_users: restored, first_history_status: status, total_users: total, active_users: 260 + confirmed, returning_users: 0, unknown_first_users: status === 'complete' ? 0 : 260 },
-      messages: { total: 81000, incoming: 81000, incoming_to_bot: 0, outgoing: 0, callbacks: 0, historical_callbacks: 0, chat_scopes, system: 0 }, groups: { active_groups: 0, participants: 0, directed_actions: 0 } },
-    previous: null, points: events ? [{ date: '2026-10-20T00:00:00Z', new_users: confirmed, restored_users: restored, active_users: 260 + confirmed, returning_users: 0, incoming: 81000, incoming_to_bot: 0, outgoing: 0, callbacks: 0, historical_callbacks: 0, chat_scopes, system: 0, groups_active: 0, group_participants: 0, group_directed_actions: 0 }] : [],
-    leaders: { users: [], groups: [], groups_observed: [] }, sources: [], previous_sources: null, source_points: [], buttons: [], availability: { available: 0, blocked: 0, deleted: 0, checked_at: null },
-    composition: { premium: 0, regular: 0, unknown: 260, languages: [] }, next_recompute_at: null };
-}
 it('возвращает на график 260 восстановленных людей при нуле точных новых', () => {
   render(<AnalyticsArrivalCard snapshot={snapshot()} />);
   expect(screen.getByRole('heading', { name: 'Новые пользователи' })).toBeInTheDocument();
@@ -105,11 +85,15 @@ it('в режиме наблюдаемой переписки раскрывае
   value.leaders.groups = [{ id: '-1001', name: 'Группа проекта', username: null, messages: 120, callbacks: 4, total: 124 }];
   value.leaders.groups_observed = [{ ...value.leaders.groups[0], messages: 300, callbacks: 0, total: 300, people: 3 }];
   render(<AnalyticsReportLeaders snapshot={value} />);
-  fireEvent.click(screen.getByRole('button', { name: /Группа проекта/ }));
-  expect(screen.getByText('Направленные сообщения').parentElement).toHaveTextContent('120');
-  expect(screen.getByText('Нажатия кнопок').parentElement).toHaveTextContent('4');
-  fireEvent.click(screen.getByRole('button', { name: 'Наблюдаемая переписка' }));
+  /** Действия и наблюдаемые авторы теперь находятся в двух независимых карточках. */
+  const directed = within(screen.getByRole('heading', { name: 'Действия с ботами' }).closest('section')!);
   const observed = within(screen.getByRole('heading', { name: 'Группы по авторам переписки' }).closest('section')!);
+  fireEvent.click(directed.getByRole('button', { name: /Группа проекта/ }));
+  expect(directed.getByText('Направленные сообщения').parentElement).toHaveTextContent('120');
+  expect(directed.getByText('Нажатия кнопок').parentElement).toHaveTextContent('4');
+  expect(observed.getByRole('button', { name: /Группа проекта/ })).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(observed.getByRole('button', { name: /Группа проекта/ }));
+  expect(directed.getByRole('button', { name: /Группа проекта/ })).toHaveAttribute('aria-expanded', 'true');
   expect(observed.getByText('Уникальные авторы').parentElement).toHaveTextContent('3');
   expect(observed.getByText('Наблюдаемые сообщения').parentElement).toHaveTextContent('300');
   expect(observed.queryByText('Нажатия кнопок')).not.toBeInTheDocument();

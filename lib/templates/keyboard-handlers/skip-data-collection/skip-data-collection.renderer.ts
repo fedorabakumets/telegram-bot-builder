@@ -14,5 +14,6 @@ import { renderPartialTemplate } from '../../template-renderer';
  */
 export function generateSkipDataCollectionCheck(params: SkipDataCollectionTemplateParams): string {
   const validated = skipDataCollectionParamsSchema.parse(params);
-  return renderPartialTemplate('skip-data-collection/skip-data-collection.py.jinja2', validated);
+  /** Шаблон пропуска ввода находится в каталоге обработчиков клавиатуры. */
+  return renderPartialTemplate('keyboard-handlers/skip-data-collection/skip-data-collection.py.jinja2', validated);
 }

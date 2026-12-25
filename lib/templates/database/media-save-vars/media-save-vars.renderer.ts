@@ -17,8 +17,14 @@ export function generateMediaSaveVars(params: MediaSaveVarsTemplateParams): stri
   return renderPartialTemplate('database/media-save-vars/media-save-vars.py.jinja2', validated);
 }
 
-/** Строит параметры из данных узла */
-export function buildMediaSaveVarsParams(node: any, indent?: string): MediaSaveVarsTemplateParams {
+/**
+ * Строит параметры из данных узла и настроек проекта.
+ * @param node - Узел сообщения.
+ * @param indent - Отступ в коде обработчика.
+ * @param userDatabaseEnabled - Признак включённой пользовательской базы проекта.
+ * @returns Настройки сохранения адресов медиа.
+ */
+export function buildMediaSaveVarsParams(node: any, indent?: string, userDatabaseEnabled = false): MediaSaveVarsTemplateParams {
   return {
     nodeId: node.id,
     imageUrl: node.data.imageUrl,
@@ -26,5 +32,6 @@ export function buildMediaSaveVarsParams(node: any, indent?: string): MediaSaveV
     audioUrl: node.data.audioUrl,
     documentUrl: node.data.documentUrl,
     indentLevel: indent,
+    userDatabaseEnabled,
   };
 }

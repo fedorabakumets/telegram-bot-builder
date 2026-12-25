@@ -4,6 +4,7 @@
  */
 
 import { describe, it } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert';
 import { generateMultiSelectCallback } from './multi-select-callback.renderer';
 import {
@@ -37,6 +38,27 @@ describe('multi-select-callback.py.jinja2 шаблон', () => {
         assert.ok(result.includes('InlineKeyboardBuilder()'));
         assert.ok(result.includes('callback_data='));
         assert.ok(result.includes('url='));
+      });
+
+      /** Проверяем оба направления пересечения идентификаторов узлов и кнопок. */
+      it('различает префикс узла и префикс значения кнопки при совпадении ID', () => {
+        const base = validParamsBasic.multiSelectNodes[0];
+        const code = generateMultiSelectCallback({
+          allNodeIds: ['node', 'node_1'],
+          multiSelectNodes: ['node', 'node_1'].map((id, i) => ({
+            ...base, id, shortNodeId: id,
+            selectionButtons: [{ ...base.selectionButtons[0], value: i ? 'opt' : '1_other', valueTruncated: i ? 'opt' : '1_other' }],
+          })),
+        });
+        execFileSync(process.env.PYTHON || 'python', ['-X', 'utf8', '-c', `
+import ast, sys, logging
+handler = next(n for n in ast.parse(sys.stdin.read()).body if isinstance(n, ast.AsyncFunctionDef))
+branch = next(n for n in handler.body if isinstance(n, ast.If))
+for data, node, value in [("ms_node_1_opt", "node_1", "opt"), ("ms_node_1_other", "node", "1_other")]:
+    scope = dict(callback_data=data, logging=logging, node_id=None)
+    exec(compile(ast.Module(branch.body, []), "callback", "exec"), scope)
+    assert (scope["node_id"], scope["button_id"]) == (node, value), data
+`], { input: code });
       });
 
       it('должен генерировать обработчик для нескольких узлов', () => {
@@ -194,6 +216,20 @@ describe('multi-select-callback.py.jinja2 шаблон', () => {
         assert.ok(result.success);
         if (result.success) {
           assert.strictEqual(result.data.indentLevel, '    ');
+        }
+      });
+
+      /** Отсутствие перехода допустимо, неверный тип указанного перехода остаётся ошибкой. */
+      it('различает отсутствие target и недопустимое значение у кнопки завершения', () => {
+        for (const [target, expected] of [[undefined, true], ['next', true], [123, false], [null, false]] as const) {
+          const result = multiSelectCallbackParamsSchema.safeParse({
+            multiSelectNodes: [{
+              id: 'choices', shortNodeId: 'choices', selectionButtons: [], regularButtons: [],
+              completeButton: { text: 'Готово', target },
+            }],
+            allNodeIds: ['choices', 'next'],
+          });
+          assert.strictEqual(result.success, expected);
         }
       });
 

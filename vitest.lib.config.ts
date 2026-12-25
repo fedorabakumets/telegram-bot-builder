@@ -3,6 +3,7 @@
  * @module vitest.lib.config
  */
 
+import { vitestFiles } from './scripts/test-suites';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
@@ -11,7 +12,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: [
-      'lib/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+      ...vitestFiles('lib'),
       'server/routes/mcp/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts}',
     ],
     exclude: ['node_modules/**'],

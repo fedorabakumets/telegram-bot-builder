@@ -3,6 +3,7 @@
  * @module templates/message/message.test
  */
 
+import { measureGeneration } from '../../tests/benchmark-generation';
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { generateMessage } from './message.renderer';
@@ -528,19 +529,15 @@ describe('message.py.jinja2 шаблон', () => {
 
     describe('Производительность', () => {
       it('должен генерировать код быстрее 10ms', () => {
-        const start = Date.now();
-        generateMessage(validParamsBasic);
-        const duration = Date.now() - start;
+        /** Сохраняем исходную границу для одного вызова. */
+        const duration = measureGeneration(() => generateMessage(validParamsBasic), 1);
 
         assert.ok(duration < 10, `Генерация заняла ${duration}ms (ожидалось < 10ms)`);
       });
 
-      it('должен генерировать код 1000 раз быстрее 100ms', () => {
-        const start = Date.now();
-        for (let i = 0; i < 1000; i++) {
-          generateMessage(validParamsBasic);
-        }
-        const duration = Date.now() - start;
+      it('должен генерировать код 1000 раз быстрее 200ms', () => {
+        /** Сравниваем с прежним бюджетом каждую типичную серию из тысячи вызовов. */
+        const duration = measureGeneration(() => generateMessage(validParamsBasic), 1000);
 
         assert.ok(duration < 200, `1000 генераций заняли ${duration}ms (ожидалось < 200ms)`);
       });

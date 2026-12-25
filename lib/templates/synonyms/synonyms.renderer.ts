@@ -71,7 +71,12 @@ export function collectSynonymEntries(nodes: Node[]): SynonymEntry[] {
     for (const synonym of node.data.synonyms as string[]) {
       const base = { synonym, nodeId: node.id, nodeType: node.type as SynonymEntry['nodeType'] };
 
-      if (node.type === NODE_TYPES.MESSAGE) {
+      /** Совместимость прямого вызова генератора со старыми узлами, без регистрации новых триггеров. */
+      if (node.type === NODE_TYPES.START || node.type === NODE_TYPES.COMMAND) {
+        const originalCommand = node.data.command || (node.type === NODE_TYPES.START ? '/start' : '/help');
+        const functionName = originalCommand.replace(/^\//, '').replace(/[^a-zA-Z0-9_]/g, '_');
+        entries.push({ ...base, functionName, originalCommand });
+      } else if (node.type === NODE_TYPES.MESSAGE) {
         entries.push(base);
 
       } else if (['pin_message', 'unpin_message', 'delete_message'].includes(node.type)) {

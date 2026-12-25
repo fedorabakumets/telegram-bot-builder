@@ -227,16 +227,31 @@ describe("DELETE /api/storage-configs/:id — запрет удаления ко
     expect(res.body).toMatchObject({ filesCount: 1 });
   });
 
+  /** Обе блокировки должны действовать даже после удаления последнего медиафайла. */
+  it.each(["versions", "queued"])("запрещает удаление хранилища с зависимостью %s", async (dependency) => {
+    state.storageConfigs = [localConfigRow("archive", await makeTempDir())];
+    if (dependency === "versions") state.versions.push("archive");
+    else state.queued.add("archive");
+    const res = makeRes();
+    await deleteStorageConfigHandler({ params: { id: "archive" } } as never, res as never);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toMatchObject(dependency === "versions" ? { versionsCount: 1 } : { error: expect.stringContaining("очистка") });
+    expect(state.storageConfigs.map(row => row.id)).toEqual(["archive"]);
+  });
+
   it("удаляет конфиг, если файлов нет (200)", async () => {
     const rootDefault = await makeTempDir();
     // local-default нужен, чтобы reload после удаления прошёл штатно.
-    state.storageConfigs = [localConfigRow(LOCAL_DEFAULT_ID, rootDefault, true), localConfigRow("empty-store", "uploads2")];
-    state.mediaFiles = [];
+    state.storageConfigs = [localConfigRow(LOCAL_DEFAULT_ID, rootDefault, true), localConfigRow("empty-store", await makeTempDir())];
+    state.mediaFiles = [{ id: 2, projectId: 7, storageConfigId: LOCAL_DEFAULT_ID, storageBackend: "local", fileSize: 10 }];
+    state.versions.push(LOCAL_DEFAULT_ID);
+    state.queued.add(LOCAL_DEFAULT_ID);
 
     const res = makeRes();
     await deleteStorageConfigHandler({ params: { id: "empty-store" } } as never, res as never);
 
     expect(res.statusCode).toBe(200);
+    expect(state.storageConfigs.map(row => row.id)).toEqual([LOCAL_DEFAULT_ID]);
     expect(res.body).toMatchObject({ ok: true, id: "empty-store" });
   });
 

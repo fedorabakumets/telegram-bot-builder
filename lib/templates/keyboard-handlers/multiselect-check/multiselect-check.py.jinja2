@@ -1,5 +1,5 @@
 {#
-  Шаблон проверки состояния множественного выбора
+  @fileoverview Шаблон проверки состояния множественного выбора
 
   Покрывает:
   1. Проверку multi_select_node в user_data
@@ -140,13 +140,16 @@
 {% if button.targetNode.type == 'command' %}
 {{ ind4 }}await handle_command_{{ button.targetNode.safeName }}(message)
 {% else %}
+{{ ind4 }}# Обработчик назначения может ожидать подтверждение callback через await.
+{{ ind4 }}async def _answer_selection(*args, **kwargs):
+{{ ind4 }}    return None
 {{ ind4 }}fake_callback = SimpleNamespace(
 {{ ind4 }}    id="multi_select_goto",
 {{ ind4 }}    from_user=message.from_user,
 {{ ind4 }}    chat_instance="",
 {{ ind4 }}    data={{ button.target | escape_python_string }},
 {{ ind4 }}    message=message,
-{{ ind4 }}    answer=lambda *args, **kwargs: None
+{{ ind4 }}    answer=_answer_selection
 {{ ind4 }})
 {{ ind4 }}await handle_callback_{{ button.targetNode.safeName }}(fake_callback, state=None)
 {% endif %}

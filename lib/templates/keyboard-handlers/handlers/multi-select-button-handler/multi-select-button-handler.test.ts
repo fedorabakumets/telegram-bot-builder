@@ -47,11 +47,14 @@ describe('generateMultiSelectButtonHandler', () => {
       assert.ok(result.includes('await handle_callback_'));
     });
 
-    it('должен генерировать специальную логику для metro_selection', () => {
+    /** Имена переменных задаются данными узла, включая сценарий выбора метро. */
+    it('сохраняет станции метро и переходит к заданному узлу результата', () => {
       const result = generateMultiSelectButtonHandler(validParamsMetroSelection);
-      assert.ok(result.includes('saved_metro_selection'));
-      assert.ok(result.includes('show_metro_keyboard = True'));
-      assert.ok(result.includes('🚇 Сохранили метро выбор'));
+      assert.ok(result.includes('await get_user_data_from_db(user_id, "metro_stations")'));
+      assert.ok(result.includes('await update_user_data_in_db(user_id, "metro_stations", final_text)'));
+      assert.ok(result.includes('await update_user_data_in_db(user_id, "metro_choice", button_text)'));
+      assert.ok(result.includes('await handle_callback_interests_result(callback_query, state=state)'));
+      assert.ok(!result.includes('saved_metro_selection'));
     });
 
     it('должен генерировать обработчик без done кнопки', () => {

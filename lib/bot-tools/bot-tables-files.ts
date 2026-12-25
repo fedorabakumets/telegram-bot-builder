@@ -3,7 +3,6 @@
  * @module lib/bot-tools/bot-tables-files
  */
 
-import fs from 'fs';
 import {
   buildAllTablesExport,
   parseAllTablesExport,
@@ -19,7 +18,7 @@ import {
 import { isTableError, tableRequest, type TableHttpOptions } from './bot-tables-http.ts';
 import { getTable, listTables, queryRows } from './bot-tables-read.ts';
 import { clearRows, importRows } from './bot-tables-write.ts';
-import { createPrivateExportDir, resolveTableReadPath, writePrivateFile } from './bot-tables-paths.ts';
+import { createPrivateExportDir, readTableFile, writePrivateFile } from './bot-tables-paths.ts';
 
 /** Строка ответа API */
 interface ApiRow {
@@ -60,12 +59,12 @@ export async function importTableFile(
   options?: TableHttpOptions,
 ) {
   if (mode === 'replace' && confirm !== true) return { error: 'Замена строк необратима. Передайте confirm: true.' };
-  const resolved = resolveTableReadPath(filePath);
-  if (typeof resolved !== 'string') return resolved;
+  const file = readTableFile(filePath);
+  if ('error' in file) return file;
   const table = await getTable(projectId, tableId, options);
   if (isTableError(table)) return table;
   const columns = (table as { columns: ApiColumn[] }).columns ?? [];
-  const parsed = parseTableFile(resolved, columns);
+  const parsed = parseTableFile(file.path, file.text, columns);
   if ('error' in parsed) return parsed;
   if (parsed.length === 0) {
     if (mode === 'replace') return clearRows(projectId, tableId, { ...options, confirm: true });
@@ -152,11 +151,11 @@ export async function importProjectTables(
   confirm: boolean | undefined,
   options?: TableHttpOptions,
 ) {
-  const resolved = resolveTableReadPath(filePath);
-  if (typeof resolved !== 'string') return resolved;
+  const file = readTableFile(filePath);
+  if ('error' in file) return file;
   let parsed: { tables: ExportedTable[] };
   try {
-    parsed = parseAllTablesExport(fs.readFileSync(resolved, 'utf8'));
+    parsed = parseAllTablesExport(file.text);
   } catch (error) {
     return { error: (error as Error).message };
   }
@@ -207,11 +206,11 @@ async function loadWholeTable(projectId: number, tableId: number, options?: Tabl
 /**
  * Переводит файл в ячейки по идентификаторам столбцов
  * @param filePath - Уже проверенный путь
+ * @param text - Содержимое файла до обращения к API
  * @param columns - Схема таблицы
  * @returns Строки или ошибка
  */
-function parseTableFile(filePath: string, columns: ApiColumn[]): Array<Record<string, string>> | { error: string } {
-  const text = fs.readFileSync(filePath, 'utf8');
+function parseTableFile(filePath: string, text: string, columns: ApiColumn[]): Array<Record<string, string>> | { error: string } {
   let grid: { columns: string[]; rows: string[][] };
   try {
     grid = filePath.toLowerCase().endsWith('.json') ? parseJsonTable(text) : parseCsv(text);

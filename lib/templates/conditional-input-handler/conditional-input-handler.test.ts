@@ -143,8 +143,8 @@ describe('generateConditionalInputHandler()', () => {
 
     it('return находится внутри if-блока (отступ ind2, не ind)', () => {
       const r = generateConditionalInputHandler(validParamsWithNodes);
-      // return должен быть с отступом ind3 (12 пробелов), а не ind (4 пробела)
-      assert.ok(r.includes('            return'));
+      /** При отсутствии кнопок пропуска завершаем только ветку ожидания ввода. */
+      assert.deepEqual(r.match(/^ +return/gm), ['        return']);
       // Не должно быть строки с ровно 4 пробелами (уровень функции)
       assert.ok(!r.match(/^    return/m));
     });
@@ -229,12 +229,8 @@ describe('качество кода — пустые строки', () => {
   it('не содержит строк только из пробелов', () => {
     const lines = generateConditionalInputHandler(validParamsWithNodes).split('\n');
     const blankWithSpaces = lines.filter(l => l.length > 0 && l.trim() === '');
-    // TODO: шаблон генерирует строки с пробелами — это known issue #1
-    // Тест фиксирует количество таких строк чтобы оно не росло
-    assert.ok(
-      blankWithSpaces.length <= 40,
-      `Найдено ${blankWithSpaces.length} строк только из пробелов (порог: 40)`
-    );
+    /** Пустая строка внутри блока не должна содержать отступ предыдущего оператора. */
+    assert.equal(blankWithSpaces.length, 0);
   });
 });
 
@@ -243,13 +239,14 @@ describe('качество кода — пустые строки', () => {
 describe('отсутствие мёртвого кода после return', () => {
   it('return находится внутри if-блока (отступ ind2, не ind)', () => {
     const r = generateConditionalInputHandler(validParamsWithNodes);
-    assert.ok(r.includes('            return'));
+    assert.deepEqual(r.match(/^ +return/gm), ['        return']);
     assert.ok(!r.match(/^    return/m));
   });
 
   it('код после return не является мёртвым — return внутри if', () => {
-    const r = generateConditionalInputHandler(validParamsWithNodes);
-    // Находим позицию return и убеждаемся что он внутри if-блока (12 пробелов)
+    const r = generateConditionalInputHandler(validParamsWithSkipButtons);
+    /** Досрочный выход возможен только внутри условия пропуска. */
+    assert.deepEqual(r.match(/^ +return/gm), ['            return', '        return']);
     const lines = r.split('\n');
     const returnLine = lines.find(l => l.includes('return'));
     assert.ok(returnLine, 'Строка return не найдена');

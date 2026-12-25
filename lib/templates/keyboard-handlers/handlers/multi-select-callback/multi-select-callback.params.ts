@@ -45,8 +45,8 @@ export interface RegularButton {
 export interface CompleteButton {
   /** Текст кнопки */
   text: string;
-  /** Target для перехода */
-  target: string;
+  /** Переход может задаваться в continueButtonTarget самого узла. */
+  target?: string;
   /** Визуальный стиль кнопки (Bot API): primary / success / danger */
   style?: 'primary' | 'success' | 'danger';
 }

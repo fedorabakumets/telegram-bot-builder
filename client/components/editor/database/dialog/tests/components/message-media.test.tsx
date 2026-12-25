@@ -34,6 +34,7 @@ describe('MessageMedia', () => {
       expect(container.firstChild).toBeNull();
     });
 
+    /** Доступное имя вложения локализовано вместе с интерфейсом переписки. */
     it('должен рендерить одно изображение', () => {
       const media = [
         {
@@ -45,7 +46,7 @@ describe('MessageMedia', () => {
 
       const img = screen.getByRole('img');
       expect(img).toHaveAttribute('src', 'https://example.com/image1.jpg');
-      expect(img).toHaveAttribute('alt', 'Photo');
+      expect(img).toHaveAttribute('alt', 'Фото');
     });
 
     it('должен рендерить несколько изображений', () => {

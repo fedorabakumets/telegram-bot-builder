@@ -11,7 +11,7 @@
 
 {% if multiSelectNodes and multiSelectNodes|length > 0 %}
 # Обработчик выбора опций multi-select (✅ / 🔘 на кнопках)
-@dp.callback_query(lambda c: c.data and (c.data.startswith("ms_") or c.data.startswith("multi_select_")))
+@dp.callback_query(lambda c: c.data and (c.data.startswith("ms_") or (c.data.startswith("multi_select_") and not c.data.startswith("multi_select_done_"))))
 async def handle_multi_select_option(callback_query: types.CallbackQuery, state: FSMContext = None):
 {{ indent }}await callback_query.answer()
 {{ indent }}user_id = callback_query.from_user.id
@@ -24,9 +24,9 @@ async def handle_multi_select_option(callback_query: types.CallbackQuery, state:
 {{ indent }}    _ms_rest = callback_data[3:]
 {{ indent }}    short_node_id = None
 {{ indent }}    button_id = None
-{% for node in multiSelectNodes %}
-{{ indent }}    if short_node_id is None and _ms_rest.startswith("{{ node.shortNodeId }}_"):
-{{ indent }}        short_node_id = "{{ node.shortNodeId }}"
+{% for node in nodePrefixes %}
+{{ indent }}    if short_node_id is None and _ms_rest.startswith("{{ node.prefix }}_") and _ms_rest[len("{{ node.prefix }}_"):] in {{ node.values }}:
+{{ indent }}        short_node_id = "{{ node.prefix }}"
 {{ indent }}        button_id = _ms_rest[len(short_node_id) + 1:]
 {{ indent }}        node_id = "{{ node.id }}"
 {% endfor %}
@@ -58,14 +58,16 @@ async def handle_multi_select_option(callback_query: types.CallbackQuery, state:
 {{ indent }}    user_data[user_id] = {}
 
 {{ indent }}# Восстанавливаем выбор: память → переменная → БД → галочки на сообщении
-{{ indent }}if f"multi_select_{node_id}" not in user_data[user_id]:
+{{ indent }}if not isinstance(user_data[user_id].get(f"multi_select_{node_id}"), list):
 {{ indent }}    saved_selections = []
 {{ indent }}    _ms_var = None
 {% for node in multiSelectNodes %}
 {{ indent }}    if node_id == "{{ node.id }}":
-{{ indent }}        _ms_var = "{{ node.variableName or '' }}"
+{{ indent }}        _ms_var = {{ (node.variableName or '') | format_python_text }}
 {% endfor %}
-{{ indent }}    _ms_raw = user_data[user_id].get(_ms_var) if _ms_var else None
+{{ indent }}    _ms_raw = user_data[user_id].get(f"multi_select_{node_id}")
+{{ indent }}    if _ms_raw is None and _ms_var:
+{{ indent }}        _ms_raw = user_data[user_id].get(_ms_var)
 {{ indent }}    if _ms_raw is None and _ms_var:
 {{ indent }}        try:
 {{ indent }}            _db_row = await get_user_from_db(user_id)
@@ -77,7 +79,9 @@ async def handle_multi_select_option(callback_query: types.CallbackQuery, state:
 {{ indent }}            logging.warning(f"⚠️ multi-select: не удалось прочитать БД: {_e}")
 {{ indent }}    if isinstance(_ms_raw, dict):
 {{ indent }}        _ms_raw = _ms_raw.get("value")
-{{ indent }}    if isinstance(_ms_raw, str) and _ms_raw.strip():
+{{ indent }}    if isinstance(_ms_raw, list):
+{{ indent }}        saved_selections = _ms_raw.copy()
+{{ indent }}    elif isinstance(_ms_raw, str) and _ms_raw.strip():
 {{ indent }}        saved_selections = [x.strip() for x in _ms_raw.split(",") if x.strip()]
 {{ indent }}    if not saved_selections and callback_query.message and getattr(callback_query.message, "reply_markup", None):
 {{ indent }}        try:

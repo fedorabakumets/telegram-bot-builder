@@ -26,7 +26,8 @@ const descriptions: Record<string, string> = {
 /** Показывает пояснение под заголовком при наведении на карточку без сдвига графика. @param props - Название отчёта. @returns Название и зарезервированная строка пояснения. */
 export function AnalyticsHeadingHint({ label }: { /** Название карточки. */ label: string }) {
   const description = descriptions[label];
-  return <span className="analytics-heading-label">{label}{description && <span className="analytics-heading-description">{description}</span>}</span>;
+  /** Скрытое в компактной панели пояснение не входит в доступное имя заголовка. */
+  return <span className="analytics-heading-label">{label}{description && <span aria-hidden="true" className="analytics-heading-description">{description}</span>}</span>;
 }
 /** Сохраняет область графика без всплывающей справки: пояснение теперь находится под заголовком. @param props - Название и содержимое. @returns Исходная область данных. */
 export function AnalyticsSurfaceHint({ children }: { /** Название отчёта. */ label: string; /** Область данных. */ children: ReactElement }) { return children; }

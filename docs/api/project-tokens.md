@@ -126,77 +126,6 @@ curl -s -X POST http://localhost:5000/api/projects/42/tokens -b cookies.txt \
 }
 ```
 
-### `PUT` /api/projects/{id}/tokens/{tokenId}
-
-Обновить токен (masked ответ)
-
-**Авторизация:** Cookie (`connect.sid`) или Bearer PAT
-
-`insertBotTokenSchema.partial()`. Маскированный/`••••` token **игнорируется** (`isMaskedOrPlaceholderToken`). Ответ — `toPublicBotToken`. WS `token-updated` (source=api).
-
-**Auth:** опционально `getOwnerIdFromRequest` + `hasProjectAccess`; при auth также сверка `token.projectId`.
-
-**Клиент:** TokenDisplayEdit; MCP `db_update_bot_token` (агенту отдаёт только безопасные поля без секрета).
-
-```bash
-curl -s -X PUT http://localhost:5000/api/projects/42/tokens/7 -b cookies.txt \
-  -H 'Content-Type: application/json' -d '{"name":"Новое имя"}'
-```
-
-**Operation ID:** `put_api_projects_id_tokens_tokenId_53fe45ccefb18209`
-
-**Тело запроса:** `UpdateBotTokenBody`
-
-#### Параметры
-
-| Имя | In | Обязательный | Описание | Пример |
-|-----|-----|--------------|----------|--------|
-| `id` | path | да | Числовой ID проекта | `"42"` |
-| `tokenId` | path | да | Числовой ID токена бота | `"7"` |
-| `Authorization` | header | нет | Authorization: Bearer mcp_… — PAT агента (альтернатива cookie) | `"Bearer mcp_xxxxxxxx"` |
-| `connect.sid` | cookie | нет | Session cookie после login. Не нужна при Authorization: Bearer mcp_… | `"s%3Axxxx.yyyy"` |
-
-#### Ответы
-
-| Код | Описание |
-|-----|----------|
-| 200 | Публичный токен |
-| 400 | Zod validation |
-| 401 | Глобальный requireApiAuth |
-| 403 | Нет доступа (при auth) |
-| 404 | Проект/токен не найден |
-
-#### Пример ответа `200`
-
-```json
-{
-  "id": 7,
-  "projectId": 42,
-  "ownerId": 123456789,
-  "name": "Основной бот",
-  "token": "7123456789:••••••••",
-  "isDefault": 1,
-  "isActive": 1,
-  "botUsername": "my_bot",
-  "botFirstName": "My Bot",
-  "messagesRetentionDays": 60,
-  "autoRestart": 0,
-  "maxRestartAttempts": 3,
-  "logLevel": "WARNING",
-  "protectContent": 0,
-  "saveIncomingMedia": 0,
-  "catchAllHandlers": 1,
-  "contentCache": 1,
-  "launchMode": "polling",
-  "webhookBaseUrl": null,
-  "webhookSecretToken": null,
-  "userbotEnabled": 0,
-  "userbotApiId": null,
-  "userbotApiHash": null,
-  "userbotSessionString": null
-}
-```
-
 ### `PUT` /api/projects/{id}/tokens/{tokenId}/bot-info
 
 Обновить name/description бота в Telegram
@@ -469,6 +398,77 @@ curl -s -X DELETE http://localhost:5000/api/projects/42/tokens/7 -b cookies.txt
 ```json
 {
   "message": "Token deleted successfully"
+}
+```
+
+### `PUT` /api/projects/{projectId}/tokens/{tokenId}
+
+Обновить токен (masked ответ)
+
+**Авторизация:** Cookie (`connect.sid`) или Bearer PAT
+
+`insertBotTokenSchema.partial()`. Маскированный/`••••` token **игнорируется** (`isMaskedOrPlaceholderToken`). Ответ — `toPublicBotToken`. WS `token-updated` (source=api).
+
+**Auth:** опционально `getOwnerIdFromRequest` + `hasProjectAccess`; при auth также сверка `token.projectId`.
+
+**Клиент:** TokenDisplayEdit; MCP `db_update_bot_token` (агенту отдаёт только безопасные поля без секрета).
+
+```bash
+curl -s -X PUT http://localhost:5000/api/projects/42/tokens/7 -b cookies.txt \
+  -H 'Content-Type: application/json' -d '{"name":"Новое имя"}'
+```
+
+**Operation ID:** `put_api_projects_id_tokens_tokenId_53fe45ccefb18209`
+
+**Тело запроса:** `UpdateBotTokenBody`
+
+#### Параметры
+
+| Имя | In | Обязательный | Описание | Пример |
+|-----|-----|--------------|----------|--------|
+| `projectId` | path | да | Числовой ID проекта | `"42"` |
+| `tokenId` | path | да | Числовой ID токена бота | `"7"` |
+| `Authorization` | header | нет | Authorization: Bearer mcp_… — PAT агента (альтернатива cookie) | `"Bearer mcp_xxxxxxxx"` |
+| `connect.sid` | cookie | нет | Session cookie после login. Не нужна при Authorization: Bearer mcp_… | `"s%3Axxxx.yyyy"` |
+
+#### Ответы
+
+| Код | Описание |
+|-----|----------|
+| 200 | Публичный токен |
+| 400 | Zod validation |
+| 401 | Глобальный requireApiAuth |
+| 403 | Нет доступа (при auth) |
+| 404 | Проект/токен не найден |
+
+#### Пример ответа `200`
+
+```json
+{
+  "id": 7,
+  "projectId": 42,
+  "ownerId": 123456789,
+  "name": "Основной бот",
+  "token": "7123456789:••••••••",
+  "isDefault": 1,
+  "isActive": 1,
+  "botUsername": "my_bot",
+  "botFirstName": "My Bot",
+  "messagesRetentionDays": 60,
+  "autoRestart": 0,
+  "maxRestartAttempts": 3,
+  "logLevel": "WARNING",
+  "protectContent": 0,
+  "saveIncomingMedia": 0,
+  "catchAllHandlers": 1,
+  "contentCache": 1,
+  "launchMode": "polling",
+  "webhookBaseUrl": null,
+  "webhookSecretToken": null,
+  "userbotEnabled": 0,
+  "userbotApiId": null,
+  "userbotApiHash": null,
+  "userbotSessionString": null
 }
 ```
 

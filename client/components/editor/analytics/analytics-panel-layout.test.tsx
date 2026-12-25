@@ -32,6 +32,19 @@ function snapshot(projectId = 1, revision = '1'): AnalyticsV2Snapshot {
     availability: { available: 0, blocked: 0, deleted: 0, checked_at: null }, composition: { premium: 0, regular: 0, unknown: 0, languages: [] }, next_recompute_at: null };
 }
 afterEach(() => { state.data = undefined; vi.restoreAllMocks(); sessionStorage.clear(); localStorage.clear(); });
+/**
+ * Проверяет уникальность видимых разделов за один обход доступных заголовков.
+ * @param titles - Заголовки текущего состояния страницы
+ * @returns Завершает проверку каждого доступного имени и текста
+ */
+function expectSections(...titles: string[]) {
+  const headings = screen.getAllByRole('heading', { name: name => titles.includes(name) });
+  expect(headings).toHaveLength(titles.length);
+  for (const title of titles) {
+    expect(headings.find(heading => heading.textContent === title)).toHaveAccessibleName(title);
+  }
+}
+
 it('оставляет ровно один рекламный раздел после повторных загрузок и живых обновлений', () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -41,16 +54,14 @@ it('оставляет ровно один рекламный раздел по�
   for (let revision = 1; revision <= 8; revision++) {
     state.data = snapshot(1, String(revision));
     view.rerender(<AnalyticsPanel projectId={1} selectedTokenId={revision % 2 ? 11 : null} />);
-    expect(screen.getAllByRole('heading', { name: 'Источники и реклама' })).toHaveLength(1);
-    expect(screen.getAllByRole('heading', { name: 'График по таблице' })).toHaveLength(1);
+    expectSections('Источники и реклама', 'График по таблице');
     state.data = undefined;
     view.rerender(<AnalyticsPanel projectId={1} />);
     expect(screen.getAllByRole('heading', { name: 'Источники и реклама' })).toHaveLength(1);
   }
   state.data = snapshot(2);
   view.rerender(<AnalyticsPanel projectId={2} />);
-  expect(screen.getAllByRole('heading', { name: 'Источники и реклама' })).toHaveLength(1);
-  expect(screen.getAllByRole('heading', { name: 'Аудитория и активность' })).toHaveLength(1);
+  expectSections('Источники и реклама', 'Аудитория и активность');
   expect(errors.mock.calls.filter(args => args.some(arg => String(arg).includes('same key')))).toHaveLength(0);
   view.unmount(); client.clear();
 });

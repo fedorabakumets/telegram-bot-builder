@@ -21,6 +21,7 @@ function projectResponse(): Response {
     ok: true,
     status: 200,
     json: async () => ({
+      id: 14, revision: 5,
       data: {
         version: 2,
         activeSheetId: 'main',
@@ -65,10 +66,37 @@ describe('rewriteButtonNavigationInDb', () => {
     fetchMock.mockResolvedValueOnce(projectResponse()).mockResolvedValueOnce({
       ok: true,
       status: 200,
+      json: async () => ({ id: 14, revision: 6, persistence: { confirmed: true, projectId: 14, revision: 6 } }),
     });
     const result = await rewriteButtonNavigationInDb(14, 'edit_current', true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1]?.method).toBe('PUT');
-    expect(result).toMatchObject({ applied: true, changed: 1 });
+    /** Пишем относительно прочитанной ревизии и проверяем подтверждение. */
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).expectedRevision).toBe(5);
+    expect(result).toMatchObject({ applied: true, changed: 1, revision: 6 });
+  });
+
+  it('не пишет проект, если старый сервер не передал базовую ревизию', async () => {
+    const { data } = await projectResponse().json();
+    fetchMock.mockResolvedValueOnce(Response.json({ data }));
+    const result = await rewriteButtonNavigationInDb(14, 'edit_current', true);
+    expect(result).toMatchObject({ error: expect.stringContaining('ревизию') });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('не подтверждает запись по одному HTTP 200 без persistence', async () => {
+    fetchMock.mockResolvedValueOnce(projectResponse()).mockResolvedValueOnce(Response.json({ id: 14, revision: 6 }));
+    const result = await rewriteButtonNavigationInDb(14, 'edit_current', true);
+    expect(result).toMatchObject({ status: 200, outcome: 'unknown', plan: { changed: 1 } });
+    expect(result).not.toHaveProperty('applied', true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('при конкурентном сохранении сообщает о конфликте без повторного PUT', async () => {
+    fetchMock.mockResolvedValueOnce(projectResponse()).mockResolvedValueOnce(new Response('Конфликт', { status: 409 }));
+    const result = await rewriteButtonNavigationInDb(14, 'edit_current', true);
+    expect(result).toMatchObject({ status: 409, outcome: 'error', plan: { changed: 1 } });
+    expect(result).not.toHaveProperty('applied', true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

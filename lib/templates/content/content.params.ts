@@ -9,6 +9,6 @@ export interface ContentTemplateParams {
   projectId: number;
   /** Интервал перезагрузки кэша в секундах */
   reloadIntervalSeconds: number;
-  /** Генерировать машинерию live-reload (load_content/reload_content/циклы). По умолчанию true */
+  /** Генерировать машинерию live-reload (load_content/reload_content/циклы). По умолчанию false */
   contentCache?: boolean;
 }

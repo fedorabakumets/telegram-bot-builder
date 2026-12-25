@@ -1,54 +1,60 @@
 /**
- * @fileoverview Тесты воркеров исполнителя на поддельном worker.py (скрипт Node)
+ * @fileoverview Тесты воркеров исполнителя на поддельном worker.py (реальный интерпретатор Python)
  * @module server/runner/runnerWorkers.test
  */
 
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import assert from "node:assert";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rmSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RunnerEvent } from "../redis/workerStreams";
 import { packBotBuild } from "../bots/builds/botBuildCodec";
+import { loadRunnerConfig } from "./runnerConfig";
 import { RunnerWorkers } from "./runnerWorkers";
 
 /** Поддельный воркер: сообщает о готовности, отвечает на строки, выходит по shutdown */
 const FAKE_WORKER = `
-const rl = require("node:readline").createInterface({ input: process.stdin });
-console.log(JSON.stringify({ type: "system", content: "worker_ready:" + process.env.PROJECT_ID }));
-rl.on("line", (line) => {
-  if (JSON.parse(line).cmd === "shutdown") process.exit(0);
-  console.log(JSON.stringify({ type: "stdout", token_id: 1, content: line }));
-});
+import json, os, sys
+print(json.dumps({"type": "system", "content": "worker_ready:" + os.environ["PROJECT_ID"]}))
+for line in sys.stdin:
+    if json.loads(line)["cmd"] == "shutdown":
+        break
+    print(json.dumps({"type": "stdout", "token_id": 1, "content": line.rstrip()}))
 `;
 
 /**
  * Создаёт исполнителя с поддельным воркером
+ * @param t - Контекст для очистки временных файлов и дочерних процессов.
+ * @param fetchBuild - Загрузка тестовой сборки.
  * @returns воркеры и собранные события
  */
-function makeWorkers(fetchBuild?: (url: string) => Promise<Buffer>): {
+function makeWorkers(t: TestContext, fetchBuild?: (url: string) => Promise<Buffer>): {
   workers: RunnerWorkers;
   events: RunnerEvent[];
   next: (k: string) => Promise<RunnerEvent>;
   cacheDir: string;
 } {
   const dir = mkdtempSync(join(tmpdir(), "runner-"));
-  const script = join(dir, "worker.cjs");
+  const script = join(dir, "worker.py");
   writeFileSync(script, FAKE_WORKER);
-  // Исполнитель вызывает `<python> -u worker.py`; обёртка отбрасывает -u и запускает Node
-  const python = join(dir, "fake-python");
-  writeFileSync(python, `#!/bin/sh\nshift\nexec "${process.execPath}" "$@"\n`);
-  chmodSync(python, 0o755);
+  const { pythonPath } = loadRunnerConfig({
+    REDIS_URL: "redis://unused", RUNNER_PYTHON: process.env.RUNNER_PYTHON, PYTHON_PATH: process.env.PYTHON_PATH,
+  });
   const events: RunnerEvent[] = [];
   const waiters: Array<() => void> = [];
   const workers = new RunnerWorkers(
-    { runnerId: "t", redisUrl: "redis://unused", pythonPath: python, workerScript: script, cacheDir: join(dir, "cache"), buildsKeep: 5 },
+    { runnerId: "t", redisUrl: "redis://unused", pythonPath, workerScript: script, cacheDir: join(dir, "cache"), buildsKeep: 5 },
     (event) => {
       events.push(event);
       waiters.splice(0).forEach((w) => w());
     },
     fetchBuild,
   );
+  t.after(async () => {
+    await workers.shutdown();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
   const next = async (k: string): Promise<RunnerEvent> => {
     for (;;) {
       const found = events.find((e) => e.k === k);
@@ -56,15 +62,20 @@ function makeWorkers(fetchBuild?: (url: string) => Promise<Buffer>): {
         events.splice(events.indexOf(found), 1);
         return found;
       }
-      await new Promise<void>((resolve) => waiters.push(resolve));
+      const error = events.find((e) => e.k === "error");
+      if (error) assert.fail(JSON.stringify(error));
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Нет события " + k + ": " + JSON.stringify(events))), 5000);
+        waiters.push(() => { clearTimeout(timer); resolve(); });
+      });
     }
   };
   return { workers, events, next, cacheDir: join(dir, "cache") };
 }
 
 describe("RunnerWorkers", () => {
-  it("запускает воркер, пересылает строки в обе стороны и штатно останавливает", async () => {
-    const { workers, next } = makeWorkers();
+  it("запускает воркер, пересылает строки в обе стороны и штатно останавливает", async (t) => {
+    const { workers, next } = makeWorkers(t);
     workers.handle({ k: "spawn", w: "5", i: "a" });
     assert.match((await next("line")).l ?? "", /worker_ready:5/);
     workers.handle({ k: "line", w: "5", i: "a", l: '{"cmd":"status"}' });
@@ -75,8 +86,8 @@ describe("RunnerWorkers", () => {
     assert.strictEqual(workers.size, 0);
   });
 
-  it("строки для старого экземпляра не доходят до нового, spawn убивает старый", async () => {
-    const { workers, next } = makeWorkers();
+  it("строки для старого экземпляра не доходят до нового, spawn убивает старый", async (t) => {
+    const { workers, next } = makeWorkers(t);
     workers.handle({ k: "spawn", w: "5", i: "old" });
     await next("line");
     workers.handle({ k: "spawn", w: "5", i: "new" });
@@ -90,17 +101,17 @@ describe("RunnerWorkers", () => {
     assert.strictEqual(workers.size, 0);
   });
 
-  it("kill неизвестного экземпляра сразу отвечает exit", async () => {
-    const { workers, next } = makeWorkers();
+  it("kill неизвестного экземпляра сразу отвечает exit", async (t) => {
+    const { workers, next } = makeWorkers(t);
     workers.handle({ k: "kill", w: "9", i: "gone" });
     assert.deepStrictEqual(await next("exit"), { w: "9", i: "gone", k: "exit", s: "SIGKILL" });
   });
 
-  it("start_bot со сборкой: код скачан, bot_file подменён, следующая команда не обгоняет", async () => {
+  it("start_bot со сборкой: код скачан, bot_file подменён, следующая команда не обгоняет", async (t) => {
     const packed = packBotBuild(Buffer.from("x = 1\n"));
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const { workers, next, cacheDir } = makeWorkers(async () => {
+    const { workers, next, cacheDir } = makeWorkers(t, async () => {
       await gate;
       return packed.data;
     });
@@ -117,8 +128,8 @@ describe("RunnerWorkers", () => {
     await workers.shutdown();
   });
 
-  it("сборка не скачалась — панель получает ошибку бота и bot_exited", async () => {
-    const { workers, next } = makeWorkers(async () => {
+  it("сборка не скачалась — панель получает ошибку бота и bot_exited", async (t) => {
+    const { workers, next } = makeWorkers(t, async () => {
       throw new Error("HTTP 403 при скачивании сборки");
     });
     const build = { url: "https://s3/b", sha256: "0".repeat(64), size: 1, fingerprint: "ef".repeat(16), file_name: "bot.py" };

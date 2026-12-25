@@ -1,4 +1,5 @@
 /** @fileoverview Реальный useCanvasSync сохраняет dirty-черновик и исходную CAS-ревизию при агентском обновлении. */
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { useCanvasSync } from '../../client/hooks/use-canvas-sync';

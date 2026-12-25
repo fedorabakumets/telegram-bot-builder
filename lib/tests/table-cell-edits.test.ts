@@ -2,7 +2,7 @@
 import 'dotenv/config';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Pool } from 'pg';
+import { tableTestDatabase } from './table-test-database';
 import { applyCellEdits, TableEditError } from '../../server/database/bot-tables/apply-cell-edits';
 import { applyContentValue } from '../../server/services/content-table/apply-content-value';
 import { extractContentFromNodes } from '../../server/services/content-table/content-key-parser';
@@ -13,9 +13,9 @@ const scenario = { sheets: [{ name: 'Главная', nodes: [
   { id: 'keyboard', type: 'keyboard', data: { buttons: [{ id: 'buy', text: 'Купить', url: 'https://example.com' }] } },
 ] }] };
 
-test('Массовая операция сохраняет таблицу и сценарий согласованно и откатывается целиком при конфликте', async () => {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  const client = await pool.connect();
+test('Массовая операция сохраняет таблицу и сценарий согласованно и откатывается целиком при конфликте', async (context) => {
+  /** Каждый тест использует собственные таблицы и последовательности. */
+  const client = await tableTestDatabase(context);
   let projectId = 0;
   try {
     const project = await client.query("INSERT INTO bot_projects(name, data) VALUES ('Проверка атомарных таблиц', $1::jsonb) RETURNING id", [JSON.stringify(scenario)]);
@@ -60,7 +60,6 @@ test('Массовая операция сохраняет таблицу и с�
     await assert.rejects(() => applyCellEdits(client, projectId + 1, tableId, [changes[1]]), (error) => error instanceof TableEditError && error.status === 404);
   } finally {
     if (projectId) await client.query('DELETE FROM bot_projects WHERE id = $1', [projectId]);
-    client.release(); await pool.end();
   }
 });
 

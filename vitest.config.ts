@@ -3,6 +3,7 @@
  * @module vitest.config
  */
 
+import { vitestFiles } from './scripts/test-suites';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -12,12 +13,17 @@ export default defineConfig({
   test: {
     globals: true,
     projects: [
-      { extends: true, test: { name: 'client', environment: 'jsdom', include: ['client/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'] } },
-      { extends: true, test: { name: 'lib', environment: 'node', include: ['lib/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'] } },
-    ],
-    setupFiles: [
-      './client/components/editor/database/dialog/tests/setup-tests.ts',
-      './client/utils/tests/setup-tests.ts'
+      {
+        extends: true,
+        test: {
+          name: 'client', environment: 'jsdom', include: vitestFiles('client'),
+          setupFiles: [
+            './client/components/editor/database/dialog/tests/setup-tests.ts',
+            './client/utils/tests/setup-tests.ts'
+          ],
+        },
+      },
+      { extends: true, test: { name: 'lib', environment: 'node', include: vitestFiles('lib') } },
     ],
     exclude: ['node_modules/**'],
     coverage: {

@@ -23,6 +23,34 @@
 
 {# ===== МАКРОСЫ ===== #}
 
+{# Восстанавливаем сохранённые значения обеих клавиатур, сохраняя незавершённый выбор. #}
+{%- macro initializeSelection(indent, allowMultipleSelection, nodeId, keyboardType, multiSelectVariable) -%}
+{%- if allowMultipleSelection and nodeId %}
+{{ indent }}# Инициализация состояния множественного выбора
+{{ indent }}if user_id not in user_data:
+{{ indent }}    user_data[user_id] = {}
+{{ indent }}saved_selections = []
+{{ indent }}_ms_raw = None
+{{ indent }}if "all_user_vars" in locals() and isinstance(all_user_vars, dict):
+{{ indent }}    _ms_raw = all_user_vars.get({{ multiSelectVariable | format_python_text }})
+{{ indent }}if _ms_raw is None:
+{{ indent }}    _ms_raw = user_data.get(user_id, {}).get({{ multiSelectVariable | format_python_text }})
+{{ indent }}if isinstance(_ms_raw, dict):
+{{ indent }}    _ms_raw = _ms_raw.get("value")
+{{ indent }}if isinstance(_ms_raw, list):
+{{ indent }}    saved_selections = _ms_raw
+{{ indent }}elif isinstance(_ms_raw, str) and _ms_raw.strip():
+{{ indent }}    saved_selections = [sel.strip() for sel in _ms_raw.split(",") if sel.strip()]
+{{ indent }}# Ключ по умолчанию общий для сохранённого текста и рабочего списка.
+{{ indent }}if not isinstance(user_data[user_id].get("multi_select_{{ nodeId }}"), list):
+{{ indent }}    user_data[user_id]["multi_select_{{ nodeId }}"] = saved_selections.copy()
+{{ indent }}user_data[user_id]["multi_select_node"] = "{{ nodeId }}"
+{{ indent }}user_data[user_id]["multi_select_type"] = "{{ keyboardType }}"
+{{ indent }}user_data[user_id]["multi_select_variable"] = {{ multiSelectVariable | format_python_text }}
+{{ indent }}logging.info(f"Инициализировано состояние множественного выбора с {len(saved_selections)} элементами")
+{%- endif %}
+{%- endmacro -%}
+
 {%- macro calculateOptimalColumns(buttons, allowMultipleSelection=False) -%}
 {%- set total = buttons|length if buttons else 0 -%}
 {%- if allowMultipleSelection %}2{%- elif total >= 6 %}2{%- else %}1{%- endif -%}
@@ -195,7 +223,7 @@
 {%- set parseMode = formatMode or parseMode or 'none' -%}
 {%- set indent = indentLevel or '' -%}
 {%- set effectiveNodeId = shortNodeId or nodeId or 'unknown' -%}
-{%- set multiSelectVariable = multiSelectVariable or ('multi_select_' ~ effectiveNodeId) -%}
+{%- set multiSelectVariable = multiSelectVariable or ('multi_select_' ~ (nodeId or effectiveNodeId)) -%}
 {%- set hasMedia = (imageUrl is defined and imageUrl and (imageUrl|trim)|length > 0) or documentUrl or videoUrl or audioUrl -%}
 {%- set shuffleButtons = shuffleButtons or false -%}
 {# Ширину ручной раскладки определяют размеры рядов, а не сохранённый пресет. #}
@@ -286,27 +314,7 @@
 {%- endif %}
 {%- elif keyboardType == 'inline' and buttons|length > 0 %}
 {{ indent }}builder = InlineKeyboardBuilder()
-{%- if allowMultipleSelection and nodeId %}
-{{ indent }}# Инициализация состояния множественного выбора
-{{ indent }}if user_id not in user_data:
-{{ indent }}    user_data[user_id] = {}
-{{ indent }}saved_selections = []
-{{ indent }}_ms_raw = None
-{{ indent }}if "all_user_vars" in locals() and isinstance(all_user_vars, dict):
-{{ indent }}    _ms_raw = all_user_vars.get("{{ multiSelectVariable }}")
-{{ indent }}if _ms_raw is None:
-{{ indent }}    _ms_raw = user_data.get(user_id, {}).get("{{ multiSelectVariable }}")
-{{ indent }}if isinstance(_ms_raw, dict):
-{{ indent }}    _ms_raw = _ms_raw.get("value")
-{{ indent }}if isinstance(_ms_raw, str) and _ms_raw.strip():
-{{ indent }}    saved_selections = [sel.strip() for sel in _ms_raw.split(",") if sel.strip()]
-{{ indent }}if "multi_select_{{ nodeId }}" not in user_data[user_id]:
-{{ indent }}    user_data[user_id]["multi_select_{{ nodeId }}"] = saved_selections.copy()
-{{ indent }}user_data[user_id]["multi_select_node"] = "{{ nodeId }}"
-{{ indent }}user_data[user_id]["multi_select_type"] = "{{ keyboardType }}"
-{{ indent }}user_data[user_id]["multi_select_variable"] = "{{ multiSelectVariable }}"
-{{ indent }}logging.info(f"Инициализировано состояние множественного выбора с {len(saved_selections)} элементами")
-{%- endif %}
+{{ initializeSelection(indent, allowMultipleSelection, nodeId, keyboardType, multiSelectVariable) }}
 {%- for btn in buttons %}
 {%- if btn.action == 'url' %}
 {{ indent }}builder.add(InlineKeyboardButton(text=replace_variables_in_text({% if projectId %}get_content("{{ nodeId }}.btn.{{ btn.id }}", {{ btn.text|format_python_text }}){% else %}{{ btn.text|format_python_text }}{% endif %}, all_user_vars, user_data.get(user_id, {}).get("_variable_filters", {})), url=replace_variables_in_text({% if projectId %}get_content("{{ nodeId }}.btn.{{ btn.id }}.url", "{{ btn.url or btn.target or '#' }}"){% else %}"{{ btn.url or btn.target or '#' }}"{% endif %}, all_user_vars, user_data.get(user_id, {}).get("_variable_filters", {})){% if btn.style %}, style="{{ btn.style }}"{% endif %}))
@@ -361,14 +369,7 @@
 {{ indent }}keyboard = builder.as_markup()
 {%- elif keyboardType == 'reply' and buttons|length > 0 %}
 {{ indent }}builder = ReplyKeyboardBuilder()
-{%- if allowMultipleSelection and nodeId %}
-{{ indent }}if user_id not in user_data:
-{{ indent }}    user_data[user_id] = {}
-{{ indent }}user_data[user_id]["multi_select_{{ nodeId }}"] = []
-{{ indent }}user_data[user_id]["multi_select_node"] = "{{ nodeId }}"
-{{ indent }}user_data[user_id]["multi_select_type"] = "reply"
-{{ indent }}user_data[user_id]["multi_select_variable"] = "{{ multiSelectVariable }}"
-{%- endif %}
+{{ initializeSelection(indent, allowMultipleSelection, nodeId, keyboardType, multiSelectVariable) }}
 {%- for btn in buttons %}
 {%- if btn.action == 'contact' and btn.requestContact %}
 {{ indent }}builder.add(KeyboardButton(text={% if projectId %}get_content("{{ nodeId }}.btn.{{ btn.id }}", {{ btn.text|format_python_text }}){% else %}{{ btn.text|format_python_text }}{% endif %}, request_contact=True{% if btn.style %}, style="{{ btn.style }}"{% endif %}))

@@ -17,5 +17,6 @@ import { renderPartialTemplate } from '../../template-renderer';
  */
 export function generateConditionalMessages(params: ConditionalMessagesTemplateParams): string {
   const validated = conditionalMessagesParamsSchema.parse(params);
-  return renderPartialTemplate('conditional-messages/conditional-messages.py.jinja2', validated);
+  /** Шаблон условных сообщений находится в каталоге обработчиков клавиатуры. */
+  return renderPartialTemplate('keyboard-handlers/conditional-messages/conditional-messages.py.jinja2', validated);
 }

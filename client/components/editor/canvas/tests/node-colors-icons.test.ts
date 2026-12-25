@@ -18,19 +18,8 @@ import { nodeIcons } from '../canvas-node/node-icons';
 
 // ─── Утилиты ─────────────────────────────────────────────────────────────────
 
-let passed = 0;
-let failed = 0;
-
-function test(label: string, fn: () => void) {
-  try {
-    fn();
-    console.log(`  ✓ ${label}`);
-    passed++;
-  } catch (e: any) {
-    console.error(`  ✗ ${label}\n    ${e.message}`);
-    failed++;
-  }
-}
+/** Регистрируем каждую проверку отдельно, чтобы сбой не завершал процесс тестов. */
+import { test } from 'vitest';
 
 function assert(condition: boolean, msg: string) {
   if (!condition) throw new Error(msg);
@@ -65,7 +54,6 @@ const REGULAR_TYPES = [
 
 // ─── Блок A: nodeColors — наличие всех типов узлов ───────────────────────────
 
-console.log('\nБлок A: nodeColors — наличие всех типов узлов');
 
 for (const type of EXPECTED_TYPES) {
   test(`nodeColors содержит тип "${type}"`, () => {
@@ -76,7 +64,6 @@ for (const type of EXPECTED_TYPES) {
 
 // ─── Блок B: nodeColors — цветовые токены для каждого типа ───────────────────
 
-console.log('\nБлок B: nodeColors — цветовые токены для каждого типа');
 
 test('start содержит emerald', () => {
   assertContains(nodeColors['start'], 'emerald', 'start');
@@ -156,7 +143,6 @@ test('broadcast содержит purple', () => {
 
 // ─── Блок C: nodeColors — структурные CSS-классы ─────────────────────────────
 
-console.log('\nБлок C: nodeColors — структурные CSS-классы');
 
 test('все значения содержат bg-gradient-to-br', () => {
   const missing = Object.entries(nodeColors)
@@ -202,7 +188,6 @@ test('все значения содержат dark: классы', () => {
 
 // ─── Блок D: nodeColors — специальные стили ──────────────────────────────────
 
-console.log('\nБлок D: nodeColors — специальные стили');
 
 test('admin_rights содержит ring классы', () => {
   assertContains(nodeColors['admin_rights'], 'ring', 'admin_rights');
@@ -251,7 +236,6 @@ test('обычные типы не содержат shadow-lg', () => {
 
 // ─── Блок E: nodeColors — качество данных ────────────────────────────────────
 
-console.log('\nБлок E: nodeColors — качество данных');
 
 test('nodeColors не содержит undefined значений', () => {
   const bad = Object.entries(nodeColors)
@@ -286,7 +270,6 @@ test('все ключи nodeColors — непустые строки', () => {
 
 // ─── Блок F: nodeIcons — наличие всех типов узлов ────────────────────────────
 
-console.log('\nБлок F: nodeIcons — наличие всех типов узлов');
 
 for (const type of EXPECTED_TYPES) {
   test(`nodeIcons содержит тип "${type}"`, () => {
@@ -297,7 +280,6 @@ for (const type of EXPECTED_TYPES) {
 
 // ─── Блок G: nodeIcons — конкретные иконки для каждого типа ──────────────────
 
-console.log('\nБлок G: nodeIcons — конкретные иконки для каждого типа');
 
 test('start → fas fa-play', () => {
   assert(nodeIcons['start'] === 'fas fa-play', `Ожидалось "fas fa-play", получено "${nodeIcons['start']}"`);
@@ -401,7 +383,6 @@ test('broadcast → fas fa-bullhorn', () => {
 
 // ─── Блок H: nodeIcons — формат и качество данных ────────────────────────────
 
-console.log('\nБлок H: nodeIcons — формат и качество данных');
 
 test('все иконки начинаются с "fas fa-"', () => {
   const invalid = Object.entries(nodeIcons)
@@ -450,7 +431,6 @@ test('иконки содержат только допустимые симво
 
 // ─── Блок I: Синхронность ключей ─────────────────────────────────────────────
 
-console.log('\nБлок I: Синхронность ключей');
 
 test('nodeColors и nodeIcons имеют одинаковый набор ключей', () => {
   const colorKeys = Object.keys(nodeColors).sort();
@@ -483,7 +463,6 @@ test('каждый ключ nodeIcons есть в nodeColors', () => {
 
 // ─── Блок J: Дополнительные инварианты ───────────────────────────────────────
 
-console.log('\nБлок J: Дополнительные инварианты');
 
 test('nodeColors содержит не менее 25 типов', () => {
   const count = Object.keys(nodeColors).length;
@@ -495,9 +474,7 @@ test('nodeIcons содержит не менее 25 типов', () => {
   assert(count >= 25, `Ожидалось >= 25 типов, получено ${count}`);
 });
 
-test('нет дублирующихся иконок среди уникальных типов (кроме намеренных)', () => {
-  // admin_rights и client_auth намеренно используют fa-user-shield
-  const intentionalDuplicates = new Set(['admin_rights', 'client_auth']);
+test('нет дублирующихся иконок среди уникальных типов', () => {
   const iconCounts: Record<string, string[]> = {};
   for (const [type, icon] of Object.entries(nodeIcons)) {
     if (!iconCounts[icon]) iconCounts[icon] = [];
@@ -505,7 +482,6 @@ test('нет дублирующихся иконок среди уникальн
   }
   const unexpectedDuplicates = Object.entries(iconCounts)
     .filter(([, types]) => types.length > 1)
-    .filter(([, types]) => !types.every(t => intentionalDuplicates.has(t)))
     .map(([icon, types]) => `"${icon}": [${types.join(', ')}]`);
   assert(unexpectedDuplicates.length === 0, `Неожиданные дубликаты иконок: ${unexpectedDuplicates.join('; ')}`);
 });
@@ -535,8 +511,3 @@ test('все значения nodeColors содержат dark:to-', () => {
     .map(([k]) => k);
   assert(missing.length === 0, `Нет dark:to- у: ${missing.join(', ')}`);
 });
-
-// ─── Итог ─────────────────────────────────────────────────────────────────────
-
-console.log(`\nИтог: ${passed} passed, ${failed} failed\n`);
-if (failed > 0) process.exit(1);

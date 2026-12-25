@@ -35,7 +35,7 @@ import { registerProjectTelegramAccountConnectionRoutes } from '../../server/rou
 
 /** Выбор подготовленного Python без установки пакетов и изменения рабочего окружения. */
 const python = process.env.TBB_TEST_PYTHON || (existsSync('.venv-botcraft/Scripts/python.exe')
-  ? resolve('.venv-botcraft/Scripts/python.exe') : 'python3');
+  ? resolve('.venv-botcraft/Scripts/python.exe') : process.platform === 'win32' ? 'python' : 'python3');
 let api: Server;
 let base: string;
 const children = new Set<ChildProcess>();
@@ -67,8 +67,8 @@ function launch(fixture: string, variables: Record<string, string> = {}) {
 function ready(process: ReturnType<typeof launch>): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const timer = setTimeout(() => reject(new Error(`Брокер не готов: ${process.output.stderr}`)), 10_000);
-    process.child.once('error', reject);
-    process.child.once('exit', code => { clearTimeout(timer); reject(new Error(`Брокер завершился ${code}: ${process.output.stderr}`)); });
+    process.child.once('error', error => { clearTimeout(timer); reject(error); });
+    process.child.once('close', code => { clearTimeout(timer); reject(new Error(`Брокер завершился ${code}: ${process.output.stderr}`)); });
     process.child.stdout.on('data', () => {
       if (!process.output.stdout.includes('\n')) return;
       clearTimeout(timer);
@@ -113,7 +113,8 @@ it('проводит два актуальных bridge через API и общ
     });
     const code = await new Promise<number | null>((resolveExit, reject) => {
       consumer.child.once('error', reject);
-      consumer.child.once('exit', resolveExit);
+      /** Ждём закрытия потоков, чтобы разбирать только полный JSON дочернего процесса. */
+      consumer.child.once('close', resolveExit);
     });
     expect(consumer.output.stderr).toBe('');
     expect(code, consumer.output.stdout).toBe(0);
@@ -154,11 +155,11 @@ it('проводит два актуальных bridge через API и общ
       Authorization: 'Bearer synthetic_broker_secret_for_chain_test_only',
     } });
     expect(await stats.json()).toEqual({ opens: 1, closes: 0, sent: 2, clicked: 1 });
-    const exited = new Promise(resolveExit => broker.child.once('exit', resolveExit));
+    const exited = new Promise(resolveExit => broker.child.once('close', resolveExit));
     await fetch(`${brokerBase}/test/shutdown`, { method: 'POST', headers: {
       Authorization: 'Bearer synthetic_broker_secret_for_chain_test_only',
     } });
-    await exited;
+    expect(await exited, broker.output.stderr).toBe(0);
     expect(broker.output.stderr).toBe('');
   }
 }, 60_000);

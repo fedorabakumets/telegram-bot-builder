@@ -46,7 +46,8 @@ export function patchFreshComparisonResults(data) {
     code.data.code = code.data.code.replace("    _ns['compare_in_progress'] = '0'\n", clearProgress);
     return { data: next, changed: [code.id] };
   }
-  const source = code.data.code;
+  /** Маркеры занимают несколько строк и должны совпадать при любом формате переноса. */
+  const source = code.data.code.replace(/\r\n/g, '\n');
   const config = source.match(/^_bots = \[(.*)\]$/m)?.[1];
   if (!config) throw new Error('Не найден список обменников');
   const keys = [...config.matchAll(/\('([^']+)',/g)].map(match => match[1]);

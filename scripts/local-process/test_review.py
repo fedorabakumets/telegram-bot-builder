@@ -12,6 +12,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "server/python"))
 from process_handler import run_process_handler
+from process_test_fixture import local_redis_url
 
 
 class ProcessReviewTest(unittest.IsolatedAsyncioTestCase):
@@ -116,8 +117,7 @@ class ProcessReviewTest(unittest.IsolatedAsyncioTestCase):
             try:
                 payload = {"token_id": 999991, "token": "999991:" + "a" * 32,
                            "bot_file": str(bot), "project_id": 999991, "idle": 0.1,
-                           "env": {"REDIS_URL": os.environ.get("DEMAND_TEST_REDIS_URL",
-                                                               "redis://127.0.0.1:6379/0")}}
+                           "env": {"REDIS_URL": local_redis_url()}}
                 child.stdin.write((json.dumps(payload) + "\n").encode())
                 await child.stdin.drain()
                 async with asyncio.timeout(30):

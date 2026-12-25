@@ -5,6 +5,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import { generateTransition } from './transition.fixture';
 import { generateMultiSelectDone } from './multi-select-done.renderer';
 import {
   validParamsBasic,
@@ -19,6 +20,9 @@ import {
 import { multiSelectDoneParamsSchema } from './multi-select-done.schema';
 
 describe('multi-select-done.py.jinja2 шаблон', () => {
+  /** Клавиатуру строит вызываемый обработчик назначения, проверяем обе части перехода. */
+  const inline = generateTransition(validParamsWithMultiSelectTarget);
+  const reply = generateTransition(validParamsReplyKeyboard);
   describe('generateMultiSelectDone()', () => {
     describe('Валидные данные', () => {
       it('должен генерировать обработчик для базового multi-select done', () => {
@@ -30,14 +34,14 @@ describe('multi-select-done.py.jinja2 шаблон', () => {
       });
 
       it('должен генерировать обработчик с целевым узлом множественного выбора', () => {
-        const result = generateMultiSelectDone(validParamsWithMultiSelectTarget);
+        const result = inline.target;
 
         assert.ok(result.includes('InlineKeyboardBuilder()'));
         assert.ok(result.includes('saved_selections'));
       });
 
       it('должен генерировать обработчик с reply клавиатурой', () => {
-        const result = generateMultiSelectDone(validParamsReplyKeyboard);
+        const result = reply.target;
 
         assert.ok(result.includes('ReplyKeyboardBuilder()'));
         assert.ok(result.includes('resize_keyboard='));
@@ -93,7 +97,7 @@ describe('multi-select-done.py.jinja2 шаблон', () => {
       });
 
       it('должен генерировать инициализацию multi-select состояния', () => {
-        const result = generateMultiSelectDone(validParamsWithMultiSelectTarget);
+        const result = inline.target;
 
         assert.ok(result.includes('multi_select_node'));
         assert.ok(result.includes('multi_select_type'));
@@ -101,39 +105,42 @@ describe('multi-select-done.py.jinja2 шаблон', () => {
       });
 
       it('должен генерировать восстановление из БД', () => {
-        const result = generateMultiSelectDone(validParamsWithMultiSelectTarget);
+        const result = inline.target;
 
-        assert.ok(result.includes('get_user_from_db'));
-        assert.ok(result.includes('json.loads'));
+        const init = inline.code.split('async def init_all_user_vars(')[1].split('\nasync def ')[0];
+        assert.ok(init.includes('SELECT * FROM bot_users WHERE user_id = $1 AND project_id = $2 AND token_id = $3'));
+        assert.ok(init.includes('_json.loads(raw_user_data)'));
+        assert.ok(result.includes('all_user_vars = await init_all_user_vars(user_id)'));
+        assert.ok(result.includes('_ms_raw = all_user_vars.get("user_choices")'));
         assert.ok(result.includes('saved_selections'));
       });
     });
 
     describe('Генерация клавиатуры', () => {
       it('должен генерировать inline клавиатуру с галочками', () => {
-        const result = generateMultiSelectDone(validParamsWithMultiSelectTarget);
+        const result = inline.target;
 
         assert.ok(result.includes('InlineKeyboardBuilder()'));
-        assert.ok(result.includes("'✅ ' if "));
+        assert.ok(result.includes('"✅ " if _btn_text in user_data[user_id]'));
         assert.ok(result.includes('callback_data='));
       });
 
       it('должен генерировать reply клавиатуру с галочками', () => {
-        const result = generateMultiSelectDone(validParamsReplyKeyboard);
+        const result = reply.target;
 
         assert.ok(result.includes('ReplyKeyboardBuilder()'));
-        assert.ok(result.includes("'✅ ' if "));
+        assert.ok(result.includes('"✅ " if _btn_text in user_data[user_id]'));
       });
 
       it('должен генерировать кнопку "Готово"', () => {
-        const result = generateMultiSelectDone(validParamsWithMultiSelectTarget);
+        const result = inline.target;
 
         assert.ok(result.includes('Готово'));
         assert.ok(result.includes('done_'));
       });
 
       it('должен генерировать adjust() для раскладки', () => {
-        const result = generateMultiSelectDone(validParamsWithMultiSelectTarget);
+        const result = inline.target;
 
         assert.ok(result.includes('builder.adjust('));
       });

@@ -444,7 +444,8 @@ describe('MockCallback — отсутствие дублирования (про
 
   it('MockCallback содержит все необходимые методы', () => {
     const r = generateSynonyms(validParamsMessageSynonyms);
-    assert.ok(r.includes('async def answer(self):'));
+    /** Реальные вызовы answer передают текст и флаги, в том числе show_alert. */
+    assert.ok(r.includes('async def answer(self, *args, **kwargs):'));
     assert.ok(r.includes('async def edit_text(self, text, **kwargs):'));
   });
 

@@ -60,11 +60,16 @@ it('изолирует ботов, скрывает групповых отпр�
       const query = buildDialogListQuery(12, dialogParams.parse({ tokenId: 9, search }));
       expect((await client.query(query.sql, query.values)).rows).toHaveLength(1);
     }
-    const history = (await client.query(USER_HISTORY_QUERY, [12, 9, '1', null, 100])).rows;
+    const history = (await client.query(USER_HISTORY_QUERY, [12, 9, '1', null, 100, null, true])).rows;
     expect(history.map((message) => message.message_text)).toEqual(['В группе', 'Привет']);
+    /** При той же дате курсор учитывает ID, а отключение контекста скрывает группы. */
+    for (const [cursor, context] of [[3, true], [null, false]] as const) {
+      const page = await client.query(USER_HISTORY_QUERY, [12, 9, '1', null, 100, cursor, context]);
+      expect(page.rows.map(row => row.message_text)).toEqual(['Привет']);
+    }
     const context = mapUserHistoryRow(history.find((message) => message.chat_type === 'supergroup'));
     expect(context).toMatchObject({ chatId: '-1001', sourceChatTitle: 'Наша группа', messageType: 'user' });
-    const bots = (await client.query(USER_HISTORY_QUERY, [12, 9, '1', 'bot', 100])).rows;
+    const bots = (await client.query(USER_HISTORY_QUERY, [12, 9, '1', 'bot', 100, null, true])).rows;
     expect(bots).toHaveLength(0);
     await client.query("UPDATE bot_messages SET created_at = '2026-10-15' WHERE id = 1");
     const query = buildDialogListQuery(12, dialogParams.parse({ tokenId: 9, limit: 1 }));

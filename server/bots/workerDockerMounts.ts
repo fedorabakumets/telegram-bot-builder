@@ -4,8 +4,17 @@
  * @module server/bots/workerDockerMounts
  */
 
-import { join } from "node:path";
+import { posix, win32 } from "node:path";
 import { isWorkerDockerIsolate, isWorkerUploadsReadonly } from "./workerDockerFlags";
+
+/**
+ * Выбирает синтаксис абсолютного пути независимо от ОС, собирающей команду.
+ * @param root - Корень на машине приложения или хосте Docker.
+ * @returns Правила разбора и объединения путей.
+ */
+export function dockerRootPath(root: string) {
+  return root.startsWith("/") ? posix : win32;
+}
 
 /**
  * Собирает аргументы -v для каталогов uploads.
@@ -28,6 +37,7 @@ export function uploadVolumeArgs(
 ): string[] {
   const readonly = isWorkerUploadsReadonly(env);
   const ids = projectIds === null && isWorkerDockerIsolate(env) ? [] : projectIds;
+  const { join } = dockerRootPath(appRoot);
   const uploads = join(appRoot, "uploads");
   const spec = (hostPath: string, containerPath: string) =>
     readonly ? `${hostPath}:${containerPath}:ro` : `${hostPath}:${containerPath}`;
