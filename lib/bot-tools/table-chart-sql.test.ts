@@ -17,7 +17,13 @@ const rows = [
 describe.skipIf(!enabled)('SQL графика таблицы', () => {
   it('совпадает с общими правилами и не читает чужую таблицу', async () => {
     dotenv.config({ quiet: true });
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    /** Создание схемы допустимо только в локальном PostgreSQL, включая контейнер CI. */
+    const connectionString = process.env.DATABASE_URL;
+    const url = connectionString && new URL(connectionString);
+    if (!url || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.searchParams.has('host')) {
+      throw new Error('Для проверки графика требуется локальный PostgreSQL');
+    }
+    const pool = new Pool({ connectionString });
     const client = await pool.connect();
     try {
       /** Поднимаем функцию из реальной миграции в отдельной схеме до отката транзакции. */
