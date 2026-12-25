@@ -1,0 +1,88 @@
+# @fileoverview Проверки серверных модулей на изолированной схеме, Redis и S3 без внешних данных.
+name: Backend and runtime tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [node, vitest, python]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: botcraft_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d botcraft_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      LOCAL_DATABASE_TEST_URL: &db postgres://postgres:postgres@127.0.0.1:5432/botcraft_test
+      DATABASE_URL: *db
+      ANALYTICS_TEST_DATABASE_URL: *db
+      AGENT_TEST_DATABASE_URL: *db
+      COLLECTIONS_TEST_DATABASE_URL: *db
+      TELEGRAM_ACCOUNTS_TEST_DATABASE_URL: *db
+      LOCAL_REDIS_TEST_URL: &redis redis://127.0.0.1:6379
+      TEST_REDIS_URL: *redis
+      DEMAND_TEST_REDIS_URL: *redis
+      TBB_STRESS_REDIS_URL: *redis
+      RUNNER_PYTHON: python
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: npm ci
+      - run: python -m pip install -r requirements.txt
+      - name: Подготовить пустую базу
+        run: node scripts/test-schema.mjs
+      - name: Запустить отдельное S3-хранилище
+        if: matrix.suite == 'vitest'
+        run: |
+          docker run -d -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER=media-test-access -e MINIO_ROOT_PASSWORD=media-test-secret-key quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
+          curl --retry 10 --retry-connrefused --fail http://127.0.0.1:9000/minio/health/live
+      - name: Проверить модули, обработчики и скрипты
+        if: matrix.suite != 'python'
+        run: node scripts/test-backend.mjs ${{ matrix.suite }}
+        env:
+          MEDIA_TEST_S3_ENDPOINT: http://127.0.0.1:9000
+      - name: Проверить Python и отдельные режимы работы
+        if: matrix.suite == 'python'
+        run: |
+          python -m unittest discover -s server/python -p 'test_*.py' -v
+          python -m unittest discover -s scripts/local-polling -p 'test_*.py' -v
+          python -m unittest discover -s scripts/local-process -p 'test_*.py' -v
+          python -m unittest discover -s tools -p 'test_*.py' -v
+          npx tsx tools/test_runtime_background_fixture.ts
+      - name: Проверить пример агента с его зависимостями
+        if: matrix.suite == 'python'
+        working-directory: examples/bot-builder-agent
+        run: |
+          python -m venv "$RUNNER_TEMP/agent"
+          "$RUNNER_TEMP/agent/bin/python" -m pip install -r requirements.txt
+          "$RUNNER_TEMP/agent/bin/python" -m unittest discover -s tests -v
