@@ -67,6 +67,8 @@ export class DatabaseManager {
         this.connectionStats.errors++;
       }
     }, intervalMs);
+    /** Периодическая проверка не должна мешать завершению одноразового процесса. */
+    this.healthCheckInterval.unref();
 
     console.log('✅ Мониторинг работоспособности базы данных запущен');
   }
