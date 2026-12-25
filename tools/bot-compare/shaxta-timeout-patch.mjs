@@ -10,8 +10,9 @@ export function patchShaxtaTimeout(data) {
   const nodes = next.sheets?.flatMap(sheet => sheet.nodes ?? []) ?? next.nodes ?? [];
   const node = nodes.find(item => item.id === 'bot-code-all-exchangers');
   if (!node?.data?.code) throw new Error('Не найдена нода опроса обменников');
+  /** Возврат каретки после запятой не должен мешать установке таймаута. */
   const source = node.data.code;
-  const config = source.match(/^\s*'shaxta':[^\n]*$/m)?.[0];
+  const config = source.match(/^[ \t]*'shaxta':[^\r\n]*$/m)?.[0];
   if (!config) throw new Error('Не найдена конфигурация Shaxta');
   const updated = /'to':\s*\d+/.test(config)
     ? config.replace(/'to':\s*\d+/, "'to': 90")

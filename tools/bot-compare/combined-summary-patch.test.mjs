@@ -1,13 +1,16 @@
 /** @fileoverview Проверяет настоящую ноду объединения на сохранённых результатах двух ботов без сети. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import fixture from './combined-summary.fixture.mjs';
 import recordings from './combined-summary-results.fixture.mjs';
 import { patchCombinedSummary } from './combined-summary-patch.mjs';
 
-const python = process.platform === 'win32' ? resolve('.venv-botcraft/Scripts/python.exe') : 'python3';
+/** Поддерживаем и локальную среду проекта, и активированную среду на машине CI. */
+const local = resolve('.venv-botcraft/Scripts/python.exe');
+const python = process.env.RUNNER_PYTHON || (process.platform !== 'win32' ? 'python3' : existsSync(local) ? local : 'python');
 const fixed = patchCombinedSummary(fixture);
 /** Исполняет рабочий код ноды с изолированным окружением и запрещённой сетью. */
 function calculate(bots, sites, notice = '') {
