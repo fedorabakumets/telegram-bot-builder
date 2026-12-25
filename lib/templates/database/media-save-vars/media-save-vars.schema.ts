@@ -17,6 +17,8 @@ export const mediaSaveVarsParamsSchema = z.object({
   audioUrl: z.string().optional(),
   /** URL документа */
   documentUrl: z.string().optional(),
+  /** Сохранять адреса в БД только при явном включении пользовательского хранилища. */
+  userDatabaseEnabled: z.boolean().default(false),
   /** Уровень отступа */
   indentLevel: z.string().optional(),
 });

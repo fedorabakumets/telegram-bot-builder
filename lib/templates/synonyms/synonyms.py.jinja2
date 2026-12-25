@@ -40,22 +40,26 @@
 
 {# ── COMMAND / START синонимы ── #}
 {% if entry.nodeType in ['start', 'command'] %}
-{% set fn = entry.functionName if entry.functionName else 'start' %}
+{% set raw_fn = (entry.functionName or 'start') | safe_name %}
+{% set fn = ('_' ~ raw_fn) if raw_fn[0] in '0123456789' else raw_fn %}
 {% set cmd = entry.originalCommand if entry.originalCommand else '/start' %}
 
-@dp.message(lambda message: message.text and message.text.lower() == "{{ entry.synonym | lower }}")
+@dp.message(lambda message: message.text and message.text.lower() == {{ entry.synonym | lower | tojson }})
 async def {{ fn }}_synonym_{{ sanitized_synonym }}_handler(message: types.Message):
-    # Синоним для команды {{ cmd }}
-    await {{ fn }}_handler(message)
+    # В старых проектах после миграции обработчика команды может уже не быть.
+    if "{{ fn }}_handler" in globals() and callable({{ fn }}_handler):
+        await {{ fn }}_handler(message)
+    else:
+        await message.answer({{ ('Команда ' ~ cmd ~ ' временно недоступна') | tojson }})
 
 {# ── MESSAGE синонимы (MockCallback) ── #}
 {% elif entry.nodeType == 'message' %}
 
-@dp.message(lambda message: message.text and message.text.lower() == "{{ entry.synonym | lower }}")
+@dp.message(lambda message: message.text and message.text.lower() == {{ entry.synonym | lower | tojson }})
 async def message_{{ sanitized_node_id }}_synonym_{{ sanitized_synonym }}_handler(message: types.Message):
-    # Синоним для сообщения {{ entry.nodeId }}
+    # Используем параметры журнала, чтобы кавычки и скобки в синониме остались текстом.
     user_id = message.from_user.id
-    logging.info(f"Пользователь {user_id} написал синоним '{{ entry.synonym }}' для узла {{ entry.nodeId }}")
+    logging.info("Пользователь %s написал синоним %s для узла %s", user_id, {{ entry.synonym | tojson }}, {{ entry.nodeId | tojson }})
 
     class MockCallback:
         def __init__(self, data, user, msg):
@@ -74,7 +78,7 @@ async def message_{{ sanitized_node_id }}_synonym_{{ sanitized_synonym }}_handle
                 logging.warning(f"Не удалось отредактировать сообщение: {e}")
                 return await self.message.answer(text, **kwargs)
 
-    mock_callback = MockCallback("{{ entry.nodeId }}", message.from_user, message)
+    mock_callback = MockCallback({{ entry.nodeId | tojson }}, message.from_user, message)
     await handle_callback_{{ sanitized_node_id }}(mock_callback, state=None)
 
 {# ── CONTENT MANAGEMENT синонимы (pin/unpin/delete) ── #}
