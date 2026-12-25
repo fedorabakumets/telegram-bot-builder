@@ -3,6 +3,8 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { binary, id, operations, project, type Security } from './operation-contract';
 
+/** Идентификаторы групп переноса и привязываемых ботов ограничены типом integer PostgreSQL. */
+const botId = id.max(2_147_483_647);
 const root = project + '/telegram-accounts';
 const path = root + '/{accountId}';
 const empty = z.object({}).strict();
@@ -15,7 +17,7 @@ const proxy = z.object({ type: z.enum(['socks5', 'http']), host: z.string().min(
   username: z.string().max(255).optional(), password: z.string().max(255).optional() }).strict();
 const account = z.object({ id, projectId: id, name: z.string(), maskedPhone: nullable, telegramUserId: nullable,
   telegramName: nullable, telegramUsername: nullable, status: z.enum(['connected', 'disconnected']),
-  paused: z.boolean(), botIds: z.array(id), sessionKind: nullable,
+  paused: z.boolean(), botIds: z.array(botId), sessionKind: nullable,
   proxy: proxy.omit({ username: true, password: true }).extend({ hasPassword: z.boolean() }).nullable() });
 const credentials = z.object({ apiId: z.union([id, z.string()]), apiHash: z.string() });
 const passcode = z.string().max(256).optional();
@@ -38,7 +40,7 @@ export function registerTelegramAccounts(registry: OpenAPIRegistry, security: Se
   add('get', root, 'Получить аккаунты проекта', z.object({ enabled: z.literal(true), canManage: z.boolean(), accounts: z.array(account) }));
   add('post', root, 'Создать аккаунт проекта', account, { body: z.object({ name: z.string().min(1).max(100) }).strict(), status: 201, errors });
   add('delete', path, 'Удалить отключённый аккаунт', success, { errors });
-  add('put', path + '/bots', 'Привязать ботов', account, { body: z.object({ botIds: z.array(id).max(1000) }).strict(), errors });
+  add('put', path + '/bots', 'Привязать ботов', account, { body: z.object({ botIds: z.array(botId).max(1000) }).strict(), errors });
   add('put', path + '/proxy', 'Заменить или отключить прокси', account, { body: z.object({ proxy: proxy.nullable() }).strict(), errors });
   for (const [action, title] of [['pause', 'Приостановить аккаунт'], ['resume', 'Возобновить работу аккаунта']]) {
     add('post', path + '/' + action, title, success, { body: empty, errors });
@@ -97,6 +99,6 @@ export function registerTelegramAccounts(registry: OpenAPIRegistry, security: Se
   add('get', migration + 'preview', 'Просмотреть план переноса', z.object({ groups: records }).passthrough());
   add('get', migration + 'operations', 'Получить операции переноса', z.object({ canApply: z.boolean(),
     availabilityReason: z.string().optional(), operations: records }));
-  add('post', migration + 'apply', 'Выполнить перенос', result, { body: z.object({ migrationId, groupId: id }).strict(), errors });
+  add('post', migration + 'apply', 'Выполнить перенос', result, { body: z.object({ migrationId, groupId: botId }).strict(), errors });
   add('post', migration + 'rollback', 'Откатить перенос', result, { body: z.object({ migrationId }).strict(), errors });
 }

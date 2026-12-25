@@ -60902,7 +60902,8 @@
                             "items": {
                               "type": "integer",
                               "minimum": 0,
-                              "exclusiveMinimum": true
+                              "exclusiveMinimum": true,
+                              "maximum": 2147483647
                             }
                           },
                           "sessionKind": {
@@ -61121,7 +61122,8 @@
                       "items": {
                         "type": "integer",
                         "minimum": 0,
-                        "exclusiveMinimum": true
+                        "exclusiveMinimum": true,
+                        "maximum": 2147483647
                       }
                     },
                     "sessionKind": {
@@ -61435,7 +61437,8 @@
                     "items": {
                       "type": "integer",
                       "minimum": 0,
-                      "exclusiveMinimum": true
+                      "exclusiveMinimum": true,
+                      "maximum": 2147483647
                     },
                     "maxItems": 1000
                   }
@@ -61500,7 +61503,8 @@
                       "items": {
                         "type": "integer",
                         "minimum": 0,
-                        "exclusiveMinimum": true
+                        "exclusiveMinimum": true,
+                        "maximum": 2147483647
                       }
                     },
                     "sessionKind": {
@@ -61776,7 +61780,8 @@
                       "items": {
                         "type": "integer",
                         "minimum": 0,
-                        "exclusiveMinimum": true
+                        "exclusiveMinimum": true,
+                        "maximum": 2147483647
                       }
                     },
                     "sessionKind": {
@@ -63700,7 +63705,8 @@
                               "items": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "exclusiveMinimum": true
+                                "exclusiveMinimum": true,
+                                "maximum": 2147483647
                               }
                             },
                             "sessionKind": {
@@ -63987,7 +63993,8 @@
                           "items": {
                             "type": "integer",
                             "minimum": 0,
-                            "exclusiveMinimum": true
+                            "exclusiveMinimum": true,
+                            "maximum": 2147483647
                           }
                         },
                         "sessionKind": {
@@ -64394,7 +64401,8 @@
                               "items": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "exclusiveMinimum": true
+                                "exclusiveMinimum": true,
+                                "maximum": 2147483647
                               }
                             },
                             "sessionKind": {
@@ -64520,7 +64528,8 @@
                               "items": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "exclusiveMinimum": true
+                                "exclusiveMinimum": true,
+                                "maximum": 2147483647
                               }
                             },
                             "sessionKind": {
@@ -64772,7 +64781,8 @@
                               "items": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "exclusiveMinimum": true
+                                "exclusiveMinimum": true,
+                                "maximum": 2147483647
                               }
                             },
                             "sessionKind": {
@@ -64898,7 +64908,8 @@
                               "items": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "exclusiveMinimum": true
+                                "exclusiveMinimum": true,
+                                "maximum": 2147483647
                               }
                             },
                             "sessionKind": {
@@ -67277,7 +67288,8 @@
                   "groupId": {
                     "type": "integer",
                     "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": true,
+                    "maximum": 2147483647
                   }
                 },
                 "required": [

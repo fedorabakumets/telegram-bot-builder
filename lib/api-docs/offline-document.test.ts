@@ -62,6 +62,11 @@ test('Фото, импорт, медиазагрузка и перезапуск
   assert.deepEqual(paths['/api/runtime/media/invoice/{projectId}/{mediaId}'].get.security, []);
   const users = paths['/api/projects/{projectId}/users/import'].post;
   assert.equal(users.requestBody.content['application/json'].schema.properties.users.maxItems, 10000);
+  const accounts = '/api/projects/{projectId}/telegram-accounts';
+  const migrate = paths[accounts + '/migration/apply'].post.requestBody.content['application/json'];
+  assert.equal(migrate.schema.properties.groupId.maximum, 2_147_483_647);
+  const assign = paths[accounts + '/{accountId}/bots'].put.requestBody.content['application/json'];
+  assert.equal(assign.schema.properties.botIds.items.maximum, 2_147_483_647);
   const schedule = paths['/api/projects/{projectId}/check-schedule'];
   assert.ok(schedule.get.responses[200]);
   assert.ok(schedule.put.requestBody.content['application/json'].schema.properties.every);
