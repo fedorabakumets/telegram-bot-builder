@@ -1,7 +1,7 @@
 <!-- @fileoverview Автоматическая карточка реального действия MCP. -->
 # `db_start_offline_bots`
 
-Запустить всех ОФЛАЙН ботов проекта (уже running и недействительные токены не трогает). ТРЕБУЕТ confirm: true. Последовательно вызывает startBot; UI обновляется live через WS bot-started и start-offline-progress. Эквивалент кнопки «Запустить офлайн» и POST /api/projects/:id/bot/start-offline-all.
+Запустить всех ОФЛАЙН ботов проекта (уже running и недействительные токены не трогает). ТРЕБУЕТ confirm: true. Вызывает startBot через общий предел 5 и интервал 250 мс; UI обновляется live через WS bot-started и start-offline-progress. Эквивалент кнопки «Запустить офлайн» и POST /api/projects/:id/bot/start-offline-all.
 
 Раздел: runtime. Транспорт: http, stdio.
 

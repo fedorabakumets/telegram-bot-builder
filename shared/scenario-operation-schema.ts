@@ -4,6 +4,27 @@ import { nodeSchema } from './schema/tables/node-schema';
 
 /** Полный узел сохраняет общие поля и расширения совместимых проектов. */
 export const scenarioNodeSchema = nodeSchema.extend({ data: nodeSchema.shape.data.passthrough() }).passthrough();
+/**
+ * Zod 4 применяет default даже внутри optional. Убираем обёртки только
+ * на уровне полей патча, сохраняя проверку каждого переданного значения.
+ * @param field - Схема отдельной настройки полного узла
+ * @returns Необязательная настройка без подстановки значения
+ */
+function patchField(field: z.ZodType) {
+  while (field instanceof z.ZodDefault || field instanceof z.ZodOptional) {
+    field = field.unwrap() as z.ZodType;
+  }
+  return field.optional();
+}
+
+/** Для обновления используем те же допустимые значения, что и при создании. */
+const settings = nodeSchema.shape.data.shape;
+const patchSettings = Object.fromEntries(Object.entries(settings).map(([key, field]) =>
+  [key, patchField(field)])) as {
+    /** Исходные типы входного и проверенного значения поля. */
+    [K in keyof typeof settings]: z.ZodOptional<z.ZodType<z.output<typeof settings[K]>, z.input<typeof settings[K]>>>;
+  };
+
 /** Частичное изменение не подставляет значения отсутствующих полей данных. */
 export const scenarioNodePatchSchema = z.object({
   /** Новый тип узла. */
@@ -11,7 +32,7 @@ export const scenarioNodePatchSchema = z.object({
   /** Новая позиция на холсте. */
   position: nodeSchema.shape.position.optional(),
   /** Изменяемые настройки узла; расширения сохраняются для совместимости. */
-  data: nodeSchema.shape.data.partial().passthrough().optional(),
+  data: z.object(patchSettings).passthrough().optional(),
 }).strict();
 /** Идентификатор существующего объекта сценария. */
 const id = z.string().min(1);

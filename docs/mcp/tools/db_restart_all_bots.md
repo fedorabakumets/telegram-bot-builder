@@ -1,7 +1,7 @@
 <!-- @fileoverview Автоматическая карточка реального действия MCP. -->
 # `db_restart_all_bots`
 
-Перезапустить ВСЕ запущенные боты проекта. ТРЕБУЕТ confirm: true (затрагивает все боты). Возвращает сводку restarted/failed/results. История и UI обновляются автоматически.
+Перезапустить ВСЕ запущенные боты проекта. ТРЕБУЕТ confirm: true (затрагивает все боты). Возвращает jobId фонового задания. Прогресс и итог читать через db_get_restart_all_job; приём задания не означает завершение.
 
 Раздел: runtime. Транспорт: http, stdio.
 
@@ -34,7 +34,7 @@
   "section": "runtime",
   "effect": "external",
   "completionMode": "job",
-  "pollAction": "db_bot_status",
+  "pollAction": "db_get_restart_all_job",
   "destructive": true,
   "runtimeApply": "not_applicable"
 }

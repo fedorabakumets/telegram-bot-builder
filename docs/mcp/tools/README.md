@@ -1,6 +1,6 @@
 # Каталог действий MCP
 
-Сгенерировано из SDK: 210 действий.
+Сгенерировано из SDK: 211 действий.
 
 - [add_node](add_node.md)
 - [connect_nodes](connect_nodes.md)
@@ -87,6 +87,7 @@
 - [db_get_messages_summary](db_get_messages_summary.md)
 - [db_get_node](db_get_node.md)
 - [db_get_popular_buttons](db_get_popular_buttons.md)
+- [db_get_restart_all_job](db_get_restart_all_job.md)
 - [db_get_storage_quota](db_get_storage_quota.md)
 - [db_get_table](db_get_table.md)
 - [db_get_table_chart](db_get_table_chart.md)

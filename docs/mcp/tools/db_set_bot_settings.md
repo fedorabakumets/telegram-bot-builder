@@ -27,32 +27,46 @@
         {
           "type": "object",
           "properties": {
-            "setting": {
-              "type": "string",
-              "const": "auto-restart"
-            },
             "autoRestart": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "const": 0
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
                 },
                 {
-                  "type": "number",
-                  "const": 1
+                  "type": "string",
+                  "const": "inherit"
                 }
               ]
             },
             "maxRestartAttempts": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 10
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                {
+                  "type": "string",
+                  "const": "inherit"
+                }
+              ]
+            },
+            "setting": {
+              "type": "string",
+              "const": "auto-restart"
             }
           },
           "required": [
-            "setting",
-            "autoRestart",
-            "maxRestartAttempts"
+            "setting"
           ]
         },
         {
@@ -65,12 +79,20 @@
             "protectContent": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "const": 0
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
                 },
                 {
-                  "type": "number",
-                  "const": 1
+                  "type": "string",
+                  "const": "inherit"
                 }
               ]
             }
@@ -90,12 +112,20 @@
             "saveIncomingMedia": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "const": 0
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
                 },
                 {
-                  "type": "number",
-                  "const": 1
+                  "type": "string",
+                  "const": "inherit"
                 }
               ]
             }
@@ -115,12 +145,20 @@
             "catchAllHandlers": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "const": 0
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
                 },
                 {
-                  "type": "number",
-                  "const": 1
+                  "type": "string",
+                  "const": "inherit"
                 }
               ]
             }
@@ -140,12 +178,20 @@
             "trackUserBlocks": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "const": 0
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
                 },
                 {
-                  "type": "number",
-                  "const": 1
+                  "type": "string",
+                  "const": "inherit"
                 }
               ]
             }
@@ -165,12 +211,20 @@
             "trackGroupMembership": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "const": 0
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
                 },
                 {
-                  "type": "number",
-                  "const": 1
+                  "type": "string",
+                  "const": "inherit"
                 }
               ]
             }
@@ -190,12 +244,20 @@
             "contentCache": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "const": 0
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
                 },
                 {
-                  "type": "number",
-                  "const": 1
+                  "type": "string",
+                  "const": "inherit"
                 }
               ]
             }
@@ -218,7 +280,8 @@
                 "DEBUG",
                 "INFO",
                 "WARNING",
-                "ERROR"
+                "ERROR",
+                "inherit"
               ]
             }
           },
@@ -237,6 +300,7 @@
             "launchMode": {
               "type": "string",
               "enum": [
+                "inherit",
                 "polling",
                 "webhook"
               ]
@@ -244,8 +308,16 @@
             "webhookBaseUrl": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "format": "uri"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "string",
+                      "const": "inherit"
+                    }
+                  ]
                 },
                 {
                   "type": "null"
@@ -266,8 +338,7 @@
             }
           },
           "required": [
-            "setting",
-            "launchMode"
+            "setting"
           ]
         }
       ]
@@ -302,9 +373,7 @@
     "project_id": 1,
     "token_id": 1,
     "change": {
-      "setting": "auto-restart",
-      "autoRestart": 0,
-      "maxRestartAttempts": 1
+      "setting": "auto-restart"
     }
   }
 }

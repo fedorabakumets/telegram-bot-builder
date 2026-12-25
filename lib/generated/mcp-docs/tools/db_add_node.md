@@ -225,6 +225,21 @@
             "saveSenderIdTo": {
               "type": "string"
             },
+            "commandTriggerMigrated": {
+              "type": "boolean"
+            },
+            "synonymsMigrated": {
+              "type": "boolean"
+            },
+            "conditionalMessagesMigrated": {
+              "type": "boolean"
+            },
+            "inputMigrated": {
+              "type": "boolean"
+            },
+            "keyboardMigrated": {
+              "type": "boolean"
+            },
             "command": {
               "type": "string"
             },
@@ -482,6 +497,15 @@
                   "default": "",
                   "type": "string"
                 },
+                "afterClick": {
+                  "default": "keep",
+                  "type": "string",
+                  "enum": [
+                    "keep",
+                    "hide_button",
+                    "hide_keyboard"
+                  ]
+                },
                 "styleMode": {
                   "default": "none",
                   "type": "string",
@@ -503,7 +527,7 @@
                   "default": 2,
                   "type": "number",
                   "minimum": 1,
-                  "maximum": 6
+                  "maximum": 12
                 }
               },
               "additionalProperties": {}
@@ -533,7 +557,7 @@
                   "default": 2,
                   "type": "number",
                   "minimum": 1,
-                  "maximum": 6
+                  "maximum": 12
                 },
                 "autoLayout": {
                   "default": true,
@@ -1698,6 +1722,37 @@
                 "contains"
               ]
             },
+            "callbackData": {
+              "type": "string"
+            },
+            "matchType": {
+              "type": "string",
+              "enum": [
+                "exact",
+                "startswith"
+              ]
+            },
+            "callbackParseTemplate": {
+              "type": "string"
+            },
+            "callbackSaveVariables": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "templateVar": {
+                    "type": "string"
+                  },
+                  "saveAs": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "templateVar",
+                  "saveAs"
+                ]
+              }
+            },
             "variable": {
               "type": "string"
             },
@@ -1973,6 +2028,42 @@
             "httpRequestUrl": {
               "type": "string"
             },
+            "httpRequestRoutingMode": {
+              "type": "string",
+              "enum": [
+                "after_request",
+                "success_error"
+              ]
+            },
+            "httpRequestErrorTarget": {
+              "type": "string"
+            },
+            "httpRequestPathTemplate": {
+              "type": "string",
+              "pattern": "^(?!\\s*[a-z][a-z\\d+.-]*:)[^?#\\\\\\u0000-\\u001f\\u007f]*$"
+            },
+            "httpRequestPathTokenVariable": {
+              "type": "string"
+            },
+            "httpRequestPathValues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ]
+              }
+            },
             "httpRequestMethod": {
               "default": "GET",
               "type": "string",
@@ -1981,7 +2072,163 @@
                 "POST",
                 "PUT",
                 "PATCH",
-                "DELETE"
+                "DELETE",
+                "HEAD",
+                "OPTIONS",
+                "TRACE"
+              ]
+            },
+            "httpRequestPreviewParameter": {
+              "type": "string"
+            },
+            "httpRequestOmittedParameters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "in": {
+                    "type": "string",
+                    "enum": [
+                      "query",
+                      "header"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "in",
+                  "name"
+                ]
+              }
+            },
+            "httpCollectionOperation": {
+              "type": "object",
+              "properties": {
+                "collectionId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "collectionTitle": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "HEAD",
+                    "OPTIONS",
+                    "TRACE"
+                  ]
+                },
+                "path": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\/.*"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[^?#]+$"
+                    }
+                  ]
+                },
+                "operationId": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "optionalParameters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "in": {
+                        "type": "string",
+                        "enum": [
+                          "query",
+                          "header"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "in"
+                    ]
+                  }
+                },
+                "queryParameterHints": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "sensitive": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                "cardParameters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "integer",
+                          "number",
+                          "boolean"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "collectionTitle",
+                "method",
+                "path"
               ]
             },
             "httpRequestHeaders": {
@@ -2182,6 +2429,101 @@
             "saveResultTo": {
               "default": "",
               "type": "string"
+            },
+            "tableName": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string"
+                  },
+                  "operator": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "column",
+                  "value"
+                ]
+              }
+            },
+            "updates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "column",
+                  "op",
+                  "value"
+                ]
+              }
+            },
+            "returnColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderBy": {
+              "type": "string"
+            },
+            "orderDirection": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "offset": {
+              "type": "number"
+            },
+            "aggregateColumn": {
+              "type": "string"
+            },
+            "row": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "key": {
+              "type": "string"
+            },
+            "onConflict": {
+              "default": "ignore",
+              "type": "string",
+              "enum": [
+                "ignore",
+                "update",
+                "merge",
+                "patch"
+              ]
+            },
+            "returnInsertedId": {
+              "type": "boolean"
             },
             "resultFormat": {
               "default": "first_row",

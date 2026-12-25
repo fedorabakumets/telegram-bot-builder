@@ -235,6 +235,21 @@
             "saveSenderIdTo": {
               "type": "string"
             },
+            "commandTriggerMigrated": {
+              "type": "boolean"
+            },
+            "synonymsMigrated": {
+              "type": "boolean"
+            },
+            "conditionalMessagesMigrated": {
+              "type": "boolean"
+            },
+            "inputMigrated": {
+              "type": "boolean"
+            },
+            "keyboardMigrated": {
+              "type": "boolean"
+            },
             "command": {
               "type": "string"
             },
@@ -343,7 +358,6 @@
               "type": "string"
             },
             "keyboardType": {
-              "default": "none",
               "type": "string",
               "enum": [
                 "reply",
@@ -466,11 +480,9 @@
               }
             },
             "shuffleButtons": {
-              "default": false,
               "type": "boolean"
             },
             "enableDynamicButtons": {
-              "default": false,
               "type": "boolean"
             },
             "dynamicButtons": {
@@ -491,6 +503,15 @@
                 "callbackTemplate": {
                   "default": "",
                   "type": "string"
+                },
+                "afterClick": {
+                  "default": "keep",
+                  "type": "string",
+                  "enum": [
+                    "keep",
+                    "hide_button",
+                    "hide_keyboard"
+                  ]
                 },
                 "styleMode": {
                   "default": "none",
@@ -513,7 +534,7 @@
                   "default": 2,
                   "type": "number",
                   "minimum": 1,
-                  "maximum": 6
+                  "maximum": 12
                 }
               },
               "additionalProperties": {}
@@ -543,7 +564,7 @@
                   "default": 2,
                   "type": "number",
                   "minimum": 1,
-                  "maximum": 6
+                  "maximum": 12
                 },
                 "autoLayout": {
                   "default": true,
@@ -552,19 +573,15 @@
               }
             },
             "oneTimeKeyboard": {
-              "default": false,
               "type": "boolean"
             },
             "resizeKeyboard": {
-              "default": true,
               "type": "boolean"
             },
             "markdown": {
-              "default": false,
               "type": "boolean"
             },
             "formatMode": {
-              "default": "none",
               "type": "string",
               "enum": [
                 "html",
@@ -573,18 +590,15 @@
               ]
             },
             "disableLinkPreview": {
-              "default": false,
               "type": "boolean"
             },
             "synonyms": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
               }
             },
             "matchMode": {
-              "default": "exact",
               "type": "string",
               "enum": [
                 "exact",
@@ -593,19 +607,15 @@
               ]
             },
             "adminOnly": {
-              "default": false,
               "type": "boolean"
             },
             "requiresAuth": {
-              "default": false,
               "type": "boolean"
             },
             "showInMenu": {
-              "default": true,
               "type": "boolean"
             },
             "saveCommandArgsTo": {
-              "default": "",
               "type": "string"
             },
             "commandTimeout": {
@@ -618,7 +628,6 @@
               "type": "number"
             },
             "customParameters": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
@@ -631,7 +640,6 @@
               "type": "string"
             },
             "messageIdSource": {
-              "default": "last_message",
               "type": "string",
               "enum": [
                 "manual",
@@ -653,7 +661,6 @@
               "type": "string"
             },
             "chatIdSource": {
-              "default": "current_chat",
               "type": "string",
               "enum": [
                 "current_chat",
@@ -667,14 +674,12 @@
               "type": "boolean"
             },
             "bulkDelete": {
-              "default": false,
               "type": "boolean"
             },
             "bulkMessageIdsVariable": {
               "type": "string"
             },
             "sourceMessageIdSource": {
-              "default": "current_message",
               "type": "string",
               "enum": [
                 "current_message",
@@ -693,18 +698,15 @@
               "type": "string"
             },
             "disableNotification": {
-              "default": false,
               "type": "boolean"
             },
             "hideAuthor": {
-              "default": false,
               "type": "boolean"
             },
             "targetChatId": {
               "type": "string"
             },
             "targetChatIdSource": {
-              "default": "manual",
               "type": "string",
               "enum": [
                 "manual",
@@ -716,7 +718,6 @@
               "type": "string"
             },
             "targetChatTargets": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -772,7 +773,6 @@
               "type": "string"
             },
             "userIdSource": {
-              "default": "last_message",
               "type": "string",
               "enum": [
                 "manual",
@@ -823,7 +823,6 @@
               "type": "string"
             },
             "mapService": {
-              "default": "custom",
               "type": "string",
               "enum": [
                 "yandex",
@@ -842,17 +841,14 @@
               "type": "string"
             },
             "mapZoom": {
-              "default": 15,
               "type": "number",
               "minimum": 1,
               "maximum": 20
             },
             "showDirections": {
-              "default": false,
               "type": "boolean"
             },
             "generateMapPreview": {
-              "default": true,
               "type": "boolean"
             },
             "phoneNumber": {
@@ -874,18 +870,15 @@
               "type": "string"
             },
             "options": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
               }
             },
             "allowsMultipleAnswers": {
-              "default": false,
               "type": "boolean"
             },
             "anonymousVoting": {
-              "default": true,
               "type": "boolean"
             },
             "emoji": {
@@ -910,7 +903,6 @@
               "type": "string"
             },
             "inputType": {
-              "default": "text",
               "type": "string",
               "enum": [
                 "text",
@@ -927,7 +919,6 @@
               ]
             },
             "responseType": {
-              "default": "text",
               "type": "string",
               "enum": [
                 "text",
@@ -935,7 +926,6 @@
               ]
             },
             "responseOptions": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -972,7 +962,6 @@
               }
             },
             "allowMultipleSelection": {
-              "default": false,
               "type": "boolean"
             },
             "multiSelectVariable": {
@@ -994,7 +983,6 @@
               "type": "string"
             },
             "inputRequired": {
-              "default": true,
               "type": "boolean"
             },
             "inputTimeout": {
@@ -1010,7 +998,6 @@
               "type": "string"
             },
             "enableConditionalMessages": {
-              "default": false,
               "type": "boolean"
             },
             "conditionalMessages": {
@@ -1238,22 +1225,18 @@
               "type": "string"
             },
             "saveToDatabase": {
-              "default": false,
               "type": "boolean"
             },
             "allowSkip": {
-              "default": false,
               "type": "boolean"
             },
             "collectUserInput": {
-              "default": false,
               "type": "boolean"
             },
             "inputTargetNodeId": {
               "type": "string"
             },
             "inputButtonType": {
-              "default": "inline",
               "type": "string",
               "enum": [
                 "inline",
@@ -1261,7 +1244,6 @@
               ]
             },
             "enableAutoTransition": {
-              "default": false,
               "type": "boolean"
             },
             "autoTransitionTo": {
@@ -1283,22 +1265,18 @@
               "type": "string"
             },
             "appendVariable": {
-              "default": false,
               "type": "boolean"
             },
             "saveMediaMetadata": {
-              "default": false,
               "type": "boolean"
             },
             "mediaMetadataSuffixes": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
               }
             },
             "mediaMetadataCustomNames": {
-              "default": {},
               "type": "object",
               "propertyNames": {
                 "type": "string"
@@ -1308,7 +1286,6 @@
               }
             },
             "variableFilters": {
-              "default": {},
               "type": "object",
               "propertyNames": {
                 "type": "string"
@@ -1318,7 +1295,6 @@
               }
             },
             "enableUserActions": {
-              "default": false,
               "type": "boolean"
             },
             "actionTrigger": {
@@ -1350,7 +1326,6 @@
               "type": "string"
             },
             "silentAction": {
-              "default": false,
               "type": "boolean"
             },
             "mimeType": {
@@ -1423,47 +1398,36 @@
               "type": "string"
             },
             "canChangeInfo": {
-              "default": false,
               "type": "boolean"
             },
             "canDeleteMessages": {
-              "default": false,
               "type": "boolean"
             },
             "canBanUsers": {
-              "default": false,
               "type": "boolean"
             },
             "canInviteUsers": {
-              "default": false,
               "type": "boolean"
             },
             "canPinMessages": {
-              "default": false,
               "type": "boolean"
             },
             "canAddAdmins": {
-              "default": false,
               "type": "boolean"
             },
             "canRestrictMembers": {
-              "default": false,
               "type": "boolean"
             },
             "canPromoteMembers": {
-              "default": false,
               "type": "boolean"
             },
             "canManageVideoChats": {
-              "default": false,
               "type": "boolean"
             },
             "canManageTopics": {
-              "default": false,
               "type": "boolean"
             },
             "isAnonymous": {
-              "default": false,
               "type": "boolean"
             },
             "canManageChat": {
@@ -1485,7 +1449,6 @@
               "type": "boolean"
             },
             "canSendMessages": {
-              "default": true,
               "type": "boolean"
             },
             "canSendAudios": {
@@ -1510,27 +1473,21 @@
               "type": "boolean"
             },
             "canSendPolls": {
-              "default": true,
               "type": "boolean"
             },
             "canSendOtherMessages": {
-              "default": true,
               "type": "boolean"
             },
             "canAddWebPagePreviews": {
-              "default": true,
               "type": "boolean"
             },
             "canChangeGroupInfo": {
-              "default": true,
               "type": "boolean"
             },
             "canInviteUsers2": {
-              "default": true,
               "type": "boolean"
             },
             "canPinMessages2": {
-              "default": true,
               "type": "boolean"
             },
             "untilDate": {
@@ -1540,7 +1497,6 @@
               "type": "string"
             },
             "adminUserIdSource": {
-              "default": "last_message",
               "type": "string",
               "enum": [
                 "manual",
@@ -1552,63 +1508,48 @@
               "type": "string"
             },
             "can_manage_chat": {
-              "default": false,
               "type": "boolean"
             },
             "can_post_messages": {
-              "default": false,
               "type": "boolean"
             },
             "can_edit_messages": {
-              "default": false,
               "type": "boolean"
             },
             "can_delete_messages": {
-              "default": false,
               "type": "boolean"
             },
             "can_post_stories": {
-              "default": false,
               "type": "boolean"
             },
             "can_edit_stories": {
-              "default": false,
               "type": "boolean"
             },
             "can_delete_stories": {
-              "default": false,
               "type": "boolean"
             },
             "can_manage_video_chats": {
-              "default": false,
               "type": "boolean"
             },
             "can_restrict_members": {
-              "default": false,
               "type": "boolean"
             },
             "can_promote_members": {
-              "default": false,
               "type": "boolean"
             },
             "can_change_info": {
-              "default": false,
               "type": "boolean"
             },
             "can_invite_users": {
-              "default": false,
               "type": "boolean"
             },
             "can_pin_messages": {
-              "default": false,
               "type": "boolean"
             },
             "can_manage_topics": {
-              "default": false,
               "type": "boolean"
             },
             "is_anonymous": {
-              "default": false,
               "type": "boolean"
             },
             "can_manage_direct_messages": {
@@ -1624,7 +1565,6 @@
               "type": "string"
             },
             "adminChatIdSource": {
-              "default": "current_chat",
               "type": "string",
               "enum": [
                 "manual",
@@ -1636,7 +1576,6 @@
               "type": "string"
             },
             "attachedMedia": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
@@ -1658,7 +1597,6 @@
               "type": "boolean"
             },
             "broadcastApiType": {
-              "default": "bot",
               "type": "string",
               "enum": [
                 "bot",
@@ -1669,11 +1607,9 @@
               "type": "string"
             },
             "enableBroadcast": {
-              "default": false,
               "type": "boolean"
             },
             "enableConfirmation": {
-              "default": false,
               "type": "boolean"
             },
             "confirmationText": {
@@ -1686,27 +1622,54 @@
               "type": "string"
             },
             "sessionName": {
-              "default": "user_session",
               "type": "string"
             },
             "sessionCreated": {
-              "default": false,
               "type": "boolean"
             },
             "textSynonyms": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
               }
             },
             "textMatchType": {
-              "default": "exact",
               "type": "string",
               "enum": [
                 "exact",
                 "contains"
               ]
+            },
+            "callbackData": {
+              "type": "string"
+            },
+            "matchType": {
+              "type": "string",
+              "enum": [
+                "exact",
+                "startswith"
+              ]
+            },
+            "callbackParseTemplate": {
+              "type": "string"
+            },
+            "callbackSaveVariables": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "templateVar": {
+                    "type": "string"
+                  },
+                  "saveAs": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "templateVar",
+                  "saveAs"
+                ]
+              }
             },
             "variable": {
               "type": "string"
@@ -1715,7 +1678,6 @@
               "type": "string"
             },
             "forumChatIdSource": {
-              "default": "manual",
               "type": "string",
               "enum": [
                 "manual",
@@ -1756,11 +1718,9 @@
               "type": "string"
             },
             "skipIfExists": {
-              "default": false,
               "type": "boolean"
             },
             "imtChatTypeFilter": {
-              "default": "any",
               "type": "string",
               "enum": [
                 "any",
@@ -1779,7 +1739,6 @@
               ]
             },
             "imtStopOnFlag": {
-              "default": true,
               "type": "boolean"
             },
             "groupChatId": {
@@ -1802,7 +1761,6 @@
               "type": "string"
             },
             "memberEventType": {
-              "default": "join",
               "type": "string",
               "enum": [
                 "join",
@@ -1823,7 +1781,6 @@
               "type": "string"
             },
             "branches": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -1892,7 +1849,6 @@
               }
             },
             "parallelBranches": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -1917,15 +1873,12 @@
               }
             },
             "maxConcurrent": {
-              "default": 5,
               "type": "number"
             },
             "awaitAll": {
-              "default": false,
               "type": "boolean"
             },
             "skipIfRunning": {
-              "default": true,
               "type": "boolean"
             },
             "counterKey": {
@@ -1935,7 +1888,6 @@
               "type": "string"
             },
             "messageSendRecipients": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -1983,15 +1935,206 @@
             "httpRequestUrl": {
               "type": "string"
             },
+            "httpRequestRoutingMode": {
+              "type": "string",
+              "enum": [
+                "after_request",
+                "success_error"
+              ]
+            },
+            "httpRequestErrorTarget": {
+              "type": "string"
+            },
+            "httpRequestPathTemplate": {
+              "type": "string",
+              "pattern": "^(?!\\s*[a-z][a-z\\d+.-]*:)[^?#\\\\\\u0000-\\u001f\\u007f]*$"
+            },
+            "httpRequestPathTokenVariable": {
+              "type": "string"
+            },
+            "httpRequestPathValues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "value"
+                ]
+              }
+            },
             "httpRequestMethod": {
-              "default": "GET",
               "type": "string",
               "enum": [
                 "GET",
                 "POST",
                 "PUT",
                 "PATCH",
-                "DELETE"
+                "DELETE",
+                "HEAD",
+                "OPTIONS",
+                "TRACE"
+              ]
+            },
+            "httpRequestPreviewParameter": {
+              "type": "string"
+            },
+            "httpRequestOmittedParameters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "in": {
+                    "type": "string",
+                    "enum": [
+                      "query",
+                      "header"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "in",
+                  "name"
+                ]
+              }
+            },
+            "httpCollectionOperation": {
+              "type": "object",
+              "properties": {
+                "collectionId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "collectionTitle": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "HEAD",
+                    "OPTIONS",
+                    "TRACE"
+                  ]
+                },
+                "path": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\/.*"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[^?#]+$"
+                    }
+                  ]
+                },
+                "operationId": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "optionalParameters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "in": {
+                        "type": "string",
+                        "enum": [
+                          "query",
+                          "header"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "in"
+                    ]
+                  }
+                },
+                "queryParameterHints": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "sensitive": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                },
+                "cardParameters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "integer",
+                          "number",
+                          "boolean"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "collectionTitle",
+                "method",
+                "path"
               ]
             },
             "httpRequestHeaders": {
@@ -2001,7 +2144,6 @@
               "type": "string"
             },
             "httpRequestTimeout": {
-              "default": 30,
               "type": "number"
             },
             "httpRequestResponseVariable": {
@@ -2035,7 +2177,6 @@
               "type": "string"
             },
             "httpRequestBodyFormat": {
-              "default": "json",
               "type": "string",
               "enum": [
                 "json",
@@ -2044,7 +2185,6 @@
               ]
             },
             "httpRequestAuthType": {
-              "default": "none",
               "type": "string",
               "enum": [
                 "none",
@@ -2076,7 +2216,6 @@
               "type": "string"
             },
             "httpRequestResponseFormat": {
-              "default": "autodetect",
               "type": "string",
               "enum": [
                 "autodetect",
@@ -2086,23 +2225,18 @@
               ]
             },
             "httpRequestIgnoreHttpErrors": {
-              "default": false,
               "type": "boolean"
             },
             "httpRequestIgnoreSsl": {
-              "default": false,
               "type": "boolean"
             },
             "httpRequestFollowRedirects": {
-              "default": true,
               "type": "boolean"
             },
             "httpRequestEnablePagination": {
-              "default": false,
               "type": "boolean"
             },
             "httpRequestPaginationMode": {
-              "default": "interactive",
               "type": "string",
               "enum": [
                 "interactive",
@@ -2113,37 +2247,30 @@
               "type": "string"
             },
             "httpRequestPaginationTotalField": {
-              "default": "count",
               "type": "string"
             },
             "httpRequestPaginationItemsField": {
-              "default": "items",
               "type": "string"
             },
             "httpRequestPaginationLimit": {
-              "default": 10,
               "type": "number"
             },
             "httpRequestPaginationMaxPages": {
-              "default": 20,
               "type": "number"
             },
             "httpRequestBatchEnabled": {
-              "default": false,
               "type": "boolean"
             },
             "httpRequestBatchSource": {
               "type": "string"
             },
             "httpRequestBatchItemVar": {
-              "default": "item",
               "type": "string"
             },
             "httpRequestBatchResultVariable": {
               "type": "string"
             },
             "httpRequestBatchResultFields": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -2162,7 +2289,6 @@
               }
             },
             "attachedMediaThumbnails": {
-              "default": {},
               "type": "object",
               "propertyNames": {
                 "type": "string"
@@ -2172,7 +2298,6 @@
               }
             },
             "query": {
-              "default": "",
               "type": "string"
             },
             "connectionSource": {
@@ -2190,11 +2315,104 @@
               "type": "string"
             },
             "saveResultTo": {
-              "default": "",
               "type": "string"
             },
+            "tableName": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "where": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string"
+                  },
+                  "operator": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "column",
+                  "value"
+                ]
+              }
+            },
+            "updates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "column",
+                  "op",
+                  "value"
+                ]
+              }
+            },
+            "returnColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderBy": {
+              "type": "string"
+            },
+            "orderDirection": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "offset": {
+              "type": "number"
+            },
+            "aggregateColumn": {
+              "type": "string"
+            },
+            "row": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "key": {
+              "type": "string"
+            },
+            "onConflict": {
+              "default": "ignore",
+              "type": "string",
+              "enum": [
+                "ignore",
+                "update",
+                "merge",
+                "patch"
+              ]
+            },
+            "returnInsertedId": {
+              "type": "boolean"
+            },
             "resultFormat": {
-              "default": "first_row",
               "type": "string",
               "enum": [
                 "json",
@@ -2208,11 +2426,9 @@
               ]
             },
             "textTemplate": {
-              "default": "",
               "type": "string"
             },
             "assignments": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -2355,18 +2571,15 @@
               }
             },
             "convertFileMode": {
-              "default": "toFile",
               "type": "string",
               "enum": [
                 "toFile"
               ]
             },
             "convertFileInputVariable": {
-              "default": "",
               "type": "string"
             },
             "convertFileFormat": {
-              "default": "csv",
               "type": "string",
               "enum": [
                 "csv",
@@ -2374,27 +2587,21 @@
               ]
             },
             "convertFileFileName": {
-              "default": "export_{date}.csv",
               "type": "string"
             },
             "convertFileCsvDelimiter": {
-              "default": ",",
               "type": "string"
             },
             "convertFileIncludeHeaderRow": {
-              "default": true,
               "type": "boolean"
             },
             "convertFileOutputVariable": {
-              "default": "",
               "type": "string"
             },
             "code": {
-              "default": "",
               "type": "string"
             },
             "apiMethod": {
-              "default": "POST",
               "type": "string",
               "enum": [
                 "GET",
@@ -2405,39 +2612,30 @@
               ]
             },
             "apiPath": {
-              "default": "",
               "type": "string"
             },
             "apiSecretToken": {
-              "default": "",
               "type": "string"
             },
             "apiSaveBodyTo": {
-              "default": "",
               "type": "string"
             },
             "apiSaveQueryTo": {
-              "default": "",
               "type": "string"
             },
             "apiSaveHeadersTo": {
-              "default": "",
               "type": "string"
             },
             "apiParseJson": {
-              "default": true,
               "type": "boolean"
             },
             "apiResponseStatusCode": {
-              "default": 200,
               "type": "number"
             },
             "apiResponseBody": {
-              "default": "{\"ok\":true}",
               "type": "string"
             },
             "apiResponseContentType": {
-              "default": "application/json",
               "type": "string",
               "enum": [
                 "application/json",
@@ -2446,7 +2644,6 @@
               ]
             },
             "apiResponseHeaders": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -2465,19 +2662,15 @@
               }
             },
             "invoiceTitle": {
-              "default": "",
               "type": "string"
             },
             "invoiceDescription": {
-              "default": "",
               "type": "string"
             },
             "invoiceAmount": {
-              "default": "1",
               "type": "string"
             },
             "invoicePrices": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "object",
@@ -2500,251 +2693,189 @@
               }
             },
             "invoiceCurrency": {
-              "default": "XTR",
               "type": "string"
             },
             "invoiceProviderSource": {
-              "default": "inline",
               "type": "string"
             },
             "invoiceProviderToken": {
-              "default": "",
               "type": "string"
             },
             "invoiceProviderTokenEnv": {
-              "default": "PAYMENT_PROVIDER_TOKEN",
               "type": "string"
             },
             "invoiceNeedName": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceNeedEmail": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceNeedPhone": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceNeedShipping": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceIsFlexible": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceSendPhoneToProvider": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceSendEmailToProvider": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceProtectContent": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceMaxTipAmount": {
-              "default": "",
               "type": "string"
             },
             "invoiceSuggestedTipAmounts": {
-              "default": "",
               "type": "string"
             },
             "invoiceProviderData": {
-              "default": "",
               "type": "string"
             },
             "invoiceStartParameter": {
-              "default": "",
               "type": "string"
             },
             "invoiceSubscription": {
-              "default": false,
               "type": "boolean"
             },
             "invoicePhotoUrl": {
-              "default": "",
               "type": "string"
             },
             "invoicePhotoSize": {
-              "default": "",
               "type": "string"
             },
             "invoicePhotoWidth": {
-              "default": "",
               "type": "string"
             },
             "invoicePhotoHeight": {
-              "default": "",
               "type": "string"
             },
             "invoiceMessageThreadId": {
-              "default": "",
               "type": "string"
             },
             "invoiceDirectMessagesTopicId": {
-              "default": "",
               "type": "string"
             },
             "invoiceDisableNotification": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceReplyToMessageId": {
-              "default": "",
               "type": "string"
             },
             "invoiceMessageEffectId": {
-              "default": "",
               "type": "string"
             },
             "invoiceAllowPaidBroadcast": {
-              "default": false,
               "type": "boolean"
             },
             "invoiceSuggestedPostParams": {
-              "default": "",
               "type": "string"
             },
             "invoicePayload": {
-              "default": "",
               "type": "string"
             },
             "savePaymentAmountTo": {
-              "default": "",
               "type": "string"
             },
             "savePaymentChargeIdTo": {
-              "default": "",
               "type": "string"
             },
             "saveOrderNameTo": {
-              "default": "",
               "type": "string"
             },
             "saveOrderEmailTo": {
-              "default": "",
               "type": "string"
             },
             "saveOrderPhoneTo": {
-              "default": "",
               "type": "string"
             },
             "saveInvoiceLinkTo": {
-              "default": "",
               "type": "string"
             },
             "afterPaymentTo": {
-              "default": "",
               "type": "string"
             },
             "preCheckoutMode": {
-              "default": "always",
               "type": "string"
             },
             "preCheckoutVariable": {
-              "default": "",
               "type": "string"
             },
             "preCheckoutOperator": {
-              "default": "filled",
               "type": "string"
             },
             "preCheckoutValue": {
-              "default": "",
               "type": "string"
             },
             "preCheckoutValue2": {
-              "default": "",
               "type": "string"
             },
             "preCheckoutErrorMessage": {
-              "default": "",
               "type": "string"
             },
             "refundUserSource": {
-              "default": "current_user",
               "type": "string"
             },
             "refundUserId": {
-              "default": "",
               "type": "string"
             },
             "refundChargeId": {
-              "default": "",
               "type": "string"
             },
             "refundMsgEmpty": {
-              "default": "Пожалуйста, укажите код покупки: /back КОД",
               "type": "string"
             },
             "refundMsgNotFound": {
-              "default": "Такой код покупки не найден. Проверьте данные и попробуйте снова.",
               "type": "string"
             },
             "refundMsgAlreadyRefunded": {
-              "default": "За эту покупку уже ранее был произведён возврат.",
               "type": "string"
             },
             "refundEmptyTarget": {
-              "default": "",
               "type": "string"
             },
             "refundNotFoundTarget": {
-              "default": "",
               "type": "string"
             },
             "refundAlreadyRefundedTarget": {
-              "default": "",
               "type": "string"
             },
             "subscriptionUserSource": {
-              "default": "current_user",
               "type": "string"
             },
             "subscriptionUserId": {
-              "default": "",
               "type": "string"
             },
             "subscriptionChargeId": {
-              "default": "",
               "type": "string"
             },
             "subscriptionAction": {
-              "default": "cancel",
               "type": "string"
             },
             "subscriptionMsgEmpty": {
-              "default": "Укажите код покупки подписки",
               "type": "string"
             },
             "subscriptionMsgError": {
-              "default": "Не удалось изменить автопродление. Проверьте код покупки.",
               "type": "string"
             },
             "subscriptionEmptyTarget": {
-              "default": "",
               "type": "string"
             },
             "subscriptionErrorTarget": {
-              "default": "",
               "type": "string"
             },
             "saveStarBalanceTo": {
-              "default": "star_balance",
               "type": "string"
             },
             "balanceMsgError": {
-              "default": "Не удалось получить баланс звёзд",
               "type": "string"
             },
             "balanceErrorTarget": {
-              "default": "",
               "type": "string"
             }
           },

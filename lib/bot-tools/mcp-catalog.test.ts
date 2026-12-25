@@ -9,15 +9,18 @@ describe('Сгенерированная документация MCP', () => {
     const current = await readMcpDefinitions(true);
     const saved = JSON.parse(await readFile(join(process.cwd(), 'docs/mcp/action-catalog.json'), 'utf8'));
     expect(saved.actions.map((action: { id: string }) => action.id)).toEqual(current.map(action => action.id));
-    for (const action of current) {
-      const stored = saved.actions.find((item: { id: string }) => item.id === action.id);
-      expect(stored.inputSchema).toEqual(JSON.parse(JSON.stringify(action.inputSchema)));
-      expect(stored.outputSchema).toEqual(JSON.parse(JSON.stringify(action.outputSchema)));
-      expect(stored.policy).toEqual(action.policy);
-      const docs = await readFile(join(process.cwd(), 'docs/mcp/tools', `${action.id}.md`), 'utf8');
-      const runtime = await readFile(join(process.cwd(), 'lib/generated/mcp-docs/tools', `${action.id}.md`), 'utf8');
-      expect(runtime).toBe(docs);
-      expect(docs).toContain('## Параметры');
+    /** Порядок уже проверен. Читаем независимые пары карточек параллельно небольшими группами. */
+    for (let offset = 0; offset < current.length; offset += 16) {
+      await Promise.all(current.slice(offset, offset + 16).map(async (action, index) => {
+        const stored = saved.actions[offset + index];
+        expect(stored.inputSchema).toEqual(JSON.parse(JSON.stringify(action.inputSchema)));
+        expect(stored.outputSchema).toEqual(JSON.parse(JSON.stringify(action.outputSchema)));
+        expect(stored.policy).toEqual(action.policy);
+        const [docs, runtime] = await Promise.all(['docs/mcp/tools', 'lib/generated/mcp-docs/tools']
+          .map(directory => readFile(join(process.cwd(), directory, `${action.id}.md`), 'utf8')));
+        expect(runtime).toBe(docs);
+        expect(docs).toContain('## Параметры');
+      }));
     }
   });
 });
