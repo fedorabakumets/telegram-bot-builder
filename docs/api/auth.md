@@ -1,6 +1,6 @@
 # auth
 
-Эндпоинтов: **11**
+Эндпоинтов: **13**
 
 ### `POST` /api/auth/dev-login
 
@@ -251,6 +251,29 @@ curl -s -X POST http://localhost:5000/api/auth/telegram \
 }
 ```
 
+### `GET` /api/auth/telegram/callback
+
+Завершить вход и перенаправить в приложение
+
+**Авторизация:** Публичный
+
+**Operation ID:** `get_api_auth_telegram_callback_dc7f241a7f2ab4de`
+
+#### Параметры
+
+| Имя | In | Обязательный | Описание | Пример |
+|-----|-----|--------------|----------|--------|
+| `code` | query | нет | — | — |
+| `state` | query | нет | — | — |
+| `error` | query | нет | — | — |
+
+#### Ответы
+
+| Код | Описание |
+|-----|----------|
+| 302 | Завершить вход и перенаправить в приложение |
+| 429 | Запрос отклонён |
+
 ### `POST` /api/auth/telegram/logout
 
 Выход (алиас logout)
@@ -348,6 +371,27 @@ curl -s -X POST http://localhost:5000/api/auth/telegram/miniapp \
   "switched": false
 }
 ```
+
+### `GET` /api/auth/telegram/start
+
+Перенаправить на вход через Telegram
+
+**Авторизация:** Публичный
+
+**Operation ID:** `get_api_auth_telegram_start_84e4a82e94c68e4c`
+
+#### Параметры
+
+| Имя | In | Обязательный | Описание | Пример |
+|-----|-----|--------------|----------|--------|
+| `return_to` | query | нет | — | — |
+
+#### Ответы
+
+| Код | Описание |
+|-----|----------|
+| 302 | Перенаправить на вход через Telegram |
+| 429 | Запрос отклонён |
 
 ### `GET` /api/auth/telegram/user/{id}
 

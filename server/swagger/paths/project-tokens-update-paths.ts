@@ -1,5 +1,5 @@
 /**
- * @fileoverview OpenAPI: PUT /api/projects/{id}/tokens/{tokenId}.
+ * @fileoverview OpenAPI: PUT /api/projects/{projectId}/tokens/{tokenId}.
  * @module server/swagger/paths/project-tokens-update-paths
  */
 
@@ -10,7 +10,7 @@ import {
   ValidationErrorSchema,
 } from "../schemas/common";
 import { ProjectsCookiesSchema, ProjectsAuthHeadersSchema } from "../schemas/projects";
-import { ProjectTokensIdTokenParamsSchema } from "../schemas/project-tokens-params";
+import { ProjectTokensProjectTokenParamsSchema } from "../schemas/project-tokens-params";
 import {
   PublicBotTokenSchema,
   UpdateBotTokenBodySchema,
@@ -31,7 +31,9 @@ export function registerProjectTokensUpdatePaths(
 
   registry.registerPath({
     method: "put",
-    path: "/api/projects/{id}/tokens/{tokenId}",
+    /** Сохраняем ID клиентского метода после объединения с DELETE на одном пути. */
+    operationId: "put_api_projects_id_tokens_tokenId_53fe45ccefb18209",
+    path: "/api/projects/{projectId}/tokens/{tokenId}",
     tags: ["project-tokens"],
     summary: "Обновить токен (masked ответ)",
     description:
@@ -50,7 +52,7 @@ export function registerProjectTokensUpdatePaths(
     request: {
       cookies: ProjectsCookiesSchema,
       headers: ProjectsAuthHeadersSchema,
-      params: ProjectTokensIdTokenParamsSchema,
+      params: ProjectTokensProjectTokenParamsSchema,
       body: {
         content: {
           "application/json": { schema: UpdateBotTokenBodySchema },

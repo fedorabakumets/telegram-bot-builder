@@ -31,6 +31,9 @@ export function reviewDynamicRoutes(candidates: SourceRouteCandidate[], paths: R
     } else if (candidate.file === 'server/routes/media/s3-proxy-route.ts' && candidate.expression === '`${S3_PROXY_BASE}/:configId/*`') {
       routes = ['/api/media/s3-proxy/{configId}/*'];
       reason = 'S3_PROXY_BASE — литерал /api/media/s3-proxy в storage/s3-backend; проверен отдельно от выполнения.';
+    } else if (candidate.file === 'server/routes/users/delete-without-private-routes.ts' && candidate.expression === 'path') {
+      routes = ['without-private-messages', 'deleted-accounts'].map(kind => `/api/projects/{projectId}/users/${kind}`);
+      reason = 'Оба фильтра удаления используют общую регистрацию подсчёта и подтверждения удаления.';
     } else if (candidate.file === 'server/routes/analytics/acquisition/routes.ts') {
       const suffixes: Record<string, string> = {
         '`${base}/${resource}/:resourceId/history`': '/{resourceId}/history',
