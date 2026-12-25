@@ -13,47 +13,18 @@
 {{ indent }}if db_pool:
 {{ indent }}    try:
 {{ indent }}        async with db_pool.acquire() as conn:
-{{ indent }}            # Получаем текущие user_data
-{{ indent }}            row = await conn.fetchrow(
-{{ indent }}                "SELECT user_data FROM bot_users WHERE user_id = $1 AND project_id = $2 AND token_id = $3",
-{{ indent }}                user_id, PROJECT_ID, TOKEN_ID
-{{ indent }}            )
-{{ indent }}
-{{ indent }}            if row and row["user_data"]:
-{{ indent }}                db_user_data = row["user_data"]
-{{ indent }}                if isinstance(db_user_data, str):
-{{ indent }}                    try:
-{{ indent }}                        db_user_data = json.loads(db_user_data)
-{{ indent }}                    except:
-{{ indent }}                        db_user_data = {}
-{{ indent }}                elif not isinstance(db_user_data, dict):
-{{ indent }}                    db_user_data = {}
-{{ indent }}            else:
-{{ indent }}                db_user_data = {}
-{{ indent }}
-
+{{ indent }}            # Вычисляем изменение одного ключа под блокировкой строки PostgreSQL.
+{{ indent }}            _answer = {{ valueExpression }}
 {% if appendMode %}
-{{ indent }}            # Append mode: добавляем к существующему списку
-{{ indent }}            if "{{ variableName }}" not in db_user_data:
-{{ indent }}                db_user_data["{{ variableName }}"] = []
-{{ indent }}            elif not isinstance(db_user_data["{{ variableName }}"], list):
-{{ indent }}                db_user_data["{{ variableName }}"] = [db_user_data["{{ variableName }}"]]
-{{ indent }}
-{{ indent }}            if isinstance({{ valueExpression }}, list):
-{{ indent }}                db_user_data["{{ variableName }}"].extend({{ valueExpression }})
-{{ indent }}            else:
-{{ indent }}                db_user_data["{{ variableName }}"].append({{ valueExpression }})
-{% else %}
-{{ indent }}            # Replace mode: заменяем значение
-{{ indent }}            db_user_data["{{ variableName }}"] = {{ valueExpression }}
+{{ indent }}            if not isinstance(_answer, list):
+{{ indent }}                _answer = [_answer]
 {% endif %}
-{{ indent }}
-{{ indent }}            # Обновляем в БД
-{{ indent }}            await conn.execute(
-{{ indent }}                "UPDATE bot_users SET user_data = $1 WHERE user_id = $2 AND project_id = $3 AND token_id = $4",
-{{ indent }}                json.dumps(db_user_data, ensure_ascii=False), user_id, PROJECT_ID, TOKEN_ID
-{{ indent }}            )
-{{ indent }}            logging.info(f"✅ Сохранено в bot_users: {{ variableName }} = {{ valueExpression }}")
+{{ indent }}            await conn.execute("""
+{{ indent }}                UPDATE bot_users SET user_data =
+{{ indent }}                  (CASE WHEN jsonb_typeof(user_data) = 'object' THEN user_data ELSE '{}'::jsonb END)
+{{ indent }}                  || jsonb_build_object($1::text, {% if appendMode %}COALESCE(user_data -> $1::text, '[]'::jsonb) || {% endif %}$2::jsonb)
+{{ indent }}                WHERE user_id = $3 AND project_id = $4 AND token_id = $5
+{{ indent }}            """, {{ variableName | tojson }}, json.dumps(_answer, ensure_ascii=False), user_id, PROJECT_ID, TOKEN_ID)
 {{ indent }}    except Exception as e:
 {{ indent }}        logging.error(f"❌ Ошибка сохранения в bot_users: {e}")
 {{ indent }}else:

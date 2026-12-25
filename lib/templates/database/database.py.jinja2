@@ -79,35 +79,8 @@ async def get_user_data_from_db(user_id: int, data_key: str):
 #}
 {% macro update_user_variable_in_db() %}
 async def update_user_variable_in_db(user_id: int, variable_name: str, variable_value):
-    """Обновляет конкретную переменную в user_data"""
-    if not db_pool:
-        return False
-    try:
-        async with db_pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT user_data FROM bot_users WHERE user_id = $1 AND project_id = $2 AND token_id = $3", user_id, PROJECT_ID, TOKEN_ID)
-            if row and row["user_data"]:
-                user_data = row["user_data"]
-                if isinstance(user_data, str):
-                    try:
-                        user_data = json.loads(user_data)
-                    except (json.JSONDecodeError, TypeError):
-                        user_data = {}
-                elif not isinstance(user_data, dict):
-                    user_data = {}
-            else:
-                user_data = {}
-            
-            user_data[variable_name] = globals().get("_analytics_safe_value", lambda item: item)(variable_value)
-            
-            await conn.execute(
-                "UPDATE bot_users SET user_data = $1 WHERE user_id = $2 AND project_id = $3 AND token_id = $4",
-                json.dumps(user_data, ensure_ascii=False), user_id, PROJECT_ID, TOKEN_ID
-            )
-            logging.info(f"✅ Переменная '{variable_name}' обновлена в БД")
-            return True
-    except Exception as e:
-        logging.error(f"❌ Ошибка обновления переменной в БД: {e}")
-        return False
+    """Сохраняет только ключ ответа, не восстанавливая удалённые параллельно переменные."""
+    return await update_user_data_in_db(user_id, variable_name, variable_value)
 {% endmacro %}
 
 {#

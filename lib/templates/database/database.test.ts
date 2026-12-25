@@ -90,7 +90,7 @@ describe('database.py.jinja2 шаблон', () => {
 
         assert.ok(result.includes('async def update_user_variable_in_db'));
         /** Значение проходит существующую обработку приватных данных перед записью. */
-        assert.ok(result.includes('user_data[variable_name] = globals().get("_analytics_safe_value", lambda item: item)(variable_value)'));
+        assert.ok(result.includes('data_value = globals().get("_analytics_safe_value", lambda item: item)(data_value)'));
       });
 
       it('должен включать save_user_data_to_db', () => {
