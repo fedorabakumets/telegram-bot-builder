@@ -44,3 +44,14 @@ it('запускает проверку только кнопкой внутри
   fireEvent.click(screen.getByRole('button', { name: 'Начать проверку' }));
   await waitFor(() => expect(mocks.stream).toHaveBeenCalledOnce());
 });
+
+/** У кнопки без видимой подписи также должна озвучиваться выполняемая проверка. */
+it('показывает состояние проверки в доступном имени компактной кнопки', () => {
+  mocks.run = { id: 5, status: 'running', total: 1, startedAt: '2026-11-17T09:00:00Z',
+    finishedAt: null, failureReason: null, result: { items: [], available: 0, unavailable: 0, errors: 0 } };
+  render(<QueryClientProvider client={client()}>
+    <UsersTelegramBotCheckButton projectId={12} tokenId={null} iconButtonClassName="compact" />
+  </QueryClientProvider>);
+  expect(screen.getByRole('button', { name: 'Проверяем ботов…' })).toHaveAttribute('aria-busy', 'true');
+  expect(mocks.stream).not.toHaveBeenCalled();
+});

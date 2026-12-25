@@ -23,6 +23,8 @@ function Sync() { useSyncGroups(12, 9, [group]); return null; }
 
 it('сохранённая метка не вызывает запрос и имя обновляется одновременно в двух местах', async () => {
   const client = new QueryClient();
+  /** Шапка читает уже загруженный справочник; проверяем только запрос доступа к чату. */
+  client.setQueryData(['/api/projects/12/tokens'], [{ id: 9, name: 'Основной бот' }]);
   const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
     group: { name: 'Новое название', avatarUrl: null }, accessStatus: 'available',
   }) });
@@ -45,12 +47,15 @@ it('сохранённая метка не вызывает запрос и им
   await waitFor(() => expect(screen.getAllByText('Новое название')).toHaveLength(2));
   expect(screen.queryByText('Бот исключён')).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledWith('/api/projects/12/groups/-1001/sync?tokenId=9',
+    expect.objectContaining({ method: 'POST', credentials: 'include' }));
   await act(async () => { client.setQueryData(groupAccessKey(12, 10, '-1001'), { status: 'kicked', name: 'Чужое название' }); });
   expect(screen.queryByText('Чужое название')).not.toBeInTheDocument();
 });
 
 it('показывает блокировку пользователя в карточке и шапке', async () => {
   const client = new QueryClient();
+  client.setQueryData(['/api/projects/9/tokens'], [{ id: 5, name: 'Основной бот' }]);
   const user = { userId: '12345', firstName: '12345', userName: 'Spy43210',
     accessStatus: 'kicked' } as unknown as UserBotData;
   /** Подключает сохранённый личный статус к общему кэшу. */

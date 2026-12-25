@@ -58,12 +58,13 @@ export function UsersTelegramBotCheckButton({ projectId, tokenId, iconButtonClas
     if (run.failureReason) setError('Проверка прервана. Сохранённые результаты доступны в истории.');
   }, [run, check.isPending]);
   const pending = check.isPending || run?.status === 'running';
-  const label = tokenId == null ? 'Проверить ботов в Telegram' : 'Проверить бота в Telegram';
+  /** Подпись текущей операции одинакова у видимой кнопки и у версии для экранного диктора. */
+  const label = pending ? 'Проверяем ботов…' : tokenId == null ? 'Проверить ботов в Telegram' : 'Проверить бота в Telegram';
   return <div className={iconButtonClassName ? 'contents' : 'flex flex-wrap items-center justify-end gap-2'}>
     <button type="button" className={iconButtonClassName ?? 'users-telegram-bot-check'} aria-label={label} aria-busy={pending} onClick={() => setOpen(true)}
     title="Проверить заморозку через getMyCommands и сохранение того же списка команд. Сообщения не отправляются.">
     {pending ? <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" /> : <Bot className="h-3.5 w-3.5" aria-hidden="true" />}
-    {!iconButtonClassName && (pending ? 'Проверяем ботов…' : label)}
+    {!iconButtonClassName && label}
   </button><UsersBotCheckResult result={result} open={open} onOpenChange={setOpen} pending={pending} total={total} startedAt={runMeta?.startedAt} finishedAt={runMeta?.finishedAt} projectId={projectId} tokenId={tokenId} onStart={() => check.mutate()} startDisabled={pending || !tokens.length}
     tokens={tokens.filter(token => runMeta?.scopeTokenId === null || tokenId == null || token.id === tokenId)} error={error} /></div>;
 }

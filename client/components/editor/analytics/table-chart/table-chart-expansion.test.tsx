@@ -34,3 +34,17 @@ it('обновляет только график таблицы и позвол�
   view.rerender(<TableChartExpansion {...props} busy />);
   expect(screen.getByRole('button', { name: 'Обновить график таблицы' })).toBeDisabled();
 });
+
+/** Открытие окна не должно перезапрашивать данные или терять фокус при закрытии. */
+it('возвращает фокус на кнопку раскрытия после закрытия графика клавишей Escape', async () => {
+  const refresh = vi.fn();
+  render(<TableChartExpansion data={[{ label: 'Без категории', value: 0 }]} chartType="bar"
+    valueLabel="Количество" categoryLabel="Тип" refresh={refresh} busy={false} />);
+  const trigger = screen.getByRole('button', { name: 'Развернуть график: График по таблице' });
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole('dialog', { name: 'График по таблице' });
+  expect(within(dialog).queryByRole('button', { name: /Развернуть график/ })).not.toBeInTheDocument();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(refresh).not.toHaveBeenCalled();
+});

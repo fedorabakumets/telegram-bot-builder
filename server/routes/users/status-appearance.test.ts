@@ -13,3 +13,12 @@ it('согласует оформление селектора, таблицы �
   expect(statusAppearance(botShortStatusLabel(null, 1)).color).toBe('#10b981');
   expect(statusAppearance('Не проверен').color).toBe('var(--muted-foreground)');
 });
+
+/** Отклонённый токен заменяется в настройках, пользовательский аккаунт при этом не удаляется. */
+it('показывает все подписи отказа токена как предупреждение и отдельно отмечает удалённый аккаунт', () => {
+  const warning = statusAppearance('Не удалось проверить');
+  expect(statusAppearance(botShortStatusLabel('unauthorized', 0))).toEqual(warning);
+  expect(statusAppearance(botAvailabilityLabel('unauthorized', 0))).toEqual(warning);
+  expect(statusAppearance('Недействительный токен')).toEqual(warning);
+  expect(statusAppearance('Аккаунт удалён')).toEqual({ color: '#a78bfa', backgroundColor: '#a78bfa1f' });
+});
