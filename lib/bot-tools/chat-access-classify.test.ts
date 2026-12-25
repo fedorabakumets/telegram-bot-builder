@@ -11,9 +11,10 @@ it('отличает блокировку, удаление и доступно�
   expect(classifyChatAction({
     httpOk: false, errorCode: 403, description: 'Forbidden: user is deactivated',
   })).toEqual({ kind: 'deleted', status: 'error' });
+  /** Отсутствие чата само по себе не доказывает удаление аккаунта. */
   expect(classifyChatAction({
     httpOk: false, errorCode: 400, description: 'Bad Request: chat not found',
-  }).kind).toBe('deleted');
+  })).toEqual({ kind: 'error', status: 'error' });
   expect(classifyChatAction({
     httpOk: false, errorCode: 403, description: "Forbidden: bot can't initiate conversation with a user",
   }).kind).toBe('error');

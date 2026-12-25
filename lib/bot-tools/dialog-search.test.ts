@@ -83,7 +83,8 @@ it('MCP принимает только ответ своей области и 
 });
 it('API защищён доступом к проекту и общий реестр вызывается обоими транспортами', () => {
   const routes = readFileSync('server/routes/setupBotIntegrationRoutes.ts', 'utf8');
-  expect(routes).toContain("'/api/projects/:projectId/dialogs/messages/search', requireProjectAccess, searchDialogMessagesHandler");
+  /** Поиск ограничен по частоте и доступен только участникам проекта. */
+  expect(routes).toContain("app.get('/api/projects/:projectId/dialogs/messages/search', readLimit, requireProjectAccess, searchDialogMessagesHandler)");
   expect(routes.indexOf('/dialogs/messages/search')).toBeLessThan(routes.indexOf('/dialogs/:chatId/messages'));
   expect(readFileSync('lib/bot-tools/mcp-register-tools.ts', 'utf8')).toContain('registerDialogTools(server)');
   for (const file of ['tools/mcp-server/index.ts', 'server/routes/mcp/handleMcpHttpRequest.ts']) {

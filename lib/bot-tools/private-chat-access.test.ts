@@ -30,7 +30,7 @@ beforeEach(() => {
 
 it('сохраняет блокировку и обновляет пользователя', async () => {
   mocks.fetch.mockResolvedValue({ ok: false, json: async () => ({
-    description: 'Forbidden: bot was blocked by the user',
+    error_code: 403, description: 'Forbidden: bot was blocked by the user',
   }) });
   const res = await check();
   expect(mocks.fetch.mock.calls[0][0]).toContain('/sendChatAction');
@@ -38,6 +38,17 @@ it('сохраняет блокировку и обновляет пользов
   expect(mocks.block).toHaveBeenCalledWith(12, 9, 1001);
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ blocked: true }));
 });
+
+/** Не делаем выводов о пользователе на основании неоднозначной ошибки. */
+it.each(['Forbidden: bot was blocked by the user', 'Bad Request: chat not found'])(
+  'без подтверждающего кода не меняет блокировку и удаление (%s)', async description => {
+    mocks.fetch.mockResolvedValue({ ok: false, json: async () => ({ description }) });
+    await check();
+    expect(mocks.query.mock.calls[0][1]).toEqual([12, 9, '1001', 'error']);
+    expect(mocks.block).not.toHaveBeenCalled();
+    expect(mocks.deleted).not.toHaveBeenCalled();
+  },
+);
 
 it('снимает блокировку после успешной проверки', async () => {
   mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
