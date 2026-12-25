@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "server/python"))
 from demand_queue import DemandQueue
 from demand_state import DemandState
 from fake_telegram import FakeTelegram
+from process_test_fixture import close_test_queue, isolated_bot, local_redis_url
 
 
 async def eventually(predicate, timeout=30):
@@ -46,8 +47,10 @@ class ProcessIntegrationTest(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         """Выделяет уникальные Redis-ключи и изолированный loopback API."""
+        self.bot = isolated_bot(self)
         self.api = await FakeTelegram().start()
-        self.sessions, self.tasks, self.queues, self.state_keys = [], [], [], []
+        self.addAsyncCleanup(self.api.close)
+        self.sessions, self.tasks = [], []
         self.logs = []
         self.aiogram_initial = "aiogram" in sys.modules
         self.spawned = []
@@ -59,27 +62,20 @@ class ProcessIntegrationTest(unittest.IsolatedAsyncioTestCase):
             return process
         self.spawn_patch = patch("asyncio.create_subprocess_exec", tracked_spawn)
         self.spawn_patch.start()
-        self.redis_url = os.environ.get("DEMAND_TEST_REDIS_URL", "redis://127.0.0.1:6379/0")
+        self.addCleanup(self.spawn_patch.stop)
+        self.redis_url = local_redis_url()
 
     async def asyncTearDown(self):
         """Останавливает только тестовые процессы и удаляет исключительно свои ключи."""
-        for session in self.sessions:
-            try:
-                await session.stop()
-            except Exception:
-                pass
+        stopped = await asyncio.gather(*(session.stop() for session in self.sessions), return_exceptions=True)
         for task in self.tasks:
             task.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
-        self.spawn_patch.stop()
+        for result in stopped:
+            if isinstance(result, BaseException):
+                raise result
         for process in self.spawned:
             self.assertIsNotNone(process.returncode, "Дочерний процесс не собран после остановки")
-        for queue, state_key in zip(self.queues, self.state_keys):
-            if queue.redis is None:
-                await queue.open()
-            await queue.redis.delete(*queue.keys, state_key)
-            await queue.close()
-        await self.api.close()
 
     async def create_session(self, semaphore=None):
         """Создаёт получатель без импорта aiogram или сценария в текущий процесс."""
@@ -88,7 +84,7 @@ class ProcessIntegrationTest(unittest.IsolatedAsyncioTestCase):
         number = 100000000 + uuid.uuid4().int % 800000000
         token = f"{number}:" + uuid.uuid4().hex
         ctx = SimpleNamespace(token=token, token_id=number, project_id=999999,
-            bot_file=str(Path(__file__).parent / "fixtures/bot.py"),
+            bot_file=str(self.bot),
             env={"REDIS_URL": self.redis_url, "TELEGRAM_BOT_API_URL": self.api.base},
             webhook_url=None, webhook_port=None, status="running", module=None)
         ready = asyncio.Event()
@@ -104,8 +100,7 @@ class ProcessIntegrationTest(unittest.IsolatedAsyncioTestCase):
                                 load_handler, notify_ready, lambda message: None)
         queue = DemandQueue(self.redis_url, number)
         await queue.open()
-        self.queues.append(queue)
-        self.state_keys.append(DemandState(queue, ctx.project_id, ctx.token_id).key)
+        self.addAsyncCleanup(close_test_queue, queue, DemandState(queue, ctx.project_id, ctx.token_id).key)
         self.sessions.append(session)
         task = asyncio.create_task(session.run())
         self.tasks.append(task)
