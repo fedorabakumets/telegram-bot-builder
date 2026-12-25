@@ -3,9 +3,6 @@
  * @module templates/main/main.renderer
  */
 
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { getTemplatesDir } from '../utils/get-templates-dir';
 import type { MainTemplateParams } from './main.params';
 import { mainParamsSchema } from './main.schema';
 import { renderPartialTemplate } from '../template-renderer';
@@ -31,6 +28,9 @@ export function generateMain(params: MainTemplateParams): string {
     userDatabaseEnabled: params.userDatabaseEnabled ?? false,
   });
   /** Читаем при первом рендеринге, чтобы импорт модуля в редакторе не обращался к файлам. */
-  deletionSource ??= readFileSync(resolve(getTemplatesDir(), '../../server/python/demand_variable_deletion.py'), 'utf8');
+  /** Загружаем код только при генерации на сервере, чтобы Vite не включал файловую систему в редактор. */
+  deletionSource ??= process.getBuiltinModule('fs').readFileSync(
+    process.cwd() + '/server/python/demand_variable_deletion.py', 'utf8',
+  );
   return renderPartialTemplate('main/main.py.jinja2', { ...validated, deletionSource });
 }
