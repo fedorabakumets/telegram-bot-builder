@@ -92,6 +92,8 @@ export type { WorkerProcess, InsertWorkerProcess } from "./schema/tables/worker-
 export { projectVersions, insertProjectVersionSchema } from "./schema/tables/project-versions";
 export type { ProjectVersion, InsertProjectVersion } from "./schema/tables/project-versions";
 
+/** Экспортируем целевую таблицу внешнего ключа agent_tokens.connection_id при создании БД. */
+export { agentConnections } from "./schema/tables/agent-connections";
 export { agentTokens, insertAgentTokenSchema } from "./schema/tables/agent-tokens";
 export type { AgentToken, InsertAgentToken } from "./schema/tables/agent-tokens";
 
