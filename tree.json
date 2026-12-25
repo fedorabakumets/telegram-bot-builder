@@ -31,7 +31,7 @@
       "bot-json-prompt"
     ],
     "folder_titles": {},
-    "updated_at": "2026-12-21T09:04:36+03:00",
+    "updated_at": "2026-12-25T19:36:57+03:00",
     "tags": [],
     "author": ""
   },
@@ -133,7 +133,7 @@
     "folder_titles": {
       "api": "Api"
     },
-    "updated_at": "2026-12-11T10:44:11+03:00",
+    "updated_at": "2026-12-25T19:27:01+03:00",
     "tags": [],
     "author": ""
   },
@@ -230,7 +230,7 @@
   {
     "path": "api/auth",
     "title": "auth",
-    "excerpt": "Эндпоинтов: **11**",
+    "excerpt": "Эндпоинтов: **13**",
     "parts": [
       "api",
       "auth"
@@ -238,7 +238,7 @@
     "folder_titles": {
       "api": "Api"
     },
-    "updated_at": "2026-11-10T11:05:54+03:00",
+    "updated_at": "2026-12-25T19:27:01+03:00",
     "tags": [],
     "author": ""
   },
@@ -288,6 +288,21 @@
     "author": ""
   },
   {
+    "path": "api/checks",
+    "title": "checks",
+    "excerpt": "Эндпоинтов: **10**",
+    "parts": [
+      "api",
+      "checks"
+    ],
+    "folder_titles": {
+      "api": "Api"
+    },
+    "updated_at": "2026-12-25T19:27:01+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
     "path": "api/config",
     "title": "config",
     "excerpt": "Эндпоинтов: **2**",
@@ -299,6 +314,21 @@
       "api": "Api"
     },
     "updated_at": "2026-11-03T07:33:45+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "api/dialogs",
+    "title": "dialogs",
+    "excerpt": "Эндпоинтов: **4**",
+    "parts": [
+      "api",
+      "dialogs"
+    ],
+    "folder_titles": {
+      "api": "Api"
+    },
+    "updated_at": "2026-12-25T19:27:01+03:00",
     "tags": [],
     "author": ""
   },
@@ -350,7 +380,7 @@
   {
     "path": "api/media",
     "title": "media",
-    "excerpt": "Эндпоинтов: **14**",
+    "excerpt": "Эндпоинтов: **17**",
     "parts": [
       "api",
       "media"
@@ -358,14 +388,14 @@
     "folder_titles": {
       "api": "Api"
     },
-    "updated_at": "2026-11-03T07:33:45+03:00",
+    "updated_at": "2026-12-25T19:27:01+03:00",
     "tags": [],
     "author": ""
   },
   {
     "path": "api/project-bot",
     "title": "project-bot",
-    "excerpt": "Эндпоинтов: **9**",
+    "excerpt": "Эндпоинтов: **21**",
     "parts": [
       "api",
       "project-bot"
@@ -373,7 +403,7 @@
     "folder_titles": {
       "api": "Api"
     },
-    "updated_at": "2026-11-21T10:20:27Z",
+    "updated_at": "2026-12-25T19:27:01+03:00",
     "tags": [],
     "author": ""
   },
@@ -478,7 +508,7 @@
     "folder_titles": {
       "api": "Api"
     },
-    "updated_at": "2026-11-20T15:17:39Z",
+    "updated_at": "2026-12-25T19:27:01+03:00",
     "tags": [],
     "author": ""
   },
@@ -588,6 +618,21 @@
     "author": ""
   },
   {
+    "path": "api/telegram-accounts",
+    "title": "telegram-accounts",
+    "excerpt": "Эндпоинтов: **36**",
+    "parts": [
+      "api",
+      "telegram-accounts"
+    ],
+    "folder_titles": {
+      "api": "Api"
+    },
+    "updated_at": "2026-12-25T19:27:01+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
     "path": "api/templates",
     "title": "templates",
     "excerpt": "Эндпоинтов: **9**",
@@ -614,6 +659,21 @@
       "api": "Api"
     },
     "updated_at": "2026-11-03T07:33:45+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
+    "path": "api/users",
+    "title": "users",
+    "excerpt": "Эндпоинтов: **6**",
+    "parts": [
+      "api",
+      "users"
+    ],
+    "folder_titles": {
+      "api": "Api"
+    },
+    "updated_at": "2026-12-25T19:27:01+03:00",
     "tags": [],
     "author": ""
   },
@@ -748,7 +808,7 @@
     "folder_titles": {
       "database": "Database"
     },
-    "updated_at": "2026-07-04T19:19:59+03:00",
+    "updated_at": "2026-12-25T16:32:25Z",
     "tags": [],
     "author": ""
   },
@@ -1963,7 +2023,7 @@
     "folder_titles": {
       "features": "🧩 Возможности"
     },
-    "updated_at": "2026-12-21T09:04:36+03:00",
+    "updated_at": "2026-12-25T19:36:57+03:00",
     "tags": [],
     "author": ""
   },
@@ -6744,7 +6804,7 @@
   {
     "path": "mcp/tools/README",
     "title": "Каталог действий MCP",
-    "excerpt": "Сгенерировано из SDK: 210 действий.",
+    "excerpt": "Сгенерировано из SDK: 211 действий.",
     "parts": [
       "mcp",
       "tools",
@@ -6754,7 +6814,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-03T07:33:45+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -6771,7 +6831,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -6839,7 +6899,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -6907,7 +6967,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -8204,6 +8264,23 @@
     "author": ""
   },
   {
+    "path": "mcp/tools/db_get_restart_all_job",
+    "title": "`db_get_restart_all_job`",
+    "excerpt": "<!-- @fileoverview Автоматическая карточка реального действия MCP. -->",
+    "parts": [
+      "mcp",
+      "tools",
+      "db_get_restart_all_job"
+    ],
+    "folder_titles": {
+      "mcp": "🤖 MCP-конструктор",
+      "tools": "Tools"
+    },
+    "updated_at": "2026-12-25T19:21:59+03:00",
+    "tags": [],
+    "author": ""
+  },
+  {
     "path": "mcp/tools/db_get_storage_quota",
     "title": "`db_get_storage_quota`",
     "excerpt": "<!-- @fileoverview Автоматическая карточка реального действия MCP. -->",
@@ -9236,7 +9313,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -9440,7 +9517,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -9576,7 +9653,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -9814,7 +9891,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
@@ -10273,7 +10350,7 @@
       "mcp": "🤖 MCP-конструктор",
       "tools": "Tools"
     },
-    "updated_at": "2026-11-20T17:07:56+03:00",
+    "updated_at": "2026-12-25T19:21:59+03:00",
     "tags": [],
     "author": ""
   },
