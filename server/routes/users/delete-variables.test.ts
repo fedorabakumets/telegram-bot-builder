@@ -15,7 +15,7 @@ beforeEach(() => { vi.resetAllMocks(); mocks.query.mockResolvedValue({ rowCount:
 async function send(body: unknown) {
   const res = { status: vi.fn(), json: vi.fn() };
   res.status.mockReturnValue(res);
-  await deleteVariables({ params: { projectId: '12', userId: '123' }, body } as Request, res as unknown as Response);
+  await deleteVariables({ params: { projectId: '12', userId: '123' }, body } as unknown as Request, res as unknown as Response);
   return res;
 }
 
